@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.7.0...v0.7.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **deps:** move stylelint and stylelint-config-standard to 18.1.0 and 41.1.0 together ([bf0ad69](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/bf0ad69897973671bda546b312a14ec389ab7c6a))
+* **deps:** stylelint 18.1.0 with stylelint-config-standard 41.1.0 ([eb3e6c6](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/eb3e6c6fcb80c34beb931a0a95932e14f01138f1))
+
 ## [0.7.0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.6.0...v0.7.0) (2026-10-26)
 
 
