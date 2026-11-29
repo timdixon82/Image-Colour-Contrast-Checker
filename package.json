@@ -27,8 +27,8 @@
     "@gutenye/ocr-browser": "^1.4.9",
     "blob-stream": "^0.1.3",
     "onnxruntime-web": "^1.31.1",
-    "pdfkit": "^0.20.2",
-    "pdfmake": "^0.3.14"
+    "pdfkit": "^0.21.0",
+    "pdfmake": "^0.3.15"
   },
   "devDependencies": {
     "@gutenye/ocr-models": "^1.4.2",
@@ -39,7 +39,7 @@
     "stylelint-config-standard": "^41.1.0",
     "vite": "^8.3.8",
     "vite-plugin-node-polyfills": "^0.28.0",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   },
   "overrides": {
     "protobufjs": "^7.6.1"
