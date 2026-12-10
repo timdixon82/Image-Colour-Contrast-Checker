@@ -285,7 +285,7 @@ function coreShare(labels, rw, rh, which, count) {
  * Sample a rectangular region of an ImageData and return the WCAG contrast
  * ratio between the text (minority pixel cluster) and background (majority).
  * Expands the region by 2 px on every side to capture anti-aliasing fringe.
- * The ink colour is read from its strongest pixels (see INK_SHARE).
+ * Where the ink has a solid colour, that colour is reported (see solidInk).
  * Returns null for regions that are too small or near-uniform (no real text).
  *
  * @param {ImageData} imageData
@@ -311,8 +311,9 @@ export function regionContrast(imageData, x, y, w, h) {
  * There are two readings. `result` is what the shape and ribbon rules compare:
  * their thresholds were measured on the plain mean of the ink cluster (the
  * bands, `bandInk`, on its BAND_SHARE strongest part). `read()` is the one to
- * report: the ink at its INK_SHARE strongest pixels, because the mean mixes in
- * anti-aliased edges and under-reports contrast.
+ * report. The mean mixes in anti-aliased edges and under-reports contrast, so
+ * `read()` uses the solid ink colour (see solidInk) when there is one and it
+ * gives more contrast than `result`, and `result` otherwise.
  *
  * @returns {{ result: RegionResult, read: () => RegionResult, textLike: boolean, inkShare: number, inkLighter: boolean, inkCore: number }|null}
  */
@@ -370,8 +371,8 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
   const inkSide = (n0 <= n1) ? 0 : 1;
   const meanInk = inkSide ? mean1 : mean0;
   const bgRgb = inkSide ? mean0 : mean1;
-  const strongest = (share) =>
-    deepestInk(data, lums, x1, y1, rw, rh, W, inkSide ? cLight : cDark, inkSide ? cDark : cLight, share) || meanInk;
+  const inkLum = inkSide ? cLight : cDark;
+  const bgLum = inkSide ? cDark : cLight;
   const pair = (fgRgb) => ({
     contrast: wcagContrast(luminanceFloat(...fgRgb), luminanceFloat(...bgRgb)),
     fgHex: rgbToHex(...fgRgb),
@@ -380,9 +381,15 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
     bgRgb
   });
 
+  const result = pair((bandInk && deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum)) || meanInk);
+
   return {
-    result: pair(bandInk ? strongest(BAND_SHARE) : meanInk),
-    read: () => pair(strongest(INK_SHARE)),
+    result,
+    read: () => {
+      const ink = solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb);
+      const solid = ink && pair(ink);
+      return solid && solid.contrast > result.contrast ? solid : result;
+    },
     textLike: checkShape ? isTextLike(lums, rw, rh, cDark, cLight) : false,
     // Share of the region the minority (ink) cluster covers, and whether that
     // ink is the lighter of the two clusters. Used by thinBrightLine.
@@ -392,22 +399,94 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
   };
 }
 
-// Share of the ink cluster, strongest first, that gives the reported ink
-// colour. Measured on Arial 12 to 48 px at known colours: 0.25 reads 24 px and
-// above within 0.15 of the true ratio and never above it. The old plain mean
-// read #767676 on white (4.54) as 2.2 to 3.7; a 0.6 share as 2.6 to 4.5.
-// Smaller shares gain little and follow single noisy pixels.
-const INK_SHARE = 0.25;
+// For solidInk. WINDOW and RAMP_STEP are shares of the ink's full depth (its
+// RGB distance from the background). SOLID_INK is the share of the ink cluster
+// that must have one colour. Measured on Arial of known colour, and on made-up
+// gradients and noise (contrast.ink.test.js): 24 px and above reads within 12 %
+// of the true ratio. At SOLID_INK 0.2 or RAMP_STEP 0.1, heavy noise could lift
+// a failing colour over a threshold more often.
+const WINDOW = 0.1;
+const RAMP_STEP = 0.15;
+const SOLID_INK = 0.3;
+
+// Right, down and the two diagonals: each with its opposite makes a line through
+// a pixel.
+const DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]];
 
 /**
- * The ink colour of a region measured from its strongest pixels: the `share`
+ * The solid colour of the ink, or null when it has none.
+ *
+ * An anti-aliased edge pixel sits on a ramp: one neighbour is clearly closer to
+ * the background and the opposite one clearly further from it. Those pixels are
+ * set aside. Among the rest, the colour is the one that at least SOLID_INK of
+ * the whole ink cluster shares (within WINDOW). If two colours qualify, the one
+ * nearer the background wins, so pale text is not hidden by a dark shadow or by
+ * darker text beside it. A gradient or very noisy ink has no such colour.
+ *
+ * shortcut: a pale part under SOLID_INK of the ink, or 1 px wide between the
+ * background and a darker colour (it looks like an edge), is not seen. Needs
+ * per-stroke segmentation if that matters.
+ *
+ * @returns {number[]|null}  [r, g, b]
+ */
+function solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bg) {
+  const H = data.length / 4 / W;
+  const depthAt = (x, y) => {
+    const o = (y * W + x) * 4;
+    return Math.hypot(data[o] - bg[0], data[o + 1] - bg[1], data[o + 2] - bg[2]);
+  };
+
+  const ink = [];
+  let i = 0;
+  for (let y = y1; y < y1 + rh; y++) {
+    for (let x = x1; x < x1 + rw; x++, i++) {
+      const v = lums[i];
+      if (Math.abs(v - inkLum) < Math.abs(v - bgLum)) ink.push({ x, y, depth: depthAt(x, y) });
+    }
+  }
+  if (ink.length < 4) return null;
+  ink.sort((a, b) => a.depth - b.depth);
+  // The 98th percentile, so a few stray pixels do not set the scale.
+  const full = ink[Math.floor((ink.length - 1) * 0.98)].depth;
+  const step = full * RAMP_STEP;
+
+  const flat = ink.filter(({ x, y, depth }) => !DIRECTIONS.some(([dx, dy]) => {
+    if (x - dx < 0 || x + dx >= W || y - Math.abs(dy) < 0 || y + Math.abs(dy) >= H) return false;
+    const before = depthAt(x - dx, y - dy) - depth;
+    const after = depthAt(x + dx, y + dy) - depth;
+    return (before > step && after < -step) || (before < -step && after > step);
+  }));
+
+  // ends[s]: one past the last pixel within WINDOW of pixel s.
+  const ends = [];
+  for (let s = 0, e = 0; s < flat.length; s++) {
+    while (e < flat.length && flat[e].depth <= flat[s].depth + full * WINDOW) e++;
+    ends.push(e);
+  }
+  const size = (s) => ends[s] - s;
+  const need = Math.max(4, ink.length * SOLID_INK);
+  const first = ends.findIndex((_, s) => size(s) >= need);
+  if (first < 0) return null;
+  // The first window to qualify may only clip the colour: take the fullest one
+  // that starts within it.
+  let best = first;
+  for (let s = first + 1; s < ends[first]; s++) if (size(s) > size(best)) best = s;
+
+  // The median, so the few part-covered pixels in the window do not pull the
+  // colour towards the background.
+  const colours = flat.slice(best, ends[best]).map(({ x, y }) => (y * W + x) * 4);
+  return [0, 1, 2].map((c) => colours.map((o) => data[o + c]).sort((a, b) => a - b)[colours.length >> 1]);
+}
+
+/**
+ * The ink colour of a region measured from its strongest pixels: the BAND_SHARE
  * of the ink cluster that lies furthest (in luminance) from the background
  * cluster. Anti-aliased edge pixels sit between ink and background, so the
  * plain cluster mean is lighter than the stroke; at reduced scale most pixels
  * of a thin stroke are edge pixels.
  * @returns {number[]|null}  [r, g, b], or null when the cluster is too small
  */
-function deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, share) {
+function deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum) {
   const px = [];
   let i = 0;
   for (let yy = y1; yy < y1 + rh; yy++) {
@@ -418,7 +497,7 @@ function deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, share) {
   }
   if (px.length < 4) return null;
   px.sort((a, b) => b[0] - a[0]);
-  const n = Math.max(1, Math.ceil(px.length * share));
+  const n = Math.max(1, Math.ceil(px.length * BAND_SHARE));
   let r = 0, g = 0, b = 0;
   for (let k = 0; k < n; k++) { const o = px[k][1]; r += data[o]; g += data[o + 1]; b += data[o + 2]; }
   return [r / n, g / n, b / n];

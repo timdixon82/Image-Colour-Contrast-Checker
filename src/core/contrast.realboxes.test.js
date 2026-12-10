@@ -25,13 +25,10 @@
  *   label  the text OCR read
  *   main   what the code before PR 80 reports on these exact pixels
  *   ref    what the same label reports at 1x, where there is one; for the
- *          wide "24.69% ... 63.33 kWh" box it is the faint text's 1.65 (note).
- *          Group cases were re-measured for work item 023 (see below)
- *   tol    (group cases) how far the pair may be from ref
+ *          wide "24.69% ... 63.33 kWh" box it is the faint text's 1.65 (note)
  *   real   the contrast the real browser run gave on main and on PR 80
- *   want   (some cases) the reading the box must reach, here "atMost 2.1": the
- *          wide "24.69% ... 63.33 kWh" box holds the faint 63.33 kWh, whose
- *          solid ink pixels give about 2.09
+ *   want   (some cases) the reading the box must reach, here "atMost 2.0": the
+ *          wide "24.69% ... 63.33 kWh" box holds the faint 63.33 kWh (1.65)
  *
  * Every case without `want` is a box where PR 80 as first written reported a
  * LOWER contrast than main. The rule: a result is never lower than main's unless it
@@ -50,12 +47,11 @@
  * little too low (a stroke half covered by the band, at reduced scale) pulls
  * down the pair of a different label that shares its colours: "595.07" 3.18 to
  * 2.69 at 0.85x, "1.05 800.39" 2.58 to 2.42 at 0.92x. For those the label's
- * pair must be within `tol` of its 1x value `ref`.
+ * pair must be no further from its 1x value `ref` than main's was, plus
+ * GROUP_TOL.
  *
- * Work item 023 reads ink from its strongest pixels, so readings rose. `main`,
- * `real` and the single-box `ref` values are from the older, averaged reading
- * and so are now loose lower bounds. Group `ref` was re-measured at 1x on the
- * same boxes scaled back up.
+ * Work item 023 reads solid ink, so some of those pairs rose. Their `ref` was
+ * re-measured, and `tol` holds the allowance they had before, unchanged.
  *
  * The F5 cases read the screenshot from the work folder, where it is
  * committed; all other inputs are in __fixtures__.
@@ -81,6 +77,7 @@ const GROUPS = ALL.filter((c) => c.words);
 
 const REF_TOL = 0.35; // contrast units
 const MAIN_TOL = 0.05;
+const GROUP_TOL = 0.1; // contrast units, a pair may be this much further from 1x than main's
 
 const sources = {};
 const built = new Map();
@@ -124,7 +121,7 @@ describe('analyseImage: a box read at reduced scale does not pull down another l
       const words = c.words.map((w) => ({ text: w.text, score: 0.99, bbox: { x: w.box[0], y: w.box[1], w: w.box[2], h: w.box[3] } }));
       const pair = analyseImage(imageFor(c), words).colourPairs.find((p) => p.examples.includes(c.label));
       expect(pair).toBeDefined();
-      expect(Math.abs(pair.contrast - c.ref)).toBeLessThanOrEqual(c.tol);
+      expect(Math.abs(pair.contrast - c.ref)).toBeLessThanOrEqual(c.tol ?? Math.abs(c.main - c.ref) + GROUP_TOL);
     }
   );
 });

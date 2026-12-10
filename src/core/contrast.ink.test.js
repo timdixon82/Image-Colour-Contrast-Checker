@@ -76,3 +76,39 @@ describe.each(Object.entries(MEASURES))('%s: anti-aliased Arial of known colour'
     });
   });
 });
+
+// Ink with a failing part that a "darkest pixels" reading hides. Each is 3 px
+// strokes every 8 px on white; `ink(x, y)` gives the grey of a stroke pixel.
+// The numbers are what the code before work item 023 read, from
+// regionContrast and worstStripContrast. Reading any higher could turn one of
+// its fails into a pass.
+function strokes(ink, { shadow = null, noise = 0 } = {}) {
+  let seed = 1;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const width = 200, height = 28;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const inRows = y >= 4 && y < 24;
+      let v = 255 - noise;
+      if (inRows && x % 8 < 3) v = ink(x, y);
+      else if (inRows && x % 8 === 3 && shadow !== null) v = shadow;
+      if (noise) v += Math.round((random() * 2 - 1) * noise);
+      data.set([v, v, v, 255], (y * width + x) * 4);
+    }
+  }
+  return { width, height, data };
+}
+
+const RISKS = [
+  ['pale text with a 1 px dark shadow (true 2.85)', strokes(() => 0x99, { shadow: 0x33 }), [3.95, 3.69]],
+  ['black and pale strokes in one strip (pale is 2.32)', strokes((x) => (Math.floor(x / 8) % 2 ? 0 : 0xAA)), [7.11, 5.41]],
+  ['vertical gradient, black to pale (pale end 2.32)', strokes((x, y) => Math.round(0xAA * (y - 4) / 19)), [7.46, 7.46]],
+  ['noisy #777777 (true 4.48)', strokes(() => 0x77, { noise: 8 }), [4.18, 4.09]]
+];
+
+describe.each(RISKS)('failing ink is not read as stronger: %s', (_, img, before) => {
+  it.each(Object.entries(MEASURES).map(([name, measure], i) => [name, measure, before[i]]))('%s', (_name, measure, was) => {
+    expect(measure(img, 0, 2, 200, 24).contrast).toBeLessThanOrEqual(was + 0.01);
+  });
+});

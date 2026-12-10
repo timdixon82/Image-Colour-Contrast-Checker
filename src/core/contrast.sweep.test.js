@@ -37,17 +37,20 @@ for (const t of [-3, 0]) for (const b of [-2, 0]) for (const l of [-4, 0]) for (
 OFFSETS.push([2, 2, 2, 2], [0, -4, 0, -4], [-4, -3, -4, -4], [0, -3, -6, -4], [-6, -3, -6, -4]);
 
 const CASES = [
-  { name: 'mwh762',     lo: 2.7,  hi: 3.05, texts: [[[37, 45, 72], [126, 222, 220]], [[40, 44, 77], [140, 86, 223]]] },
-  { name: 'mwh_kwh',    lo: 3.3,  hi: 3.7,  texts: [[[37, 45, 72], [233, 223, 113]], [[37, 49, 72], [89, 141, 144]]] },
-  { name: 'batte154',   lo: 2.55, hi: 2.95, texts: [[[37, 44, 71], [138, 85, 219]]] },
-  { name: 'kwh_grid',   lo: 4.0,  hi: 4.5,  texts: [[[41, 49, 82], [131, 138, 236]]] },
-  { name: 'kwh_grid2',  lo: 3.55, hi: 4.5,  texts: [[[41, 49, 80], [133, 141, 240]], [[171, 176, 243], [70, 75, 140]]] },
-  { name: 'pct2469',    lo: 1.7,  hi: 4.45, texts: [[[44, 50, 85], [78, 82, 179]], [[44, 51, 84], [131, 139, 236]]] },
-  { name: 'pct2469b',   lo: 1.9,  hi: 2.1,  texts: [[[36, 45, 79], [78, 82, 179]]] },
-  { name: 's105_80039', lo: 2.9,  hi: 3.7,  texts: [[[37, 45, 70], [230, 221, 112]], [[37, 45, 70], [87, 138, 141]]] }
+  { name: 'mwh762',     lo: 2.0, hi: 2.5, texts: [[[47, 71, 92], [126, 222, 220]], [[60, 52, 107], [140, 86, 223]]] },
+  { name: 'mwh_kwh',    lo: 2.2, hi: 2.9, texts: [[[76, 79, 73], [233, 223, 113]], [[46, 65, 85], [89, 141, 144]]] },
+  { name: 'batte154',   lo: 2.2, hi: 2.7, texts: [[[56, 51, 100], [138, 85, 219]]] },
+  // `solid`: since work item 023 many boxes read this text's solid ink, about
+  // #272F4F on #858CEF (4.36); the others still read the averaged ink.
+  { name: 'kwh_grid',   lo: 2.4, hi: 3.3, texts: [[[63, 71, 119], [131, 138, 236]]],
+    solid: { lo: 4.2, hi: 4.5, texts: [[[39, 47, 79], [133, 140, 239]]] } },
+  { name: 'kwh_grid2',  lo: 2.7, hi: 3.7, texts: [[[62, 70, 115], [133, 141, 240]], [[164, 170, 240], [70, 75, 140]]] },
+  { name: 'pct2469',    lo: 1.5, hi: 3.1, texts: [[[47, 55, 106], [78, 82, 179]], [[55, 63, 100], [131, 139, 236]]] },
+  { name: 'pct2469b',   lo: 1.55, hi: 2.0, texts: [[[47, 55, 106], [78, 82, 179]]] },
+  { name: 's105_80039', lo: 2.4, hi: 3.0, texts: [[[78, 82, 74], [230, 221, 112]], [[45, 63, 83], [87, 138, 141]]] }
 ];
 
-const REAL = (c) => (r) => !!r && isRealText(r, c.texts) && r.contrast >= c.lo && r.contrast <= c.hi;
+const REAL = (c) => (r) => !!r && [c, c.solid].some((k) => k && isRealText(r, k.texts) && r.contrast >= k.lo && r.contrast <= k.hi);
 const describe_ = (r) => r && `${r.fgHex} on ${r.bgHex} ${r.contrast.toFixed(2)}`;
 
 describe('worstStripContrast: 019 fixtures over cropped, scaled and shifted boxes', () => {
@@ -127,7 +130,7 @@ describe('worstStripContrast: a lone ribbon-edge strip never beats the real text
 //    "63.33 kWh" row). When the OCR box reaches 6 px or more below the card
 //    into the dark gap, every strip holds three colours and none looks like
 //    text, so the whole box was measured: periwinkle card against the gap,
-//    about 2.6 (non-text). The real lowest pair is navy on indigo, about 2.0.
+//    about 2.6 (non-text). The real lowest pair is navy on indigo, about 1.6.
 //    Crop origin in the screenshot is (30, 930); the box is the text line,
 //    grown downwards by 0 to 21 px and moved or trimmed on the left.
 describe("worstStripContrast: a box that reaches below the card into the gap (Tim's energy screenshot)", () => {
@@ -135,10 +138,10 @@ describe("worstStripContrast: a box that reaches below the card into the gap (Ti
   const OFFS = [];
   for (const l of [0, 10, -4]) for (const b of [0, 5, 11, 15, 21]) OFFS.push([l, 0, 0, b]);
 
-  it('reports navy on indigo, 1.5 to 2.1, at 0.75x to 1.5x', () => {
+  it('reports navy on indigo, 1.5 to 2.0, at 0.75x to 1.5x', () => {
     const bad = sweepBoxes(load('energy_card_gap'), worstStripContrast, {
       scales: [0.75, 0.8, 1, 1.5], crops: [[0, 0]], offsets: OFFS, box: [26, 21, 489, 34]
-    }).filter(({ result: r }) => !(r && isRealText(r, NAVY_ON_INDIGO) && r.contrast >= 1.5 && r.contrast <= 2.1))
+    }).filter(({ result: r }) => !(r && isRealText(r, NAVY_ON_INDIGO) && r.contrast >= 1.5 && r.contrast <= 2.0))
       .map(({ label, result: r }) => `${label}: ${describe_(r)}`);
     expect(bad).toEqual([]);
   });
