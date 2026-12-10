@@ -52,7 +52,11 @@ const PAIRS = [
 ];
 
 const lum = (hex) => luminance(...hexToRgb(hex));
-const MEASURES = { regionContrast, worstStripContrast };
+// The displayed reading.
+const MEASURES = {
+  regionContrast: (...args) => regionContrast(...args).shown,
+  worstStripContrast: (...args) => worstStripContrast(...args).shown
+};
 
 describe.each(Object.entries(MEASURES))('%s: anti-aliased Arial of known colour', (_, measure) => {
   describe.each(PAIRS)('%s on %s', (ink, bg) => {
@@ -157,5 +161,59 @@ const RISKS = [
 describe.each(RISKS)('failing ink is not read as stronger: %s', (_, img, before) => {
   it.each(Object.entries(MEASURES).map(([name, measure], i) => [name, measure, before[i]]))('%s', (_name, measure, was) => {
     expect(measure(img, 0, 2, 200, 24).contrast).toBeLessThanOrEqual(was + 0.01);
+  });
+});
+
+// The solid ink reading is for display only. These rows are what `main`, which
+// has no such reading, gives for the same input: one row per colour pair, as
+// words | AA | AAA | overall | APCA | vestibular | cognitive | colour vision.
+const summary = (pairs) => pairs.map((p) => [
+  p.examples.join(', '), p.pass, p.passAaa, p.overall, p.apca.status,
+  p.vestibular.status, p.cognitive.status,
+  Object.values(p.cvd).map((v) => (v.pass ? 'y' : 'n')).join('')
+].join(' | ')).sort();
+
+// 4 px strokes with half-covered edges on white.
+function softStrokes(ink) {
+  const width = 120, height = 24;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const m = x % 10;
+      const cover = y < 4 || y >= 20 ? 0 : m === 2 || m === 6 ? 0.5 : m > 2 && m < 6 ? 1 : 0;
+      data.set([...ink.map((v) => Math.round(255 + (v - 255) * cover)), 255], (y * width + x) * 4);
+    }
+  }
+  return { width, height, data };
+}
+
+describe('pairs and verdicts are the same as on main', () => {
+  it.each([
+    ['#000000', 'Hello | true | true | PASS | PASS | SAFE | PASS | yyy'],
+    ['#00005A', 'Hello | true | true | PASS | PASS | SAFE | PASS | yyy'],
+    ['#780000', 'Hello | true | true | PASS | PASS | SAFE | PASS | yyy'],
+    ['#999999', 'Hello | false | false | FAIL | FAIL | SAFE | FAIL | nnn']
+  ])('%s is displayed as itself, judged as on main', (ink, row) => {
+    const [pair] = analyseImage(softStrokes(hexToRgb(ink)), [{ text: 'Hello', score: 1, bbox: { x: 0, y: 0, w: 120, h: 24 } }]).colourPairs;
+    expect(pair.fgHex).toBe(ink);
+    expect(summary([pair])).toEqual([row]);
+  });
+
+  it.each([
+    ['dark', [['White text on dark', 31, 37, 322, 37], ['Muted caption on dark', 29, 112, 200, 24]], [
+      'Muted caption on dark | true | false | FAIL | FAIL | SAFE | PASS | yyy',
+      'White text on dark | true | true | PASS | PASS | SAFE | PASS | yyy'
+    ]],
+    ['thresholds', [['Just passes the standard level', 30, 35, 322, 24], ['Just passes the enhanced level', 30, 97, 335, 24], ['Small print that just fails', 30, 155, 169, 21]], [
+      'Just passes the enhanced level | true | false | PASS | PASS | SAFE | PASS | yyy',
+      'Just passes the standard level | true | false | WARN | WARN | SAFE | PASS | yyy',
+      'Small print that just fails | false | false | FAIL | WARN | SAFE | FAIL | nnn'
+    ]],
+    ['headings', [['Black heading text', 33, 38, 390, 49], ['Pale grey sample words', 31, 124, 340, 37]], [
+      'Black heading text | true | true | PASS | PASS | SAFE | PASS | yyy',
+      'Pale grey sample words | false | false | FAIL | WARN | SAFE | FAIL | nnn'
+    ]]
+  ])('%s screenshot: same pair count and results', (name, lines, rows) => {
+    expect(summary(analyse(name, lines))).toEqual(rows);
   });
 });

@@ -279,14 +279,17 @@ function coreShare(labels, rw, rh, which, count) {
  * @property {string} bgHex
  * @property {number[]} fgRgb
  * @property {number[]} bgRgb
+ * @property {RegionResult} [shown]  The reading to display: the solid ink colour
+ *           where it changes no verdict, otherwise the same values. Every
+ *           verdict uses the outer fields, never these.
  */
 
 /**
  * Sample a rectangular region of an ImageData and return the WCAG contrast
  * ratio between the text (minority pixel cluster) and background (majority).
  * Expands the region by 2 px on every side to capture anti-aliasing fringe.
- * Where the ink has a solid colour, that colour is reported if it changes no
- * pass or fail (see solidInk and sameVerdict).
+ * Where the ink has a solid colour, `shown` carries it if it changes no pass
+ * or fail (see solidInk and sameVerdict).
  * Returns null for regions that are too small or near-uniform (no real text).
  *
  * @param {ImageData} imageData
@@ -298,8 +301,10 @@ function coreShare(labels, rw, rh, which, count) {
  */
 export function regionContrast(imageData, x, y, w, h) {
   const m = measureRegion(imageData, x, y, w, h, false);
-  return m ? m.read() : null;
+  return m ? withShown(m) : null;
 }
+
+const withShown = (m) => ({ ...m.result, shown: m.read() });
 
 /**
  * Shared body of regionContrast. When `checkShape` is true it also reports
@@ -309,13 +314,13 @@ export function regionContrast(imageData, x, y, w, h) {
  * `inkCore` (only with `wantCore`) is how much of the ink cluster is solid
  * blob rather than stroke, see coreShare.
  *
- * There are two readings. `result` is what the shape and ribbon rules compare:
- * their thresholds were measured on the plain mean of the ink cluster (the
- * bands, `bandInk`, on its BAND_SHARE strongest part). `read()` is the one to
- * report. The mean mixes in anti-aliased edges and under-reports contrast, so
- * `read()` uses the solid ink colour (see solidInk) when there is one, it gives
- * more contrast than `result` and it changes no verdict (see sameVerdict), and
- * `result` otherwise.
+ * There are two readings. `result` decides everything: which strip is worst,
+ * the colour pairs and every verdict. Its thresholds were measured on the plain
+ * mean of the ink cluster (the bands, `bandInk`, on its BAND_SHARE strongest
+ * part). `read()` is only for display. The mean mixes in anti-aliased edges and
+ * under-reports contrast, so `read()` uses the solid ink colour (see solidInk)
+ * when there is one, it gives more contrast than `result` and it changes no
+ * pass or fail (see sameVerdict), and `result` otherwise.
  *
  * @returns {{ result: RegionResult, read: () => RegionResult, textLike: boolean, inkShare: number, inkLighter: boolean, inkCore: number }|null}
  */
@@ -544,14 +549,10 @@ function deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum) {
  * @returns {RegionResult|null}
  */
 export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = true, bands = true } = {}) {
-  const lowest = (list) =>
-    list.reduce((worst, r) => (r.contrast < worst.contrast ? r : worst), list[0]);
-
   const first = textStrips(imageData, x, y, w, h, dropRibbonLines);
-  // Rank by the reported reading, so the strip with the faintest ink wins
-  // rather than the one with the most anti-aliasing.
-  const worstRead = (list) => lowest(list.map((m) => m.read()));
-  if (first.text.length) return worstRead(first.text);
+  const worstOf = (list) =>
+    list.reduce((worst, m) => (m.result.contrast < worst.result.contrast ? m : worst), list[0]);
+  if (first.text.length) return withShown(worstOf(first.text));
 
   const whole = measureRegion(imageData, x, y, w, h, false, true);
   const bandH = Math.round(h * BAND_HEIGHT);
@@ -570,11 +571,11 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     const found = seen
       .filter(({ m, band }) => band < last || seen.some((o) => o.band < last && pairRelation(o.m.result, m.result)))
       .map(({ m }) => m);
-    if (found.length && lowest(found.map((m) => m.result)).contrast < whole.result.contrast - BAND_MARGIN) return worstRead(found);
+    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return withShown(worstOf(found));
   }
 
-  if (whole) return whole.read();
-  return first.all.length ? worstRead(first.all) : null;
+  if (whole) return withShown(whole);
+  return first.all.length ? withShown(worstOf(first.all)) : null;
 }
 
 // A box that reaches past the text (below a card into the gap, or up over its

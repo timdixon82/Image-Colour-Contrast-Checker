@@ -122,6 +122,7 @@ export function buildColourPairs(findings, threshold = 25) {
           p.pass       = f.pass;
           p.passAaa    = f.passAaa;
           p.requiredAaa = f.requiredAaa;
+          p.shown      = f.shown;
         }
         p.examples.push(f.text);
         p.bboxes.push(f.bbox);
@@ -138,6 +139,7 @@ export function buildColourPairs(findings, threshold = 25) {
         required:    f.required,
         passAaa:     f.passAaa,
         requiredAaa: f.requiredAaa,
+        shown:       f.shown,
         examples:    [f.text],
         bboxes:      [f.bbox]
       });
@@ -199,6 +201,7 @@ export function analyseImage(imageData, ocrDetections) {
       contrast: cr,
       fgHex:    result.fgHex,
       bgHex:    result.bgHex,
+      shown:    { fgHex: result.shown.fgHex, contrast: Math.round(result.shown.contrast * 100) / 100 },
       bbox:     { x: Math.round(x), y: Math.round(y), w: Math.round(bw), h: Math.round(bh) },
       required, requiredAaa,
       pass:     cr >= required,
@@ -216,6 +219,13 @@ export function analyseImage(imageData, ocrDetections) {
 
   const colourPairs = buildColourPairs(findings);
   annotatePairs(colourPairs);
+  // Pairs and verdicts are settled. Only now swap in the colour and ratio to
+  // display, which never cross a pass or fail threshold.
+  for (const p of colourPairs) {
+    Object.assign(p, p.shown);
+    delete p.shown;
+  }
+  colourPairs.sort((a, b) => a.contrast - b.contrast);
   const failures    = colourPairs.filter((p) => !p.pass);
   const verdict     = failures.length ? 'FAIL' : 'PASS';
   const minCr       = colourPairs[0].contrast;
