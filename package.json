@@ -1,7 +1,7 @@
 {
   "name": "image-colour-contrast-checker",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.7.1",
   "type": "module",
   "description": "Client-side WCAG colour-contrast auditor for images. Runs OCR + contrast analysis entirely in the browser.",
   "license": "MIT",
@@ -42,6 +42,9 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
-    "protobufjs": "^7.6.1"
+    "protobufjs": "^7.6.6",
+    "htmlhint": {
+      "glob": "^14.0.6"
+    }
   }
 }
