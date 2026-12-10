@@ -11,6 +11,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { regionContrast, worstStripContrast, luminance, wcagContrast, hexToRgb } from './contrast.js';
+import { analyseImage } from './analyse.js';
 import { decodePng } from './__fixtures__/decode-png.js';
 
 const sheet = decodePng(fs.readFileSync(fileURLToPath(new URL('./__fixtures__/arial_sizes.png', import.meta.url))));
@@ -66,14 +67,60 @@ describe.each(Object.entries(MEASURES))('%s: anti-aliased Arial of known colour'
       }
     });
 
-    // Below 24 px few pixels are fully covered, so the reading stays low.
+  });
+
+  // Only ink that clearly fails or clearly passes is read accurately (see
+  // sameVerdict). Below 24 px few pixels are fully covered, so it stays low.
+  describe.each([
+    ['#000000', '#FFFFFF'], ['#FFFFFF', '#000000'], ['#999999', '#FFFFFF']
+  ])('%s on %s', (ink, bg) => {
     it.each([24, 32, 48])('%i px reads close to the true colour', (size) => {
-      const r = measure(img, ...LINES[size]);
+      const r = measure(paint(hexToRgb(ink), hexToRgb(bg)), ...LINES[size]);
       // 0.88, not tighter: the background is still a mean that includes faint
       // edge pixels, which moves the ratio most on pure black (18.6 for 21).
-      expect(r.contrast).toBeGreaterThanOrEqual(truth * 0.88);
+      expect(r.contrast).toBeGreaterThanOrEqual(wcagContrast(lum(ink), lum(bg)) * 0.88);
       hexToRgb(r.fgHex).forEach((v, i) => expect(Math.abs(v - hexToRgb(ink)[i])).toBeLessThanOrEqual(8));
     });
+  });
+});
+
+// Chrome screenshots of Arial (800 x 300) with the boxes the app's detector gave
+// for them. The boxes of 16 and 20 px text are 21 and 24 px high.
+const analyse = (name, lines) => analyseImage(
+  decodePng(fs.readFileSync(fileURLToPath(new URL(`./__fixtures__/screen_${name}.png`, import.meta.url)))),
+  lines.map(([text, x, y, w, h]) => ({ text, score: 1, bbox: { x, y, w, h } }))
+).colourPairs;
+const pairWith = (pairs, text) => pairs.find((p) => p.examples.includes(text));
+
+describe('real screenshots: small text is not turned into a pass', () => {
+  it('#8a8a8a 20 px on #121212 (true 5.4) still fails AAA in its 24 px box', () => {
+    const pairs = analyse('dark', [
+      ['White text on dark', 31, 37, 322, 37],
+      ['Muted caption on dark', 29, 112, 200, 24]
+    ]);
+    expect(pairWith(pairs, 'Muted caption on dark').passAaa).toBe(false);
+  });
+
+  it('#777777 16 px on white (true 4.48) still fails AA beside passing 24 px text', () => {
+    const pairs = analyse('thresholds', [
+      ['Just passes the standard level', 30, 35, 322, 24],
+      ['Just passes the enhanced level', 30, 97, 335, 24],
+      ['Small print that just fails', 30, 155, 169, 21]
+    ]);
+    const small = pairWith(pairs, 'Small print that just fails');
+    expect(small.pass).toBe(false);
+    expect(small.examples).toEqual(['Small print that just fails']);
+  });
+
+  it('reads 48 px black and 32 px #999999 accurately', () => {
+    const pairs = analyse('headings', [
+      ['Black heading text', 33, 38, 390, 49],
+      ['Pale grey sample words', 31, 124, 340, 37]
+    ]);
+    expect(pairWith(pairs, 'Black heading text').contrast).toBeGreaterThan(20); // true 21
+    const pale = pairWith(pairs, 'Pale grey sample words');
+    expect(pale.contrast).toBeGreaterThan(2.75); // true 2.85
+    expect(pale.contrast).toBeLessThan(3);
   });
 });
 

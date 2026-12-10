@@ -285,7 +285,8 @@ function coreShare(labels, rw, rh, which, count) {
  * Sample a rectangular region of an ImageData and return the WCAG contrast
  * ratio between the text (minority pixel cluster) and background (majority).
  * Expands the region by 2 px on every side to capture anti-aliasing fringe.
- * Where the ink has a solid colour, that colour is reported (see solidInk).
+ * Where the ink has a solid colour, that colour is reported if it changes no
+ * pass or fail (see solidInk and sameVerdict).
  * Returns null for regions that are too small or near-uniform (no real text).
  *
  * @param {ImageData} imageData
@@ -312,8 +313,9 @@ export function regionContrast(imageData, x, y, w, h) {
  * their thresholds were measured on the plain mean of the ink cluster (the
  * bands, `bandInk`, on its BAND_SHARE strongest part). `read()` is the one to
  * report. The mean mixes in anti-aliased edges and under-reports contrast, so
- * `read()` uses the solid ink colour (see solidInk) when there is one and it
- * gives more contrast than `result`, and `result` otherwise.
+ * `read()` uses the solid ink colour (see solidInk) when there is one, it gives
+ * more contrast than `result` and it changes no verdict (see sameVerdict), and
+ * `result` otherwise.
  *
  * @returns {{ result: RegionResult, read: () => RegionResult, textLike: boolean, inkShare: number, inkLighter: boolean, inkCore: number }|null}
  */
@@ -388,7 +390,7 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
     read: () => {
       const ink = solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb);
       const solid = ink && pair(ink);
-      return solid && solid.contrast > result.contrast ? solid : result;
+      return solid && solid.contrast > result.contrast && sameVerdict(result.contrast, solid.contrast) ? solid : result;
     },
     textLike: checkShape ? isTextLike(lums, rw, rh, cDark, cLight) : false,
     // Share of the region the minority (ink) cluster covers, and whether that
@@ -398,6 +400,16 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
     inkCore: side ? coreShare(side, rw, rh, n1 < n0 ? 1 : 0, Math.min(n0, n1)) : 0
   };
 }
+
+// A higher reading may replace `result` only if both fail every threshold (under
+// 3) or both pass every one (7 or more), so it never changes a verdict. Box
+// height cannot decide this: the detector gives 14 to 36 px boxes for a 23 px
+// font and 17 to 37 px for a 24 px one, so a box judged as large text may hold
+// small text. Between 3 and 7 the low reading is what keeps such text failing.
+// 2.995, not 3, because the report rounds to two places before comparing.
+// shortcut: readings between 3 and 7 stay under-reported, until large text is
+// told apart by something better than box height.
+const sameVerdict = (was, now) => now < 2.995 || was >= 7;
 
 // For solidInk. WINDOW and RAMP_STEP are shares of the ink's full depth (its
 // RGB distance from the background). SOLID_INK is the share of the ink cluster

@@ -50,7 +50,7 @@
  * pair must be no further from its 1x value `ref` than main's was, plus
  * GROUP_TOL.
  *
- * Work item 023 reads solid ink, so some of those pairs rose. Their `ref` was
+ * Work item 023 reads solid ink, so a few of those pairs rose. Their `ref` was
  * re-measured, and `tol` holds the allowance they had before, unchanged.
  *
  * The F5 cases read the screenshot from the work folder, where it is

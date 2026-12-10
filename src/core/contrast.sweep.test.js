@@ -40,17 +40,14 @@ const CASES = [
   { name: 'mwh762',     lo: 2.0, hi: 2.5, texts: [[[47, 71, 92], [126, 222, 220]], [[60, 52, 107], [140, 86, 223]]] },
   { name: 'mwh_kwh',    lo: 2.2, hi: 2.9, texts: [[[76, 79, 73], [233, 223, 113]], [[46, 65, 85], [89, 141, 144]]] },
   { name: 'batte154',   lo: 2.2, hi: 2.7, texts: [[[56, 51, 100], [138, 85, 219]]] },
-  // `solid`: since work item 023 many boxes read this text's solid ink, about
-  // #272F4F on #858CEF (4.36); the others still read the averaged ink.
-  { name: 'kwh_grid',   lo: 2.4, hi: 3.3, texts: [[[63, 71, 119], [131, 138, 236]]],
-    solid: { lo: 4.2, hi: 4.5, texts: [[[39, 47, 79], [133, 140, 239]]] } },
+  { name: 'kwh_grid',   lo: 2.4, hi: 3.3, texts: [[[63, 71, 119], [131, 138, 236]]] },
   { name: 'kwh_grid2',  lo: 2.7, hi: 3.7, texts: [[[62, 70, 115], [133, 141, 240]], [[164, 170, 240], [70, 75, 140]]] },
   { name: 'pct2469',    lo: 1.5, hi: 3.1, texts: [[[47, 55, 106], [78, 82, 179]], [[55, 63, 100], [131, 139, 236]]] },
   { name: 'pct2469b',   lo: 1.55, hi: 2.0, texts: [[[47, 55, 106], [78, 82, 179]]] },
   { name: 's105_80039', lo: 2.4, hi: 3.0, texts: [[[78, 82, 74], [230, 221, 112]], [[45, 63, 83], [87, 138, 141]]] }
 ];
 
-const REAL = (c) => (r) => !!r && [c, c.solid].some((k) => k && isRealText(r, k.texts) && r.contrast >= k.lo && r.contrast <= k.hi);
+const REAL = (c) => (r) => !!r && isRealText(r, c.texts) && r.contrast >= c.lo && r.contrast <= c.hi;
 const describe_ = (r) => r && `${r.fgHex} on ${r.bgHex} ${r.contrast.toFixed(2)}`;
 
 describe('worstStripContrast: 019 fixtures over cropped, scaled and shifted boxes', () => {
