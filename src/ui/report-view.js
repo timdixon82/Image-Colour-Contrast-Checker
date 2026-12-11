@@ -8,7 +8,9 @@
 import { makeSwatch, makeClip, makePreview, makeThumb, makeCbSim } from '../render/canvas.js';
 import {
   THRESHOLDS_FOOTER, DISCLAIMER_TEXT, CVD_TYPES,
-  vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, VESTIBULAR_CHECKER_BRAND_LABEL
+  vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, VESTIBULAR_CHECKER_BRAND_LABEL,
+  SCREENSHOT_SCALE_OPTIONS, SCREENSHOT_SCALE_GUESS_SUFFIX, SCREENSHOT_SCALE_HELP,
+  screenshotScaleLabel, screenshotScaleLine
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, wcagLine, advancedLine,
@@ -112,12 +114,14 @@ export function renderSummary(summaryEl, items) {
  *
  * @param {HTMLElement} cardsEl
  * @param {Object} entry  App-internal entry augmented with sourceCanvas
+ * @param {(entry: Object, scale: number) => void} onScaleChange  must update
+ *   entry.report; the card then redraws its results.
  */
-export function renderImageCard(cardsEl, entry) {
+export function renderImageCard(cardsEl, entry, onScaleChange) {
   const { id, filename, sourceCanvas, report } = entry;
 
   const card = document.createElement('article');
-  card.className = `image-card image-card-${report.flag ? 'fail' : (report.verdict === 'PASS' ? 'pass' : 'no-text')}`;
+  card.className = cardClass(report);
   card.id = `card-${id}`;
 
   const title = document.createElement('h3');
@@ -134,15 +138,40 @@ export function renderImageCard(cardsEl, entry) {
   card.append(preview.canvas);
   entry.previewDataUrl = preview.dataUrl;
 
+  // Scale only affects text size, so an image without text has no choice to make.
+  let scaleUsed = null;
+  if (report.hasText) {
+    scaleUsed = document.createElement('p');
+    scaleUsed.className   = 'scale-used';
+    scaleUsed.textContent = screenshotScaleLine(entry.screenshotScale);
+  }
+
   // Result line
-  card.append(buildResultLine(report));
+  let resultLine = buildResultLine(report);
+  if (scaleUsed) {
+    card.append(buildScaleControl(entry, (scale) => {
+      onScaleChange(entry, scale);
+      // Only the results are replaced, so focus stays on the control.
+      card.className = cardClass(entry.report);
+      scaleUsed.textContent = screenshotScaleLine(scale);
+      const next = buildResultLine(entry.report);
+      resultLine.replaceWith(next);
+      resultLine = next;
+      results.replaceChildren();
+      entry.pairAssets = [];
+      renderContrastResults(results, entry);
+    }), scaleUsed);
+  }
+  card.append(resultLine);
 
   // Colour-blindness simulation — applies to the whole image, text or not
   renderCbSim(card, entry);
 
+  const results = document.createElement('div');
+  card.append(results);
   entry.pairAssets = [];
   if (report.hasText && report.colourPairs.length) {
-    renderContrastResults(card, entry);
+    renderContrastResults(results, entry);
   }
 
   cardsEl.append(card);
@@ -150,6 +179,39 @@ export function renderImageCard(cardsEl, entry) {
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
+
+function cardClass(report) {
+  return `image-card image-card-${report.flag ? 'fail' : (report.verdict === 'PASS' ? 'pass' : 'no-text')}`;
+}
+
+/** The labelled native select that sets one image's screenshot scale. */
+function buildScaleControl(entry, onChange) {
+  const wrap = document.createElement('div');
+  wrap.className = 'scale-control';
+
+  const label = document.createElement('label');
+  label.htmlFor     = `scale-${entry.id}`;
+  label.textContent = screenshotScaleLabel(entry.filename);
+
+  const select = document.createElement('select');
+  select.id        = label.htmlFor;
+  select.className = 'theme-select scale-select';
+  select.setAttribute('aria-describedby', `${select.id}-help`);
+  for (const o of SCREENSHOT_SCALE_OPTIONS) {
+    const guess = o.value === entry.guessedScale ? SCREENSHOT_SCALE_GUESS_SUFFIX : '';
+    select.add(new Option(o.label + guess, String(o.value)));
+  }
+  select.value = String(entry.screenshotScale);
+  select.addEventListener('change', () => onChange(Number(select.value)));
+
+  const help = document.createElement('p');
+  help.id          = `${select.id}-help`;
+  help.className   = 'scale-help';
+  help.textContent = SCREENSHOT_SCALE_HELP;
+
+  wrap.append(label, select, help);
+  return wrap;
+}
 
 /**
  * The card's "Result" line: the two formal WCAG levels and the rolled-up

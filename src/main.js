@@ -16,6 +16,9 @@ import {
 import { decodeAndResize, bitmapToImageData } from './core/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
 import { analyseImage }               from './core/analyse.js';
+import { guessScreenshotScale }       from './core/screenshot-scale.js';
+import { screenshotScaleChanged }     from './export/strings.js';
+import { wcagLine }                   from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
 
@@ -121,7 +124,11 @@ async function handleFiles(files) {
 async function processOne(entry) {
   setRowStage(entry.row, 'decoding');
 
-  const bitmap              = await decodeAndResize(entry.file);
+  const { bitmap, scale, width, height } = await decodeAndResize(entry.file);
+  const header                = new Uint8Array(await entry.file.slice(0, 256 * 1024).arrayBuffer());
+  entry.resizeScale           = scale;
+  entry.guessedScale          = guessScreenshotScale(header, width, height);
+  entry.screenshotScale       = entry.guessedScale;
   const { canvas, imageData } = bitmapToImageData(bitmap);
   bitmap.close?.();
   entry.sourceCanvas = htmlCanvasFrom(canvas);
@@ -135,7 +142,7 @@ async function processOne(entry) {
     entry.detections = await runOcrOnUrl(blobUrl);
 
     setRowStage(entry.row, 'analysing');
-    entry.report = analyseImage(imageData, entry.detections);
+    entry.report = analyseImage(imageData, entry.detections, scale * entry.screenshotScale);
 
     setRowStage(entry.row, 'done');
 
@@ -144,11 +151,22 @@ async function processOne(entry) {
       renderResultsHeader(headerEl, state.batchTimestamp);
       renderThresholdsFooter(thresholdsEl);
     }
-    renderImageCard(cardsEl, entry);
+    renderImageCard(cardsEl, entry, changeScreenshotScale);
     refreshSummary();
   } finally {
     URL.revokeObjectURL(blobUrl);
   }
+}
+
+// Re-judges one image from its stored pixels and OCR words; OCR does not rerun.
+function changeScreenshotScale(entry, screenshotScale) {
+  const { width, height } = entry.sourceCanvas;
+  const imageData = entry.sourceCanvas.getContext('2d').getImageData(0, 0, width, height);
+  entry.screenshotScale = screenshotScale;
+  entry.report = analyseImage(imageData, entry.detections, entry.resizeScale * screenshotScale);
+  refreshSummary();
+  document.getElementById('app-status').textContent =
+    screenshotScaleChanged(entry.filename, screenshotScale, wcagLine(entry.report));
 }
 
 function htmlCanvasFrom(maybeOffscreen) {

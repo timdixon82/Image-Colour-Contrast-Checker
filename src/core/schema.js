@@ -120,6 +120,7 @@
  * @property {string}       id
  * @property {string}       filename
  * @property {ReportData}   report
+ * @property {1|2|3}        screenshotScale  Image pixels per screen pixel used for text size
  * @property {string}       previewDataUrl  PNG data URL of the resized preview
  * @property {PairAsset[]}  pairAssets
  * @property {CbSimAsset[]} cbSimAssets     Colour-blindness simulations of the image

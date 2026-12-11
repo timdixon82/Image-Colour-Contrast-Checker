@@ -9,3 +9,6 @@
 - 2026-12-10: Third rework after Carol's review. Pairs and every verdict now use main's reading. The solid ink is used only for the displayed foreground colour and ratio. Carol's comparison over 60 real-box images shows no differences. 559 tests pass.
 - [2026-12-10 22:04:29] subagent completed
 - [2026-12-10 22:16:33] subagent completed
+- [2026-12-10 22:20:19] subagent completed
+- [2026-12-10 22:21:52] subagent completed
+- [2026-12-10 22:25:27] subagent completed

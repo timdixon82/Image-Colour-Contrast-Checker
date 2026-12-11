@@ -20,6 +20,7 @@ src/
     perceptual.js  APCA verdict, vestibular saturation, cognitive verdict
     analyse.js     Analysis pipeline: ImageData + OcrWord[] → ReportData
     image.js       Image decode and resize
+    screenshot-scale.js  Best guess at image pixels per screen pixel
 
   adapters/        Swappable integrations (one file per engine)
     paddle-ocr.js  PaddleOCR PP-OCRv4 via ONNX Runtime Web
@@ -67,7 +68,9 @@ ColourPair      { fgHex, bgHex, contrast, pass, required,
                   passAaa, requiredAaa, examples[], bboxes[],
                   cvd{deuteranopia,protanopia,tritanopia}, cvdRisk,
                   apca, vestibular, cognitive, overall }
-                — a unique fg/bg combination merged across the whole image.
+                — a unique fg/bg combination merged across the whole image;
+                  large and normal text are never merged. Size comes from
+                  glyphHeight() and thresholdsFor() in core/contrast.js.
                   `overall` (PASS|WARN|FAIL) rolls up every check.
 
 ReportData      { hasText, colourPairs[], verdict, flag, detail }
@@ -79,7 +82,7 @@ PairAsset       { pair, swatchDataUrl, clipDataUrl? }
 CbSimAsset      { key, label, note, dataUrl }
                 — one whole-image colour-blindness simulation
 
-AnalysedEntry   { id, filename, report, previewDataUrl,
+AnalysedEntry   { id, filename, report, screenshotScale, previewDataUrl,
                   pairAssets[], cbSimAssets[] }
                 — everything the export modules need; no DOM or app state
 ```
@@ -90,13 +93,13 @@ AnalysedEntry   { id, filename, report, previewDataUrl,
 
 ```
 File/Blob
-  └─ core/image.js         decodeAndResize()        → ImageBitmap
+  └─ core/image.js         decodeAndResize()        → { bitmap, scale }
   └─ core/image.js         bitmapToImageData()      → { canvas, imageData }
 
 ImageBitmap URL
   └─ adapters/paddle-ocr.js  runOcrOnUrl()          → OcrWord[]
 
-ImageData + OcrWord[]
+ImageData + OcrWord[] + resize scale x screenshot scale  (text size is judged in screen pixels)
   └─ core/analyse.js       analyseImage()           → ReportData
 
 ReportData + sourceCanvas

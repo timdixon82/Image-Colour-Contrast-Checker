@@ -279,17 +279,16 @@ function coreShare(labels, rw, rh, which, count) {
  * @property {string} bgHex
  * @property {number[]} fgRgb
  * @property {number[]} bgRgb
- * @property {RegionResult} [shown]  The reading to display: the solid ink colour
- *           where it changes no verdict, otherwise the same values. Every
- *           verdict uses the outer fields, never these.
+ * @property {RegionResult} [solid]  The reading to report and judge: the solid
+ *           ink colour where there is one, otherwise the same values. The outer
+ *           fields (cluster means) only drive the strip rules.
  */
 
 /**
  * Sample a rectangular region of an ImageData and return the WCAG contrast
  * ratio between the text (minority pixel cluster) and background (majority).
  * Expands the region by 2 px on every side to capture anti-aliasing fringe.
- * Where the ink has a solid colour, `shown` carries it if it changes no pass
- * or fail (see solidInk and sameVerdict).
+ * Where the ink has a solid colour, `solid` carries it (see solidInk).
  * Returns null for regions that are too small or near-uniform (no real text).
  *
  * @param {ImageData} imageData
@@ -301,10 +300,8 @@ function coreShare(labels, rw, rh, which, count) {
  */
 export function regionContrast(imageData, x, y, w, h) {
   const m = measureRegion(imageData, x, y, w, h, false);
-  return m ? withShown(m) : null;
+  return m ? { ...m.result, solid: m.read() } : null;
 }
-
-const withShown = (m) => ({ ...m.result, shown: m.read() });
 
 /**
  * Shared body of regionContrast. When `checkShape` is true it also reports
@@ -314,13 +311,13 @@ const withShown = (m) => ({ ...m.result, shown: m.read() });
  * `inkCore` (only with `wantCore`) is how much of the ink cluster is solid
  * blob rather than stroke, see coreShare.
  *
- * There are two readings. `result` decides everything: which strip is worst,
- * the colour pairs and every verdict. Its thresholds were measured on the plain
- * mean of the ink cluster (the bands, `bandInk`, on its BAND_SHARE strongest
- * part). `read()` is only for display. The mean mixes in anti-aliased edges and
- * under-reports contrast, so `read()` uses the solid ink colour (see solidInk)
- * when there is one, it gives more contrast than `result` and it changes no
- * pass or fail (see sameVerdict), and `result` otherwise.
+ * There are two readings. `result` is the plain mean of the ink cluster (the
+ * bands, `bandInk`, use its BAND_SHARE strongest part). It decides which strips
+ * count as text and which of them wins, because those rules were measured on it.
+ * The mean mixes in anti-aliased edges and under-reports contrast, so `read()`,
+ * the reading that is reported and judged, uses the solid ink colour (see
+ * solidInk) when there is one and it gives more contrast, and `result`
+ * otherwise.
  *
  * @returns {{ result: RegionResult, read: () => RegionResult, textLike: boolean, inkShare: number, inkLighter: boolean, inkCore: number }|null}
  */
@@ -380,12 +377,12 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
   const bgRgb = inkSide ? mean0 : mean1;
   const inkLum = inkSide ? cLight : cDark;
   const bgLum = inkSide ? cDark : cLight;
-  const pair = (fgRgb) => ({
-    contrast: wcagContrast(luminanceFloat(...fgRgb), luminanceFloat(...bgRgb)),
+  const pair = (fgRgb, bg = bgRgb) => ({
+    contrast: wcagContrast(luminanceFloat(...fgRgb), luminanceFloat(...bg)),
     fgHex: rgbToHex(...fgRgb),
-    bgHex: rgbToHex(...bgRgb),
+    bgHex: rgbToHex(...bg),
     fgRgb,
-    bgRgb
+    bgRgb: bg
   });
 
   const result = pair((bandInk && deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum)) || meanInk);
@@ -394,8 +391,8 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
     result,
     read: () => {
       const ink = solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb);
-      const solid = ink && pair(ink);
-      return solid && solid.contrast > result.contrast && sameVerdict(result.contrast, solid.contrast) ? solid : result;
+      const solid = ink && pair(ink, flatBackground(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb));
+      return solid && solid.contrast > result.contrast ? solid : result;
     },
     textLike: checkShape ? isTextLike(lums, rw, rh, cDark, cLight) : false,
     // Share of the region the minority (ink) cluster covers, and whether that
@@ -406,21 +403,10 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
   };
 }
 
-// A higher reading may replace `result` only if both fail every threshold (under
-// 3) or both pass every one (7 or more), so it never changes a verdict. Box
-// height cannot decide this: the detector gives 14 to 36 px boxes for a 23 px
-// font and 17 to 37 px for a 24 px one, so a box judged as large text may hold
-// small text. Between 3 and 7 the low reading is what keeps such text failing.
-// 2.995, not 3, because the report rounds to two places before comparing.
-// shortcut: readings between 3 and 7 stay under-reported, until large text is
-// told apart by something better than box height.
-const sameVerdict = (was, now) => now < 2.995 || was >= 7;
-
 // For solidInk. WINDOW and RAMP_STEP are shares of the ink's full depth (its
 // RGB distance from the background). SOLID_INK is the share of the ink cluster
 // that must have one colour. Measured on Arial of known colour, and on made-up
-// gradients and noise (contrast.ink.test.js): 24 px and above reads within 12 %
-// of the true ratio. At SOLID_INK 0.2 or RAMP_STEP 0.1, heavy noise could lift
+// gradients and noise (contrast.ink.test.js). At SOLID_INK 0.2 or RAMP_STEP 0.1, heavy noise could lift
 // a failing colour over a threshold more often.
 const WINDOW = 0.1;
 const RAMP_STEP = 0.15;
@@ -495,6 +481,31 @@ function solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bg) {
   return [0, 1, 2].map((c) => colours.map((o) => data[o + c]).sort((a, b) => a - b)[colours.length >> 1]);
 }
 
+// A background is flat when FLAT_SHARE of it is within FLAT_STEP (RGB distance,
+// about 3 grey levels) of its median. The rest is then the faint edges of glyphs.
+// A gradient or a second shade covering more than a quarter is not flat.
+const FLAT_SHARE = 0.75;
+const FLAT_STEP = 6;
+
+/**
+ * The background colour without the faint anti-aliased pixels that pull its mean
+ * towards the ink: the median of the background cluster when that is flat,
+ * otherwise the mean.
+ * @returns {number[]}  [r, g, b]
+ */
+function flatBackground(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, mean) {
+  const offsets = [];
+  let i = 0;
+  for (let y = y1; y < y1 + rh; y++) {
+    for (let x = x1; x < x1 + rw; x++, i++) {
+      if (Math.abs(lums[i] - inkLum) >= Math.abs(lums[i] - bgLum)) offsets.push((y * W + x) * 4);
+    }
+  }
+  const median = [0, 1, 2].map((c) => offsets.map((o) => data[o + c]).sort((a, b) => a - b)[offsets.length >> 1]);
+  const near = offsets.filter((o) => rgbDist([data[o], data[o + 1], data[o + 2]], median) <= FLAT_STEP);
+  return near.length >= offsets.length * FLAT_SHARE ? median : mean;
+}
+
 /**
  * The ink colour of a region measured from its strongest pixels: the BAND_SHARE
  * of the ink cluster that lies furthest (in luminance) from the background
@@ -523,7 +534,8 @@ function deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum) {
 /**
  * Split a bounding box into narrow vertical strips (~one character wide at
  * 60 % of cap height) and return the text strip with the lowest contrast.
- * This ensures each letter in a word is individually sampled.
+ * This ensures each letter in a word is individually sampled. `solid` is the
+ * lowest solid reading of any of those strips, which need not be the same one.
  *
  * Only strips that look like text (see isTextLike) compete, so a stretch of
  * plain background between words cannot win. If no strip looks like text the
@@ -552,7 +564,11 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
   const first = textStrips(imageData, x, y, w, h, dropRibbonLines);
   const worstOf = (list) =>
     list.reduce((worst, m) => (m.result.contrast < worst.result.contrast ? m : worst), list[0]);
-  if (first.text.length) return withShown(worstOf(first.text));
+  const report = (list) => ({
+    ...worstOf(list).result,
+    solid: list.map((m) => m.read()).reduce((a, r) => (r.contrast < a.contrast ? r : a))
+  });
+  if (first.text.length) return report(first.text);
 
   const whole = measureRegion(imageData, x, y, w, h, false, true);
   const bandH = Math.round(h * BAND_HEIGHT);
@@ -571,11 +587,11 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     const found = seen
       .filter(({ m, band }) => band < last || seen.some((o) => o.band < last && pairRelation(o.m.result, m.result)))
       .map(({ m }) => m);
-    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return withShown(worstOf(found));
+    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return report(found);
   }
 
-  if (whole) return withShown(whole);
-  return first.all.length ? withShown(worstOf(first.all)) : null;
+  if (whole) return report([whole]);
+  return first.all.length ? report(first.all) : null;
 }
 
 // A box that reaches past the text (below a card into the gap, or up over its
@@ -799,15 +815,80 @@ function dropLoneLines(strips, kept) {
   });
 }
 
+// LARGE_GLYPH: the median height of the glyphs in a box, in original image
+// pixels, from which text counts as large (24 px font or more). Measured on the app's own OCR
+// boxes in 20 fonts, two weights: under 24 px the median reaches 23 (Comic Sans
+// brackets), usually under 20. 26 leaves a margin. Box height cannot do this: 23
+// px fonts give boxes up to 40 px high. The price is that most text from 24 to
+// about 40 px is judged as normal size, which is the stricter side.
+// The caller's `scale` turns image pixels into screen pixels (resize factor times
+// screenshot scale, see screenshot-scale.js).
+const LARGE_GLYPH = 26;
+// Fewer pieces than this say too little: one may be an icon, a rule or a card.
+const MIN_GLYPHS = 3;
+// Pieces shorter than this are dots, dashes and noise.
+const MIN_PIECE = 4;
+
 /**
- * WCAG AA / AAA thresholds for the given box height.
- * Large text = bbox height ≥ 24 px in the canonical resized space.
+ * Median height of the connected pieces of ink in a box (roughly one per
+ * glyph) in imageData pixels divided by `scale`, or 0 when there are too few to judge.
  *
- * @param {number} heightPx
+ * @param {ImageData} imageData
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {number} [scale=1]  imageData pixels per screen pixel
+ * @returns {number}
+ */
+export function glyphHeight(imageData, x, y, w, h, scale = 1) {
+  const W = imageData.width, data = imageData.data;
+  const x1 = Math.max(0, x), y1 = Math.max(0, y);
+  const rw = Math.min(W, x + w) - x1, rh = Math.min(imageData.height, y + h) - y1;
+  if (rw < 1 || rh < LARGE_GLYPH * scale) return 0;
+
+  const lums = new Float64Array(rw * rh);
+  for (let i = 0; i < lums.length; i++) {
+    const o = ((y1 + Math.floor(i / rw)) * W + x1 + (i % rw)) * 4;
+    lums[i] = luminance(data[o], data[o + 1], data[o + 2]);
+  }
+  const c = kmeans2(lums);
+  if (!c) return 0;
+  const mid = (c[0] + c[1]) / 2;
+  const light = lums.reduce((n, v) => n + (v > mid), 0);
+  const inkIsLight = light < lums.length / 2;
+  const ink = Uint8Array.from(lums, (v) => (v > mid) === inkIsLight);
+
+  const heights = [];
+  const stack = [];
+  const take = (i) => { if (ink[i]) { ink[i] = 0; stack.push(i); } };
+  for (let start = 0; start < ink.length; start++) {
+    take(start);
+    let top = rh, bottom = -1;
+    while (stack.length) {
+      const i = stack.pop();
+      const px = i % rw, py = (i - px) / rw;
+      top = Math.min(top, py);
+      bottom = Math.max(bottom, py);
+      for (let yy = Math.max(0, py - 1); yy <= Math.min(rh - 1, py + 1); yy++) {
+        for (let xx = Math.max(0, px - 1); xx <= Math.min(rw - 1, px + 1); xx++) take(yy * rw + xx);
+      }
+    }
+    if (bottom - top + 1 >= MIN_PIECE) heights.push(bottom - top + 1);
+  }
+  if (heights.length < MIN_GLYPHS) return 0;
+  heights.sort((a, b) => a - b);
+  return heights[(heights.length - 1) >> 1] / scale;
+}
+
+/**
+ * WCAG AA / AAA thresholds for text of the given glyph height (see glyphHeight).
+ *
+ * @param {number} glyphPx
  * @returns {{ isLarge: boolean, required: number, requiredAaa: number }}
  */
-export function thresholdsFor(heightPx) {
-  const isLarge = heightPx >= 24;
+export function thresholdsFor(glyphPx) {
+  const isLarge = glyphPx >= LARGE_GLYPH;
   return {
     isLarge,
     required:    isLarge ? 3.0 : 4.5,

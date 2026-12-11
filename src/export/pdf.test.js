@@ -115,6 +115,7 @@ const entries = [
   {
     id: 'entry-1',
     filename: 'homepage-hero.png',
+    screenshotScale: 2,
     report: {
       hasText: true,
       verdict: 'FAIL',
@@ -137,6 +138,7 @@ const entries = [
   {
     id: 'entry-2',
     filename: 'decorative-banner.png',
+    screenshotScale: 1,
     report: {
       hasText: false,
       verdict: 'NO_TEXT',
