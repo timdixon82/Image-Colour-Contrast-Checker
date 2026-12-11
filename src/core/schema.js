@@ -60,9 +60,13 @@
 /**
  * A unique foreground/background colour combination found in the image.
  * @typedef {Object} ColourPair
- * @property {string}   fgHex       Foreground hex e.g. "#FFFFFF"
+ * @property {string}   fgHex       Foreground hex e.g. "#FFFFFF". For display: the
+ *                                  solid ink colour where one can be read
  * @property {string}   bgHex       Background hex
- * @property {number}   contrast    WCAG contrast ratio (e.g. 4.52)
+ * @property {number}   contrast    WCAG contrast ratio (e.g. 4.52) to display. It
+ *                                  agrees with `pass` and `passAaa`. Grouping and
+ *                                  all checks below use the edge-averaged reading,
+ *                                  so do not recompute them from `fgHex`
  * @property {boolean}  pass        Meets WCAG 2.2 AA threshold
  * @property {number}   required    AA threshold used (3 or 4.5)
  * @property {boolean}  passAaa     Meets WCAG 2.2 AAA threshold

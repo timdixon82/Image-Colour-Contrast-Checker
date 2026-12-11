@@ -50,6 +50,9 @@
  * pair must be no further from its 1x value `ref` than main's was, plus
  * GROUP_TOL.
  *
+ * Work item 023 reads solid ink, so a few of those pairs rose. Their `ref` was
+ * re-measured, and `tol` holds the allowance they had before, unchanged.
+ *
  * The F5 cases read the screenshot from the work folder, where it is
  * committed; all other inputs are in __fixtures__.
  */
@@ -118,7 +121,7 @@ describe('analyseImage: a box read at reduced scale does not pull down another l
       const words = c.words.map((w) => ({ text: w.text, score: 0.99, bbox: { x: w.box[0], y: w.box[1], w: w.box[2], h: w.box[3] } }));
       const pair = analyseImage(imageFor(c), words).colourPairs.find((p) => p.examples.includes(c.label));
       expect(pair).toBeDefined();
-      expect(Math.abs(pair.contrast - c.ref)).toBeLessThanOrEqual(Math.abs(c.main - c.ref) + GROUP_TOL);
+      expect(Math.abs(pair.contrast - c.ref)).toBeLessThanOrEqual(c.tol ?? Math.abs(c.main - c.ref) + GROUP_TOL);
     }
   );
 });

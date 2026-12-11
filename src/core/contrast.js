@@ -279,12 +279,17 @@ function coreShare(labels, rw, rh, which, count) {
  * @property {string} bgHex
  * @property {number[]} fgRgb
  * @property {number[]} bgRgb
+ * @property {RegionResult} [shown]  The reading to display: the solid ink colour
+ *           where it changes no verdict, otherwise the same values. Every
+ *           verdict uses the outer fields, never these.
  */
 
 /**
  * Sample a rectangular region of an ImageData and return the WCAG contrast
  * ratio between the text (minority pixel cluster) and background (majority).
  * Expands the region by 2 px on every side to capture anti-aliasing fringe.
+ * Where the ink has a solid colour, `shown` carries it if it changes no pass
+ * or fail (see solidInk and sameVerdict).
  * Returns null for regions that are too small or near-uniform (no real text).
  *
  * @param {ImageData} imageData
@@ -296,8 +301,10 @@ function coreShare(labels, rw, rh, which, count) {
  */
 export function regionContrast(imageData, x, y, w, h) {
   const m = measureRegion(imageData, x, y, w, h, false);
-  return m ? m.result : null;
+  return m ? withShown(m) : null;
 }
+
+const withShown = (m) => ({ ...m.result, shown: m.read() });
 
 /**
  * Shared body of regionContrast. When `checkShape` is true it also reports
@@ -307,12 +314,17 @@ export function regionContrast(imageData, x, y, w, h) {
  * `inkCore` (only with `wantCore`) is how much of the ink cluster is solid
  * blob rather than stroke, see coreShare.
  *
- * `deepInk` reads the ink colour from the strongest pixels of the ink cluster
- * rather than all of them (see deepestInk). The bands use it.
+ * There are two readings. `result` decides everything: which strip is worst,
+ * the colour pairs and every verdict. Its thresholds were measured on the plain
+ * mean of the ink cluster (the bands, `bandInk`, on its BAND_SHARE strongest
+ * part). `read()` is only for display. The mean mixes in anti-aliased edges and
+ * under-reports contrast, so `read()` uses the solid ink colour (see solidInk)
+ * when there is one, it gives more contrast than `result` and it changes no
+ * pass or fail (see sameVerdict), and `result` otherwise.
  *
- * @returns {{ result: RegionResult, textLike: boolean, inkShare: number, inkLighter: boolean, inkCore: number }|null}
+ * @returns {{ result: RegionResult, read: () => RegionResult, textLike: boolean, inkShare: number, inkLighter: boolean, inkCore: number }|null}
  */
-function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, deepInk = false) {
+function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, bandInk = false) {
   const W = imageData.width, H = imageData.height;
   const data = imageData.data;
 
@@ -364,16 +376,27 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, deep
 
   // Text = minority cluster; background = majority.
   const inkSide = (n0 <= n1) ? 0 : 1;
-  let fgRgb = inkSide ? mean1 : mean0;
+  const meanInk = inkSide ? mean1 : mean0;
   const bgRgb = inkSide ? mean0 : mean1;
-  if (deepInk) fgRgb = deepestInk(data, lums, x1, y1, rw, rh, W, inkSide ? cLight : cDark, inkSide ? cDark : cLight) || fgRgb;
+  const inkLum = inkSide ? cLight : cDark;
+  const bgLum = inkSide ? cDark : cLight;
+  const pair = (fgRgb) => ({
+    contrast: wcagContrast(luminanceFloat(...fgRgb), luminanceFloat(...bgRgb)),
+    fgHex: rgbToHex(...fgRgb),
+    bgHex: rgbToHex(...bgRgb),
+    fgRgb,
+    bgRgb
+  });
 
-  const fgHex = rgbToHex(...fgRgb);
-  const bgHex = rgbToHex(...bgRgb);
-  const contrast = wcagContrast(luminanceFloat(...fgRgb), luminanceFloat(...bgRgb));
+  const result = pair((bandInk && deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum)) || meanInk);
 
   return {
-    result: { contrast, fgHex, bgHex, fgRgb, bgRgb },
+    result,
+    read: () => {
+      const ink = solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb);
+      const solid = ink && pair(ink);
+      return solid && solid.contrast > result.contrast && sameVerdict(result.contrast, solid.contrast) ? solid : result;
+    },
     textLike: checkShape ? isTextLike(lums, rw, rh, cDark, cLight) : false,
     // Share of the region the minority (ink) cluster covers, and whether that
     // ink is the lighter of the two clusters. Used by thinBrightLine.
@@ -383,8 +406,97 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, deep
   };
 }
 
+// A higher reading may replace `result` only if both fail every threshold (under
+// 3) or both pass every one (7 or more), so it never changes a verdict. Box
+// height cannot decide this: the detector gives 14 to 36 px boxes for a 23 px
+// font and 17 to 37 px for a 24 px one, so a box judged as large text may hold
+// small text. Between 3 and 7 the low reading is what keeps such text failing.
+// 2.995, not 3, because the report rounds to two places before comparing.
+// shortcut: readings between 3 and 7 stay under-reported, until large text is
+// told apart by something better than box height.
+const sameVerdict = (was, now) => now < 2.995 || was >= 7;
+
+// For solidInk. WINDOW and RAMP_STEP are shares of the ink's full depth (its
+// RGB distance from the background). SOLID_INK is the share of the ink cluster
+// that must have one colour. Measured on Arial of known colour, and on made-up
+// gradients and noise (contrast.ink.test.js): 24 px and above reads within 12 %
+// of the true ratio. At SOLID_INK 0.2 or RAMP_STEP 0.1, heavy noise could lift
+// a failing colour over a threshold more often.
+const WINDOW = 0.1;
+const RAMP_STEP = 0.15;
+const SOLID_INK = 0.3;
+
+// Right, down and the two diagonals: each with its opposite makes a line through
+// a pixel.
+const DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
 /**
- * The ink colour of a region measured from its strongest pixels: the DEEP_SHARE
+ * The solid colour of the ink, or null when it has none.
+ *
+ * An anti-aliased edge pixel sits on a ramp: one neighbour is clearly closer to
+ * the background and the opposite one clearly further from it. Those pixels are
+ * set aside. Among the rest, the colour is the one that at least SOLID_INK of
+ * the whole ink cluster shares (within WINDOW). If two colours qualify, the one
+ * nearer the background wins, so pale text is not hidden by a dark shadow or by
+ * darker text beside it. A gradient or very noisy ink has no such colour.
+ *
+ * shortcut: a pale part under SOLID_INK of the ink, or 1 px wide between the
+ * background and a darker colour (it looks like an edge), is not seen. Needs
+ * per-stroke segmentation if that matters.
+ *
+ * @returns {number[]|null}  [r, g, b]
+ */
+function solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bg) {
+  const H = data.length / 4 / W;
+  const depthAt = (x, y) => {
+    const o = (y * W + x) * 4;
+    return Math.hypot(data[o] - bg[0], data[o + 1] - bg[1], data[o + 2] - bg[2]);
+  };
+
+  const ink = [];
+  let i = 0;
+  for (let y = y1; y < y1 + rh; y++) {
+    for (let x = x1; x < x1 + rw; x++, i++) {
+      const v = lums[i];
+      if (Math.abs(v - inkLum) < Math.abs(v - bgLum)) ink.push({ x, y, depth: depthAt(x, y) });
+    }
+  }
+  if (ink.length < 4) return null;
+  ink.sort((a, b) => a.depth - b.depth);
+  // The 98th percentile, so a few stray pixels do not set the scale.
+  const full = ink[Math.floor((ink.length - 1) * 0.98)].depth;
+  const step = full * RAMP_STEP;
+
+  const flat = ink.filter(({ x, y, depth }) => !DIRECTIONS.some(([dx, dy]) => {
+    if (x - dx < 0 || x + dx >= W || y - Math.abs(dy) < 0 || y + Math.abs(dy) >= H) return false;
+    const before = depthAt(x - dx, y - dy) - depth;
+    const after = depthAt(x + dx, y + dy) - depth;
+    return (before > step && after < -step) || (before < -step && after > step);
+  }));
+
+  // ends[s]: one past the last pixel within WINDOW of pixel s.
+  const ends = [];
+  for (let s = 0, e = 0; s < flat.length; s++) {
+    while (e < flat.length && flat[e].depth <= flat[s].depth + full * WINDOW) e++;
+    ends.push(e);
+  }
+  const size = (s) => ends[s] - s;
+  const need = Math.max(4, ink.length * SOLID_INK);
+  const first = ends.findIndex((_, s) => size(s) >= need);
+  if (first < 0) return null;
+  // The first window to qualify may only clip the colour: take the fullest one
+  // that starts within it.
+  let best = first;
+  for (let s = first + 1; s < ends[first]; s++) if (size(s) > size(best)) best = s;
+
+  // The median, so the few part-covered pixels in the window do not pull the
+  // colour towards the background.
+  const colours = flat.slice(best, ends[best]).map(({ x, y }) => (y * W + x) * 4);
+  return [0, 1, 2].map((c) => colours.map((o) => data[o + c]).sort((a, b) => a - b)[colours.length >> 1]);
+}
+
+/**
+ * The ink colour of a region measured from its strongest pixels: the BAND_SHARE
  * of the ink cluster that lies furthest (in luminance) from the background
  * cluster. Anti-aliased edge pixels sit between ink and background, so the
  * plain cluster mean is lighter than the stroke; at reduced scale most pixels
@@ -402,7 +514,7 @@ function deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum) {
   }
   if (px.length < 4) return null;
   px.sort((a, b) => b[0] - a[0]);
-  const n = Math.max(1, Math.ceil(px.length * DEEP_SHARE));
+  const n = Math.max(1, Math.ceil(px.length * BAND_SHARE));
   let r = 0, g = 0, b = 0;
   for (let k = 0; k < n; k++) { const o = px[k][1]; r += data[o]; g += data[o + 1]; b += data[o + 2]; }
   return [r / n, g / n, b / n];
@@ -437,11 +549,10 @@ function deepestInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum) {
  * @returns {RegionResult|null}
  */
 export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = true, bands = true } = {}) {
-  const lowest = (list) =>
-    list.reduce((worst, r) => (r.contrast < worst.contrast ? r : worst), list[0]);
-
   const first = textStrips(imageData, x, y, w, h, dropRibbonLines);
-  if (first.text.length) return lowest(first.text);
+  const worstOf = (list) =>
+    list.reduce((worst, m) => (m.result.contrast < worst.result.contrast ? m : worst), list[0]);
+  if (first.text.length) return withShown(worstOf(first.text));
 
   const whole = measureRegion(imageData, x, y, w, h, false, true);
   const bandH = Math.round(h * BAND_HEIGHT);
@@ -449,8 +560,8 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     const seen = [];
     BAND_STARTS.forEach((start, band) => {
       const by = y + Math.round(h * start);
-      for (const r of textStrips(imageData, x, by, w, Math.min(bandH, y + h - by), dropRibbonLines, true).text) {
-        seen.push({ r, band });
+      for (const m of textStrips(imageData, x, by, w, Math.min(bandH, y + h - by), dropRibbonLines, true).text) {
+        seen.push({ m, band });
       }
     });
     // A pair that shows only in the lowest band is the top edge of text that
@@ -458,13 +569,13 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     // not text in the box: leave that to the box that holds it.
     const last = BAND_STARTS.length - 1;
     const found = seen
-      .filter(({ r, band }) => band < last || seen.some((o) => o.band < last && pairRelation(o.r, r)))
-      .map(({ r }) => r);
-    if (found.length && lowest(found).contrast < whole.result.contrast - BAND_MARGIN) return lowest(found);
+      .filter(({ m, band }) => band < last || seen.some((o) => o.band < last && pairRelation(o.m.result, m.result)))
+      .map(({ m }) => m);
+    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return withShown(worstOf(found));
   }
 
-  if (whole) return whole.result;
-  return first.all.length ? lowest(first.all) : null;
+  if (whole) return withShown(whole);
+  return first.all.length ? withShown(worstOf(first.all)) : null;
 }
 
 // A box that reaches past the text (below a card into the gap, or up over its
@@ -484,7 +595,7 @@ const MIN_BAND = 8;
 // text, and it then pulls down the pair of every other label that shares its
 // colours ("595.07" 3.18 to 2.69 at 0.85x). Two measures, both checked on real
 // OCR boxes (contrast.realboxes.test.js) and on the dumped sweeps:
-//   - a band reads its ink as the mean of the DEEP_SHARE strongest
+//   - a band compares its ink as the mean of the BAND_SHARE strongest
 //     part of the ink cluster (see deepestInk), the strokes that are not
 //     half covered;
 //   - the band reading replaces the whole-box one only when it is lower by
@@ -493,7 +604,7 @@ const MIN_BAND = 8;
 //     63.33 kWh 2.7 to 1.7; MWh kWh 3.5 to 2.6).
 // Neither number is fitted finer than a sweep of 0.2 to 0.45 and 0.5 to 0.75.
 const BAND_MARGIN = 0.3;
-const DEEP_SHARE = 0.6;
+const BAND_SHARE = 0.6;
 
 // The retry runs only when the whole-box reading is itself not text: the box is
 // wide enough to hold several items (WIDE_BOX times its height), and its ink
@@ -516,8 +627,9 @@ const isSolidBlob = (m, w, h) => w >= WIDE_BOX * h && m.inkShare <= SOLID_SHARE 
 /**
  * Measure one box as vertical strips. `noBrightLines` is for the bands: see
  * dropBandLines.
- * @returns {{ text: RegionResult[], all: RegionResult[] }}  the text-like strips
- *          that survive the ribbon rules, and every strip that was measured
+ * @returns {{ text: object[], all: object[] }}  measureRegion results: the
+ *          text-like strips that survive the ribbon rules, and every strip
+ *          that was measured
  */
 function textStrips(imageData, x, y, w, h, dropRibbonLines, noBrightLines = false) {
   const stripW  = Math.max(4, Math.floor(h * 0.6));
@@ -537,8 +649,8 @@ function textStrips(imageData, x, y, w, h, dropRibbonLines, noBrightLines = fals
   if (noBrightLines) dropBandLines(strips, kept);
 
   return {
-    text: strips.filter((m, s) => kept[s]).map((m) => m.result),
-    all: strips.filter(Boolean).map((m) => m.result)
+    text: strips.filter((m, s) => kept[s]),
+    all: strips.filter(Boolean)
   };
 }
 
