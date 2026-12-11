@@ -7,19 +7,19 @@ import { describe, it, expect } from 'vitest';
 import { analyseImage } from './analyse.js';
 import { targetSize } from './image.js';
 
-// An originalWidth x 200 image holding three #888888 bars (3.54:1 on white:
+// An originalWidth x 200 image holding four #888888 bars (3.54:1 on white:
 // passes large text only) of the given height, as analysis sees it after resize.
 function analyseBars(originalWidth, glyphPx) {
   const { width, height, scale } = targetSize(originalWidth, 200);
   const data = new Uint8ClampedArray(width * height * 4).fill(255);
   const px = (v) => Math.round(v * scale);
-  for (const left of [20, 40, 60]) {
+  for (const left of [20, 40, 60, 80]) {
     for (let y = px(20); y < px(20 + glyphPx); y++) {
       for (let x = px(left); x < px(left + 8); x++) data.set([136, 136, 136], (y * width + x) * 4);
     }
   }
-  const bbox = { x: px(16), y: px(18), w: px(56), h: px(glyphPx + 4) };
-  const report = analyseImage({ width, height, data }, [{ text: 'III', score: 1, bbox }], scale);
+  const bbox = { x: px(16), y: px(18), w: px(76), h: px(glyphPx + 4) };
+  const report = analyseImage({ width, height, data }, [{ text: 'IIII', score: 1, bbox }], scale);
   return { scale, pair: report.colourPairs[0] };
 }
 

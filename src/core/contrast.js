@@ -815,23 +815,46 @@ function dropLoneLines(strips, kept) {
   });
 }
 
-// LARGE_GLYPH: the median height of the glyphs in a box, in original image
-// pixels, from which text counts as large (24 px font or more). Measured on the app's own OCR
-// boxes in 20 fonts, two weights: under 24 px the median reaches 23 (Comic Sans
-// brackets), usually under 20. 26 leaves a margin. Box height cannot do this: 23
-// px fonts give boxes up to 40 px high. The price is that most text from 24 to
-// about 40 px is judged as normal size, which is the stricter side.
+// LARGE_GLYPH: the height, in screen pixels, of the third tallest glyph standing
+// on the baseline (capitals and ascenders, see glyphHeight) from which text
+// counts as large. WCAG large text is a 24 px font or an 18.66 px bold one.
+// Measured in Chrome (work item 025): in common fonts that glyph is 0.70 to 0.77
+// of the font size (Arial 0.73), and at 23.9 px the highest of 56 non-display
+// system fonts read 21 (Futura, Chalkduster), so 23 leaves 2 px for edge pixels.
+// So Arial counts as large from about 32 px, and 24 to 31 px text is judged
+// normal size: a tall font just under 24 px cannot be told from Arial just over.
+// Five display or script fonts (Zapfino, Noteworthy, Papyrus, Trattatello,
+// Marker Felt) read 22 to 34 at 23.9 px and can pass early; nothing safe
+// separates them. Bold is not detected: it would only matter from 18.66 to 24 px,
+// where the same limit applies, so bold counts as large only from the same height.
 // The caller's `scale` turns image pixels into screen pixels (resize factor times
 // screenshot scale, see screenshot-scale.js).
-const LARGE_GLYPH = 26;
+const LARGE_GLYPH = 23;
 // Fewer pieces than this say too little: one may be an icon, a rule or a card.
 const MIN_GLYPHS = 3;
+// Pieces standing on the baseline needed for a reading (see glyphHeight).
+const MIN_STANDING = 4;
 // Pieces shorter than this are dots, dashes and noise.
 const MIN_PIECE = 4;
+// A piece wider than this many times its height is touching letters or an
+// underline, not one glyph.
+const MAX_GLYPH_ASPECT = 2;
+// The median piece must be at least this share of the measured height. Letters
+// of one line are alike (x-height is 0.45 to 0.8 of the capital height); a
+// busy background breaks into a few tall pieces among many small ones.
+const MIN_MEDIAN_SHARE = 0.5;
+// Pieces under this share of the median height are dots, commas and accents.
+const DOT_SHARE = 0.6;
 
 /**
- * Median height of the connected pieces of ink in a box (roughly one per
- * glyph) in imageData pixels divided by `scale`, or 0 when there are too few to judge.
+ * Height of the glyphs in a box, in imageData pixels divided by `scale`, or 0
+ * when there is too little to judge. It is the third tallest of the connected
+ * pieces of ink (roughly one per glyph) that stand on the baseline (the highest
+ * row where pieces end), so brackets, bars and descenders, which reach below it,
+ * and one or two stray tall pieces (accented capitals, an icon, a rule) do not
+ * set the size. Pieces that cannot be one glyph are left out: under MIN_PIECE
+ * tall, wider than MAX_GLYPH_ASPECT times their height, or running from the top
+ * to the bottom of the box (a background shape or border cut by the box).
  *
  * @param {ImageData} imageData
  * @param {number} x
@@ -859,26 +882,44 @@ export function glyphHeight(imageData, x, y, w, h, scale = 1) {
   const inkIsLight = light < lums.length / 2;
   const ink = Uint8Array.from(lums, (v) => (v > mid) === inkIsLight);
 
-  const heights = [];
+  const pieces = [];
   const stack = [];
   const take = (i) => { if (ink[i]) { ink[i] = 0; stack.push(i); } };
   for (let start = 0; start < ink.length; start++) {
     take(start);
-    let top = rh, bottom = -1;
+    let top = rh, bottom = -1, left = rw, right = -1;
     while (stack.length) {
       const i = stack.pop();
       const px = i % rw, py = (i - px) / rw;
       top = Math.min(top, py);
       bottom = Math.max(bottom, py);
+      left = Math.min(left, px);
+      right = Math.max(right, px);
       for (let yy = Math.max(0, py - 1); yy <= Math.min(rh - 1, py + 1); yy++) {
         for (let xx = Math.max(0, px - 1); xx <= Math.min(rw - 1, px + 1); xx++) take(yy * rw + xx);
       }
     }
-    if (bottom - top + 1 >= MIN_PIECE) heights.push(bottom - top + 1);
+    const ph = bottom - top + 1;
+    if (bottom >= 0 && ph >= MIN_PIECE && right - left + 1 <= MAX_GLYPH_ASPECT * ph && !(top === 0 && bottom === rh - 1)) pieces.push({ bottom, ph });
   }
-  if (heights.length < MIN_GLYPHS) return 0;
-  heights.sort((a, b) => a - b);
-  return heights[(heights.length - 1) >> 1] / scale;
+  if (pieces.length < MIN_GLYPHS) return 0;
+  const all = pieces.map((p) => p.ph).sort((a, b) => a - b);
+  const median = all[(all.length - 1) >> 1];
+
+  // Brackets, bars and the tails of g, j, p, q, y reach below the baseline and are
+  // taller than a capital for their size, so only pieces that stand on the
+  // baseline are measured. The baseline is the highest row where pieces end,
+  // ignoring dots, commas and the like (under DOT_SHARE of the median). If too
+  // few pieces stand on it, the descender line may have been taken for it: no reading.
+  const bodies = pieces.filter((p) => p.ph >= median * DOT_SHARE).sort((a, b) => a.bottom - b.bottom);
+  if (!bodies.length) return 0;
+  const tol = 1 + 0.02 * bodies[0].ph;
+  const standing = bodies.filter((p) => p.bottom - bodies[0].bottom <= tol);
+  if (standing.length < MIN_STANDING) return 0;
+  const heights = standing.map((p) => p.ph).sort((a, b) => b - a);
+  // The third tallest, so two stray pieces (a capital with an accent, an icon) do not set the size.
+  if (median < heights[2] * MIN_MEDIAN_SHARE) return 0;
+  return heights[2] / scale;
 }
 
 /**
