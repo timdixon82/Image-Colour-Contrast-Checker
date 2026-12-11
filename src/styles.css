@@ -758,6 +758,12 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 }
 .image-card-result { margin: 0 0 14px; }
 
+.scale-control { margin: 0 0 12px; }
+.scale-control label { display: block; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
+.scale-select { max-width: 100%; font-size: 1rem; }
+.scale-help { color: var(--fg-muted); margin: 6px 0 0; max-width: 70ch; }
+.scale-used { margin: 0 0 8px; }
+
 .image-card-fail    { border-left: 4px solid var(--fail); }
 .image-card-pass    { border-left: 4px solid var(--pass); }
 .image-card-no-text { border-left: 4px solid var(--neutral); }

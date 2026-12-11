@@ -34,6 +34,7 @@ import {
   vestibularCheckerUrl,
   VESTIBULAR_CHECKER_FULL_LABEL,
   checkInfoUrl,
+  screenshotScaleLine,
 } from './strings.js';
 
 import {
@@ -316,6 +317,10 @@ async function buildDocument(entries, timestamp) {
       { text: vs,                      font: 'Medium',  fontSize: 8,  color: vsColor },
       { text: ` — ${entry.report.detail}`, font: 'Regular', fontSize: 10, color: '#2B3138' },
     ]);
+
+    if (entry.report.hasText) {
+      addParagraph(doc, screenshotScaleLine(entry.screenshotScale), { fontSize: 10, fillColor: '#2B3138' });
+    }
 
     // CVD simulations — 2-column grid matching the reference layout
     if (entry.cbSimAssets && entry.cbSimAssets.length) {

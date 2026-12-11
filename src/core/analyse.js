@@ -40,7 +40,7 @@ function overallVerdict(p) {
  * vision but drops below the same threshold for a simulated deficiency.
  *
  * @param {import('./schema.js').ColourPair[]} pairs
- * @param {number} scale  resize factor already applied to the image
+ * @param {number} scale  image pixels per screen pixel (see analyseImage)
  */
 function annotatePairs(pairs, scale) {
   for (const p of pairs) {
@@ -174,8 +174,8 @@ export function buildColourPairs(findings, threshold = 25) {
  *
  * @param {ImageData}                          imageData     Pixel data of the (resized) image
  * @param {import('./schema.js').OcrWord[]}    ocrDetections Raw OCR output from any adapter
- * @param {number}                             [scale=1]     Resize factor from the original
- *   image to imageData. Text size is judged in original pixels.
+ * @param {number}                             [scale=1]     imageData pixels per screen
+ *   pixel: the resize factor from the original image, times the screenshot scale.
  * @returns {import('./schema.js').ReportData}
  */
 export function analyseImage(imageData, ocrDetections, scale = 1) {

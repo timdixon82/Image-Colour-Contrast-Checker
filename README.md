@@ -60,7 +60,7 @@ WCAG thresholds applied:
 
 - **AA**: 4.5:1 normal text · 3:1 large text
 - **AAA**: 7:1 normal text · 4.5:1 large text
-- Large text is judged from the height of the letters inside each box: the middle letter height must be at least 26 px (in the resized image, assuming one image pixel is one screen pixel). In practice this means headings of about 36 px and up; when in doubt, text counts as normal size.
+- Large text is judged from the height of the letters inside each box: the middle letter height must be at least 26 px (in original image pixels divided by the screenshot scale, 1x, 2x or 3x, which is guessed for each image and can be changed). In practice this means headings of about 36 px and up; when in doubt, text counts as normal size.
 
 See `src/core/contrast.js` for the contrast-ratio math.
 

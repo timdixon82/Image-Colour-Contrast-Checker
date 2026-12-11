@@ -821,8 +821,8 @@ function dropLoneLines(strips, kept) {
 // brackets), usually under 20. 26 leaves a margin. Box height cannot do this: 23
 // px fonts give boxes up to 40 px high. The price is that most text from 24 to
 // about 40 px is judged as normal size, which is the stricter side.
-// shortcut: assumes one image pixel is one CSS pixel, so enlarged or high
-// density images can still read as large; needs the image's pixel density.
+// The caller's `scale` turns image pixels into screen pixels (resize factor times
+// screenshot scale, see screenshot-scale.js).
 const LARGE_GLYPH = 26;
 // Fewer pieces than this say too little: one may be an icon, a rule or a card.
 const MIN_GLYPHS = 3;
@@ -831,14 +831,14 @@ const MIN_PIECE = 4;
 
 /**
  * Median height of the connected pieces of ink in a box (roughly one per
- * glyph) in original image pixels, or 0 when there are too few to judge.
+ * glyph) in imageData pixels divided by `scale`, or 0 when there are too few to judge.
  *
  * @param {ImageData} imageData
  * @param {number} x
  * @param {number} y
  * @param {number} w
  * @param {number} h
- * @param {number} [scale=1]  resize factor already applied to imageData
+ * @param {number} [scale=1]  imageData pixels per screen pixel
  * @returns {number}
  */
 export function glyphHeight(imageData, x, y, w, h, scale = 1) {

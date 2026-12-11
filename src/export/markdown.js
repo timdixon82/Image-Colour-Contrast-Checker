@@ -8,7 +8,7 @@
 import {
   APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
   vestibularCheckerUrl,
-  VESTIBULAR_CHECKER_BRAND_LABEL
+  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine
 } from './strings.js';
 import { pairChecks, wcagLine, advancedLine, pairBadges, statusWord, CHECK_GROUPS } from './checks.js';
 
@@ -84,6 +84,10 @@ export function buildMarkdown(entries, timestamp) {
     const resultPill = report.flag ? '**[FAIL]**' : (report.verdict === 'PASS' ? '**[PASS]**' : '[NO TEXT]');
     lines.push(`**Result:** ${resultPill} — ${report.detail}`);
     lines.push('');
+    if (report.hasText) {
+      lines.push(screenshotScaleLine(entry.screenshotScale));
+      lines.push('');
+    }
 
     // Colour-blindness simulation — before contrast results, matching UI and PDF order
     if (cbSimAssets.length) {

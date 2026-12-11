@@ -13,13 +13,30 @@ export const THRESHOLDS_FOOTER =
   'WCAG = Web Content Accessibility Guidelines; APCA = Advanced Perceptual Contrast Algorithm; CVD = Colour Vision Deficiency. '
   + 'Contrast thresholds — AA: 4.5:1 normal / 3:1 large text · '
   + 'AAA: 7:1 normal / 4.5:1 large text. '
-  + 'Large text is judged from the height of the letters, assuming one image pixel is one screen pixel; when in doubt it counts as normal text. '
+  + 'Large text is judged from the height of the letters, after dividing by the screenshot scale of each image; when in doubt it counts as normal text. '
   + 'Detected via PaddleOCR PP-OCRv4.';
 
 export const DISCLAIMER_TEXT =
   'This report is generated automatically to help speed up accessibility review. '
   + 'Results are indicative only — manual verification is required before '
   + 'citing for formal WCAG compliance.';
+
+/** The screenshot scale control on each image, and the line reports print. */
+export const SCREENSHOT_SCALE_OPTIONS = [
+  { value: 1, label: '1x: standard screen' },
+  { value: 2, label: '2x: high resolution screen, such as a Mac' },
+  { value: 3, label: '3x: most recent phones' }
+];
+export const screenshotScaleLabel = (filename) => `Screenshot scale for ${filename}`;
+export const SCREENSHOT_SCALE_GUESS_SUFFIX = ' (best guess)';
+export const SCREENSHOT_SCALE_HELP =
+  'High resolution screens save 2 or 3 image pixels for each point on screen, which makes text look bigger than it is. '
+  + 'If you are not sure, pick the higher number, which tests more strictly. '
+  + 'The results for this image update when you change it.';
+export const screenshotScaleLine = (scale) =>
+  `Screenshot scale used: ${scale}x. Text size is judged as image pixels divided by ${scale}.`;
+export const screenshotScaleChanged = (filename, scale, summary) =>
+  `Screenshot scale for ${filename} is now ${scale}x. Results updated. ${summary}`;
 
 /**
  * Colour-vision deficiencies simulated for every image, in display order.

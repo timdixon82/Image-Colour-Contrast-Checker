@@ -20,6 +20,7 @@ src/
     perceptual.js  APCA verdict, vestibular saturation, cognitive verdict
     analyse.js     Analysis pipeline: ImageData + OcrWord[] → ReportData
     image.js       Image decode and resize
+    screenshot-scale.js  Best guess at image pixels per screen pixel
 
   adapters/        Swappable integrations (one file per engine)
     paddle-ocr.js  PaddleOCR PP-OCRv4 via ONNX Runtime Web
@@ -81,7 +82,7 @@ PairAsset       { pair, swatchDataUrl, clipDataUrl? }
 CbSimAsset      { key, label, note, dataUrl }
                 — one whole-image colour-blindness simulation
 
-AnalysedEntry   { id, filename, report, previewDataUrl,
+AnalysedEntry   { id, filename, report, screenshotScale, previewDataUrl,
                   pairAssets[], cbSimAssets[] }
                 — everything the export modules need; no DOM or app state
 ```
@@ -98,7 +99,7 @@ File/Blob
 ImageBitmap URL
   └─ adapters/paddle-ocr.js  runOcrOnUrl()          → OcrWord[]
 
-ImageData + OcrWord[] + scale  (text size is judged in original pixels)
+ImageData + OcrWord[] + resize scale x screenshot scale  (text size is judged in screen pixels)
   └─ core/analyse.js       analyseImage()           → ReportData
 
 ReportData + sourceCanvas
