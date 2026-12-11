@@ -67,7 +67,9 @@ ColourPair      { fgHex, bgHex, contrast, pass, required,
                   passAaa, requiredAaa, examples[], bboxes[],
                   cvd{deuteranopia,protanopia,tritanopia}, cvdRisk,
                   apca, vestibular, cognitive, overall }
-                — a unique fg/bg combination merged across the whole image.
+                — a unique fg/bg combination merged across the whole image;
+                  large and normal text are never merged. Size comes from
+                  glyphHeight() and thresholdsFor() in core/contrast.js.
                   `overall` (PASS|WARN|FAIL) rolls up every check.
 
 ReportData      { hasText, colourPairs[], verdict, flag, detail }

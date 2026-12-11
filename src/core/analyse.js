@@ -10,6 +10,7 @@
 import {
   worstStripContrast,
   thresholdsFor,
+  glyphHeight,
   colourDistance
 } from './contrast.js';
 import { cvdPairContrast } from './colour-vision.js';
@@ -99,7 +100,9 @@ export function filterOcrDetections(words) {
 /**
  * Collapse per-detection findings into unique ColourPairs.
  * Two findings merge when both FG and BG colour distances are below the
- * threshold. The pair always retains the worst (lowest) contrast seen.
+ * threshold and they are the same size class (same required ratio), so large
+ * text can never pass on behalf of normal text. The pair always retains the
+ * worst (lowest) contrast seen.
  *
  * @param {Object[]} findings
  * @param {number}   [threshold=25]
@@ -112,6 +115,7 @@ export function buildColourPairs(findings, threshold = 25) {
     let merged = false;
     for (const p of pairs) {
       if (
+        f.required === p.required &&
         colourDistance(f.fgHex, p.fgHex) < threshold &&
         colourDistance(f.bgHex, p.bgHex) < threshold
       ) {
@@ -122,7 +126,6 @@ export function buildColourPairs(findings, threshold = 25) {
           p.pass       = f.pass;
           p.passAaa    = f.passAaa;
           p.requiredAaa = f.requiredAaa;
-          p.shown      = f.shown;
         }
         p.examples.push(f.text);
         p.bboxes.push(f.bbox);
@@ -139,7 +142,6 @@ export function buildColourPairs(findings, threshold = 25) {
         required:    f.required,
         passAaa:     f.passAaa,
         requiredAaa: f.requiredAaa,
-        shown:       f.shown,
         examples:    [f.text],
         bboxes:      [f.bbox]
       });
@@ -187,21 +189,19 @@ export function analyseImage(imageData, ocrDetections) {
   const findings = [];
   for (const w of words) {
     const { x, y, w: bw, h: bh } = w.bbox;
-    const result = worstStripContrast(
-      imageData,
-      Math.round(x), Math.round(y),
-      Math.round(bw), Math.round(bh)
-    );
+    const box = [Math.round(x), Math.round(y), Math.round(bw), Math.round(bh)];
+    const result = worstStripContrast(imageData, ...box)?.solid;
     if (!result) continue;
 
-    const { required, requiredAaa } = thresholdsFor(bh);
-    const cr = Math.round(result.contrast * 100) / 100;
+    const { required, requiredAaa } = thresholdsFor(glyphHeight(imageData, ...box));
+    // Rounded down: WCAG does not let 2.995 count as 3. The 1e-6 absorbs float
+    // error, so 21 does not become 20.99.
+    const cr = Math.floor(result.contrast * 100 + 1e-6) / 100;
     findings.push({
       text: w.text,
       contrast: cr,
       fgHex:    result.fgHex,
       bgHex:    result.bgHex,
-      shown:    { fgHex: result.shown.fgHex, contrast: Math.round(result.shown.contrast * 100) / 100 },
       bbox:     { x: Math.round(x), y: Math.round(y), w: Math.round(bw), h: Math.round(bh) },
       required, requiredAaa,
       pass:     cr >= required,
@@ -219,13 +219,6 @@ export function analyseImage(imageData, ocrDetections) {
 
   const colourPairs = buildColourPairs(findings);
   annotatePairs(colourPairs);
-  // Pairs and verdicts are settled. Only now swap in the colour and ratio to
-  // display, which never cross a pass or fail threshold.
-  for (const p of colourPairs) {
-    Object.assign(p, p.shown);
-    delete p.shown;
-  }
-  colourPairs.sort((a, b) => a.contrast - b.contrast);
   const failures    = colourPairs.filter((p) => !p.pass);
   const verdict     = failures.length ? 'FAIL' : 'PASS';
   const minCr       = colourPairs[0].contrast;

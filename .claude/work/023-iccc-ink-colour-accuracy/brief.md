@@ -1,6 +1,6 @@
 # Brief: measure text colour accurately
 
-Status: active
+Status: done
 
 Tier: 1
 

@@ -1,5 +1,5 @@
 /**
- * core/contrast.js: the ink colour of anti-aliased text (work item 023).
+ * core/contrast.js: the ink colour of anti-aliased text (work items 023, 024).
  *
  * __fixtures__/arial_sizes.png is black Arial on white, rendered by macOS with
  * greyscale anti-aliasing: one line each at 12, 14, 16, 24, 32 and 48 px. Its
@@ -52,10 +52,10 @@ const PAIRS = [
 ];
 
 const lum = (hex) => luminance(...hexToRgb(hex));
-// The displayed reading.
+// The reading that is reported and judged.
 const MEASURES = {
-  regionContrast: (...args) => regionContrast(...args).shown,
-  worstStripContrast: (...args) => worstStripContrast(...args).shown
+  regionContrast: (...args) => regionContrast(...args).solid,
+  worstStripContrast: (...args) => worstStripContrast(...args).solid
 };
 
 describe.each(Object.entries(MEASURES))('%s: anti-aliased Arial of known colour', (_, measure) => {
@@ -73,16 +73,16 @@ describe.each(Object.entries(MEASURES))('%s: anti-aliased Arial of known colour'
 
   });
 
-  // Only ink that clearly fails or clearly passes is read accurately (see
-  // sameVerdict). Below 24 px few pixels are fully covered, so it stays low.
+  // Below 24 px few pixels are fully covered, so it can stay low. The third
+  // value is the share of the true ratio that must be reached: on black the
+  // faint edges move a ratio much more than on white.
   describe.each([
-    ['#000000', '#FFFFFF'], ['#FFFFFF', '#000000'], ['#999999', '#FFFFFF']
-  ])('%s on %s', (ink, bg) => {
+    ['#000000', '#FFFFFF', 0.97], ['#FFFFFF', '#000000', 0.88], ['#999999', '#FFFFFF', 0.97],
+    ['#767676', '#FFFFFF', 0.97], ['#595959', '#FFFFFF', 0.97]
+  ])('%s on %s', (ink, bg, share) => {
     it.each([24, 32, 48])('%i px reads close to the true colour', (size) => {
       const r = measure(paint(hexToRgb(ink), hexToRgb(bg)), ...LINES[size]);
-      // 0.88, not tighter: the background is still a mean that includes faint
-      // edge pixels, which moves the ratio most on pure black (18.6 for 21).
-      expect(r.contrast).toBeGreaterThanOrEqual(wcagContrast(lum(ink), lum(bg)) * 0.88);
+      expect(r.contrast).toBeGreaterThanOrEqual(wcagContrast(lum(ink), lum(bg)) * share);
       hexToRgb(r.fgHex).forEach((v, i) => expect(Math.abs(v - hexToRgb(ink)[i])).toBeLessThanOrEqual(8));
     });
   });
@@ -97,7 +97,7 @@ const analyse = (name, lines) => analyseImage(
 const pairWith = (pairs, text) => pairs.find((p) => p.examples.includes(text));
 
 describe('real screenshots: small text is not turned into a pass', () => {
-  it('#8a8a8a 20 px on #121212 (true 5.4) still fails AAA in its 24 px box', () => {
+  it('#8a8a8a 20 px on #121212 (true 5.4) fails AAA in its 24 px box', () => {
     const pairs = analyse('dark', [
       ['White text on dark', 31, 37, 322, 37],
       ['Muted caption on dark', 29, 112, 200, 24]
@@ -112,8 +112,22 @@ describe('real screenshots: small text is not turned into a pass', () => {
       ['Small print that just fails', 30, 155, 169, 21]
     ]);
     const small = pairWith(pairs, 'Small print that just fails');
+    expect(small.contrast).toBeLessThan(4.5);
     expect(small.pass).toBe(false);
-    expect(small.examples).toEqual(['Small print that just fails']);
+  });
+
+  it('#767676 and #595959 24 px read as themselves: AA and AAA pass at normal size', () => {
+    const pairs = analyse('thresholds', [
+      ['Just passes the standard level', 30, 35, 322, 24],
+      ['Just passes the enhanced level', 30, 97, 335, 24]
+    ]);
+    const aa = pairWith(pairs, 'Just passes the standard level'); // true 4.54
+    const aaa = pairWith(pairs, 'Just passes the enhanced level'); // true 7.00
+    expect(aa.contrast).toBeGreaterThanOrEqual(4.5);
+    expect(aa.contrast).toBeLessThanOrEqual(4.54);
+    expect([aa.required, aa.pass, aa.passAaa]).toEqual([4.5, true, false]);
+    expect(aaa.contrast).toBe(7);
+    expect([aaa.required, aaa.pass, aaa.passAaa]).toEqual([4.5, true, true]);
   });
 
   it('reads 48 px black and 32 px #999999 accurately', () => {
@@ -164,56 +178,31 @@ describe.each(RISKS)('failing ink is not read as stronger: %s', (_, img, before)
   });
 });
 
-// The solid ink reading is for display only. These rows are what `main`, which
-// has no such reading, gives for the same input: one row per colour pair, as
-// words | AA | AAA | overall | APCA | vestibular | cognitive | colour vision.
-const summary = (pairs) => pairs.map((p) => [
-  p.examples.join(', '), p.pass, p.passAaa, p.overall, p.apca.status,
-  p.vestibular.status, p.cognitive.status,
-  Object.values(p.cvd).map((v) => (v.pass ? 'y' : 'n')).join('')
-].join(' | ')).sort();
-
-// 4 px strokes with half-covered edges on white.
-function softStrokes(ink) {
-  const width = 120, height = 24;
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const m = x % 10;
-      const cover = y < 4 || y >= 20 ? 0 : m === 2 || m === 6 ? 0.5 : m > 2 && m < 6 ? 1 : 0;
-      data.set([...ink.map((v) => Math.round(255 + (v - 255) * cover)), 255], (y * width + x) * 4);
-    }
-  }
-  return { width, height, data };
-}
-
-describe('pairs and verdicts are the same as on main', () => {
-  it.each([
-    ['#000000', 'Hello | true | true | PASS | PASS | SAFE | PASS | yyy'],
-    ['#00005A', 'Hello | true | true | PASS | PASS | SAFE | PASS | yyy'],
-    ['#780000', 'Hello | true | true | PASS | PASS | SAFE | PASS | yyy'],
-    ['#999999', 'Hello | false | false | FAIL | FAIL | SAFE | FAIL | nnn']
-  ])('%s is displayed as itself, judged as on main', (ink, row) => {
-    const [pair] = analyseImage(softStrokes(hexToRgb(ink)), [{ text: 'Hello', score: 1, bbox: { x: 0, y: 0, w: 120, h: 24 } }]).colourPairs;
-    expect(pair.fgHex).toBe(ink);
-    expect(summary([pair])).toEqual([row]);
+// #959595 on white is 2.995: rounding it to 3.00 would pass large text.
+describe('a ratio just under a threshold is not rounded up to it', () => {
+  it('reports #959595 on white as 2.99', () => {
+    const { colourPairs } = analyseImage(paint(hexToRgb('#959595'), hexToRgb('#FFFFFF')),
+      [{ text: 'Hello', score: 1, bbox: { x: 8, y: 159, w: 379, h: 54 } }]);
+    expect(colourPairs[0].contrast).toBe(2.99);
+    expect(colourPairs[0].pass).toBe(false);
   });
+});
 
-  it.each([
-    ['dark', [['White text on dark', 31, 37, 322, 37], ['Muted caption on dark', 29, 112, 200, 24]], [
-      'Muted caption on dark | true | false | FAIL | FAIL | SAFE | PASS | yyy',
-      'White text on dark | true | true | PASS | PASS | SAFE | PASS | yyy'
-    ]],
-    ['thresholds', [['Just passes the standard level', 30, 35, 322, 24], ['Just passes the enhanced level', 30, 97, 335, 24], ['Small print that just fails', 30, 155, 169, 21]], [
-      'Just passes the enhanced level | true | false | PASS | PASS | SAFE | PASS | yyy',
-      'Just passes the standard level | true | false | WARN | WARN | SAFE | PASS | yyy',
-      'Small print that just fails | false | false | FAIL | WARN | SAFE | FAIL | nnn'
-    ]],
-    ['headings', [['Black heading text', 33, 38, 390, 49], ['Pale grey sample words', 31, 124, 340, 37]], [
-      'Black heading text | true | true | PASS | PASS | SAFE | PASS | yyy',
-      'Pale grey sample words | false | false | FAIL | WARN | SAFE | FAIL | nnn'
-    ]]
-  ])('%s screenshot: same pair count and results', (name, lines, rows) => {
-    expect(summary(analyse(name, lines))).toEqual(rows);
+// The same colours at two sizes must stay two pairs: otherwise the large text,
+// which needs only 3:1, could pass on behalf of the small text.
+describe('large and normal text of one colour are judged apart', () => {
+  it.each([[['Large', 'Small']], [['Small', 'Large']]])('%s order', (order) => {
+    // #888888 on white is 3.54: a pass for 48 px, a fail for 16 px.
+    const boxes = { Large: LINES[48], Small: LINES[16] };
+    const { colourPairs, verdict } = analyseImage(paint(hexToRgb('#888888'), hexToRgb('#FFFFFF')),
+      order.map((text) => {
+        const [x, y, w, h] = boxes[text];
+        return { text: `${text} words`, score: 1, bbox: { x, y, w, h } };
+      }));
+    expect(colourPairs.map((p) => [p.examples[0], p.required, p.pass]).sort()).toEqual([
+      ['Large words', 3, true],
+      ['Small words', 4.5, false]
+    ]);
+    expect(verdict).toBe('FAIL');
   });
 });

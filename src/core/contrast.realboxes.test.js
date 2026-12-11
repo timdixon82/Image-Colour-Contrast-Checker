@@ -51,7 +51,9 @@
  * GROUP_TOL.
  *
  * Work item 023 reads solid ink, so a few of those pairs rose. Their `ref` was
- * re-measured, and `tol` holds the allowance they had before, unchanged.
+ * re-measured, and `tol` holds the allowance they had before, unchanged. Work
+ * item 024 reports the solid ink everywhere, so pairs now read higher than the
+ * `ref` values; only the lower side is checked, which is what this guards.
  *
  * The F5 cases read the screenshot from the work folder, where it is
  * committed; all other inputs are in __fixtures__.
@@ -98,6 +100,7 @@ describe('worstStripContrast: real OCR boxes at reduced and increased scale', ()
     (name, c) => {
       const r = worstStripContrast(imageFor(c), ...c.box);
       expect(r.contrast).toBeLessThanOrEqual(c.want.atMost);
+      expect(r.solid.contrast).toBeLessThanOrEqual(c.want.atMost);
     }
   );
 
@@ -121,7 +124,7 @@ describe('analyseImage: a box read at reduced scale does not pull down another l
       const words = c.words.map((w) => ({ text: w.text, score: 0.99, bbox: { x: w.box[0], y: w.box[1], w: w.box[2], h: w.box[3] } }));
       const pair = analyseImage(imageFor(c), words).colourPairs.find((p) => p.examples.includes(c.label));
       expect(pair).toBeDefined();
-      expect(Math.abs(pair.contrast - c.ref)).toBeLessThanOrEqual(c.tol ?? Math.abs(c.main - c.ref) + GROUP_TOL);
+      expect(c.ref - pair.contrast).toBeLessThanOrEqual(c.tol ?? Math.abs(c.main - c.ref) + GROUP_TOL);
     }
   );
 });

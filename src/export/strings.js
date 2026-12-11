@@ -13,7 +13,7 @@ export const THRESHOLDS_FOOTER =
   'WCAG = Web Content Accessibility Guidelines; APCA = Advanced Perceptual Contrast Algorithm; CVD = Colour Vision Deficiency. '
   + 'Contrast thresholds — AA: 4.5:1 normal / 3:1 large text · '
   + 'AAA: 7:1 normal / 4.5:1 large text. '
-  + 'Large text = ≥24 px OCR box height. '
+  + 'Large text is judged from the height of the letters, assuming one image pixel is one screen pixel; when in doubt it counts as normal text. '
   + 'Detected via PaddleOCR PP-OCRv4.';
 
 export const DISCLAIMER_TEXT =
