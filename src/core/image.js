@@ -49,13 +49,14 @@ function makeCanvas(width, height) {
  * enough to crash the iOS content process.
  *
  * @param {Blob|File} blob
- * @returns {Promise<ImageBitmap>}
+ * @returns {Promise<{ bitmap: ImageBitmap, scale: number }>}  scale is the
+ *   resize factor applied (1 when the image was left alone).
  */
 export async function decodeAndResize(blob) {
   const full = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
   const t = targetSize(full.width, full.height);
 
-  if (t.scale === 1) return full;
+  if (t.scale === 1) return { bitmap: full, scale: 1 };
 
   const canvas = makeCanvas(t.width, t.height);
   const ctx = canvas.getContext('2d');
@@ -63,7 +64,7 @@ export async function decodeAndResize(blob) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(full, 0, 0, t.width, t.height);
   full.close?.();
-  return createImageBitmap(canvas);
+  return { bitmap: await createImageBitmap(canvas), scale: t.scale };
 }
 
 /**

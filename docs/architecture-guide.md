@@ -92,13 +92,13 @@ AnalysedEntry   { id, filename, report, previewDataUrl,
 
 ```
 File/Blob
-  └─ core/image.js         decodeAndResize()        → ImageBitmap
+  └─ core/image.js         decodeAndResize()        → { bitmap, scale }
   └─ core/image.js         bitmapToImageData()      → { canvas, imageData }
 
 ImageBitmap URL
   └─ adapters/paddle-ocr.js  runOcrOnUrl()          → OcrWord[]
 
-ImageData + OcrWord[]
+ImageData + OcrWord[] + scale  (text size is judged in original pixels)
   └─ core/analyse.js       analyseImage()           → ReportData
 
 ReportData + sourceCanvas

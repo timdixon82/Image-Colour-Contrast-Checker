@@ -121,7 +121,7 @@ async function handleFiles(files) {
 async function processOne(entry) {
   setRowStage(entry.row, 'decoding');
 
-  const bitmap              = await decodeAndResize(entry.file);
+  const { bitmap, scale }     = await decodeAndResize(entry.file);
   const { canvas, imageData } = bitmapToImageData(bitmap);
   bitmap.close?.();
   entry.sourceCanvas = htmlCanvasFrom(canvas);
@@ -135,7 +135,7 @@ async function processOne(entry) {
     entry.detections = await runOcrOnUrl(blobUrl);
 
     setRowStage(entry.row, 'analysing');
-    entry.report = analyseImage(imageData, entry.detections);
+    entry.report = analyseImage(imageData, entry.detections, scale);
 
     setRowStage(entry.row, 'done');
 

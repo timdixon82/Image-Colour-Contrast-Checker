@@ -40,8 +40,9 @@ function overallVerdict(p) {
  * vision but drops below the same threshold for a simulated deficiency.
  *
  * @param {import('./schema.js').ColourPair[]} pairs
+ * @param {number} scale  resize factor already applied to the image
  */
-function annotatePairs(pairs) {
+function annotatePairs(pairs, scale) {
   for (const p of pairs) {
     const cvd = {};
     let risk = false;
@@ -56,7 +57,7 @@ function annotatePairs(pairs) {
 
     p.apca       = apcaResult(p.fgHex, p.bgHex);
     p.vestibular = vestibularResult(p.fgHex, p.bgHex);
-    const heightPx = p.bboxes.length ? Math.min(...p.bboxes.map((b) => b.h)) : 0;
+    const heightPx = p.bboxes.length ? Math.min(...p.bboxes.map((b) => b.h)) / scale : 0;
     p.cognitive  = cognitiveResult({
       contrast: p.contrast,
       passAA:   p.pass,
@@ -173,9 +174,11 @@ export function buildColourPairs(findings, threshold = 25) {
  *
  * @param {ImageData}                          imageData     Pixel data of the (resized) image
  * @param {import('./schema.js').OcrWord[]}    ocrDetections Raw OCR output from any adapter
+ * @param {number}                             [scale=1]     Resize factor from the original
+ *   image to imageData. Text size is judged in original pixels.
  * @returns {import('./schema.js').ReportData}
  */
-export function analyseImage(imageData, ocrDetections) {
+export function analyseImage(imageData, ocrDetections, scale = 1) {
   const words = filterOcrDetections(ocrDetections || []);
 
   if (words.length === 0) {
@@ -193,7 +196,7 @@ export function analyseImage(imageData, ocrDetections) {
     const result = worstStripContrast(imageData, ...box)?.solid;
     if (!result) continue;
 
-    const { required, requiredAaa } = thresholdsFor(glyphHeight(imageData, ...box));
+    const { required, requiredAaa } = thresholdsFor(glyphHeight(imageData, ...box, scale));
     // Rounded down: WCAG does not let 2.995 count as 3. The 1e-6 absorbs float
     // error, so 21 does not become 20.99.
     const cr = Math.floor(result.contrast * 100 + 1e-6) / 100;
@@ -218,7 +221,7 @@ export function analyseImage(imageData, ocrDetections) {
   }
 
   const colourPairs = buildColourPairs(findings);
-  annotatePairs(colourPairs);
+  annotatePairs(colourPairs, scale);
   const failures    = colourPairs.filter((p) => !p.pass);
   const verdict     = failures.length ? 'FAIL' : 'PASS';
   const minCr       = colourPairs[0].contrast;

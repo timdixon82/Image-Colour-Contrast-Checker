@@ -815,8 +815,8 @@ function dropLoneLines(strips, kept) {
   });
 }
 
-// LARGE_GLYPH: the median height of the glyphs in a box, in image pixels, from
-// which text counts as large (24 px font or more). Measured on the app's own OCR
+// LARGE_GLYPH: the median height of the glyphs in a box, in original image
+// pixels, from which text counts as large (24 px font or more). Measured on the app's own OCR
 // boxes in 20 fonts, two weights: under 24 px the median reaches 23 (Comic Sans
 // brackets), usually under 20. 26 leaves a margin. Box height cannot do this: 23
 // px fonts give boxes up to 40 px high. The price is that most text from 24 to
@@ -831,20 +831,21 @@ const MIN_PIECE = 4;
 
 /**
  * Median height of the connected pieces of ink in a box (roughly one per
- * glyph), or 0 when there are too few to judge.
+ * glyph) in original image pixels, or 0 when there are too few to judge.
  *
  * @param {ImageData} imageData
  * @param {number} x
  * @param {number} y
  * @param {number} w
  * @param {number} h
+ * @param {number} [scale=1]  resize factor already applied to imageData
  * @returns {number}
  */
-export function glyphHeight(imageData, x, y, w, h) {
+export function glyphHeight(imageData, x, y, w, h, scale = 1) {
   const W = imageData.width, data = imageData.data;
   const x1 = Math.max(0, x), y1 = Math.max(0, y);
   const rw = Math.min(W, x + w) - x1, rh = Math.min(imageData.height, y + h) - y1;
-  if (rw < 1 || rh < LARGE_GLYPH) return 0;
+  if (rw < 1 || rh < LARGE_GLYPH * scale) return 0;
 
   const lums = new Float64Array(rw * rh);
   for (let i = 0; i < lums.length; i++) {
@@ -877,7 +878,7 @@ export function glyphHeight(imageData, x, y, w, h) {
   }
   if (heights.length < MIN_GLYPHS) return 0;
   heights.sort((a, b) => a - b);
-  return heights[(heights.length - 1) >> 1];
+  return heights[(heights.length - 1) >> 1] / scale;
 }
 
 /**
