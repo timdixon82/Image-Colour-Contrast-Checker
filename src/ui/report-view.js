@@ -11,7 +11,7 @@ import {
   vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, VESTIBULAR_CHECKER_BRAND_LABEL,
   SCREENSHOT_SCALE_OPTIONS, SCREENSHOT_SCALE_GUESS_SUFFIX, SCREENSHOT_SCALE_HELP,
   screenshotScaleLabel, screenshotScaleLine,
-  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeDetectedNow, sizeLine
+  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, sizeLine
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, wcagLine, advancedLine,
@@ -244,17 +244,22 @@ function buildSizeControl(p, id, onChange) {
   const select = document.createElement('select');
   select.id        = id;
   select.className = 'theme-select size-select';
-  select.setAttribute('aria-describedby', `${id}-help`);
+  select.setAttribute('aria-describedby', `${id}-status ${id}-help`);
   for (const o of SIZE_CHOICES) select.add(new Option(o.label, o.value));
-  select.value = p.sizeChoice;
+  select.value = p.sizeChoice === 'detected' ? (p.detectedLarge ? 'large' : 'small') : p.sizeChoice;
   select.addEventListener('change', () => onChange(select.value));
 
   const help = document.createElement('p');
   help.id          = `${id}-help`;
   help.className   = 'size-help';
-  help.textContent = `${sizeDetectedNow(p.detectedLarge)} ${SIZE_NOTE}`;
+  help.textContent = SIZE_NOTE;
 
-  wrap.append(label, select, help);
+  const status = document.createElement('span');
+  status.id          = `${id}-status`;
+  status.className   = 'size-status';
+  status.textContent = sizeStatus(p);
+
+  wrap.append(label, select, status, help);
   return wrap;
 }
 

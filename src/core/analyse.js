@@ -54,43 +54,63 @@ function annotatePairs(pairs, scale) {
 }
 
 /**
- * Fill every per-pair check. A hand-set text size changes only the WCAG AA and
- * AAA thresholds (set by the caller), so the colour vision, cognitive, APCA and
- * vestibular checks always use the DETECTED size's threshold and pass value:
- * a manual choice can never loosen them.
+ * The checks that depend on the text size: colour vision and cognitive, judged
+ * against the AA threshold for large or small text.
  */
-function annotatePair(p, scale) {
-  const detected = thresholdsFor(p.detectedLarge ? Infinity : 0);
-  const detectedPass = p.contrast >= detected.required;
+function sizeChecks(p, apca, maxSat, heightPx, large) {
+  const required = thresholdsFor(large ? Infinity : 0).required;
+  const pass = p.contrast >= required;
   const cvd = {};
   let risk = false;
   for (const type of CVD_DICHROMACIES) {
     const sim  = cvdPairContrast(p.fgHex, p.bgHex, type);
-    const pass = sim.contrast >= detected.required;
-    cvd[type]  = { fgHex: sim.fgHex, bgHex: sim.bgHex, contrast: sim.contrast, pass };
-    if (detectedPass && !pass) risk = true;
+    const ok   = sim.contrast >= required;
+    cvd[type]  = { fgHex: sim.fgHex, bgHex: sim.bgHex, contrast: sim.contrast, pass: ok };
+    if (pass && !ok) risk = true;
   }
-  p.cvd     = cvd;
-  p.cvdRisk = risk;
+  const cognitive = cognitiveResult({ contrast: p.contrast, passAA: pass, heightPx, apcaLc: apca.lc, maxSat });
+  return { cvd, cvdRisk: risk, cognitive };
+}
+
+/**
+ * Fill every per-pair result from the pair's effective text size: the detected
+ * size, or the one set by hand (`sizeChoice`). One source of truth: WCAG AA and
+ * AAA, colour vision and cognitive are all judged exactly as if the detector
+ * had returned that size. APCA and vestibular do not depend on size. The
+ * `sizeFlip*` flags mark a result that passes only because of the choice.
+ */
+function annotatePair(p, scale) {
+  const large = p.sizeChoice === 'detected' ? p.detectedLarge : p.sizeChoice === 'large';
+  const t = thresholdsFor(large ? Infinity : 0);
+  p.required    = t.required;
+  p.requiredAaa = t.requiredAaa;
+  p.pass        = p.contrast >= t.required;
+  p.passAaa     = p.contrast >= t.requiredAaa;
 
   p.apca       = apcaResult(p.fgHex, p.bgHex);
   p.vestibular = vestibularResult(p.fgHex, p.bgHex);
   const heightPx = p.bboxes.length ? Math.min(...p.bboxes.map((b) => b.h)) / scale : 0;
-  p.cognitive  = cognitiveResult({
-    contrast: p.contrast,
-    passAA:   detectedPass,
-    heightPx,
-    apcaLc:   p.apca.lc,
-    maxSat:   p.vestibular.maxSat
-  });
+  const now = sizeChecks(p, p.apca, p.vestibular.maxSat, heightPx, large);
+  p.cvd       = now.cvd;
+  p.cvdRisk   = now.cvdRisk;
+  p.cognitive = now.cognitive;
+
+  const d = thresholdsFor(p.detectedLarge ? Infinity : 0);
+  const differs = large !== p.detectedLarge;
+  const was = differs ? sizeChecks(p, p.apca, p.vestibular.maxSat, heightPx, p.detectedLarge) : now;
+  const allPass = (c) => CVD_DICHROMACIES.every((k) => c.cvd[k].pass);
+  p.sizeFlipAa        = p.pass && p.contrast < d.required;
+  p.sizeFlipAaa       = p.passAaa && p.contrast < d.requiredAaa;
+  p.sizeFlipCvd       = differs && allPass(now) && !allPass(was);
+  p.sizeFlipCognitive = differs && was.cognitive.status === 'FAIL' && now.cognitive.status !== 'FAIL';
   p.overall = overallVerdict(p);
 }
 
 /**
- * Set whether one pair is judged as large or small text, by hand. Only the
- * thresholds change: colours and contrast are untouched. Every check that uses
- * a threshold is recomputed, then the report's roll-up is refreshed.
- * `sizeFlipAa` / `sizeFlipAaa` are true when the choice turns a detected-size fail into a pass.
+ * Set whether one pair is judged as large or small text, by hand. Every result
+ * that depends on size is recomputed from the chosen size, then the report's
+ * roll-up is refreshed. Choosing the detected size again clears the override
+ * (`sizeChoice` goes back to 'detected').
  *
  * @param {import('./schema.js').ReportData}  report
  * @param {import('./schema.js').ColourPair}  pair    one of report.colourPairs
@@ -99,15 +119,7 @@ function annotatePair(p, scale) {
  */
 export function setPairSize(report, pair, choice, scale = 1) {
   const large = choice === 'detected' ? pair.detectedLarge : choice === 'large';
-  const t = thresholdsFor(large ? Infinity : 0);
-  const d = thresholdsFor(pair.detectedLarge ? Infinity : 0);
-  pair.sizeChoice  = choice;
-  pair.required    = t.required;
-  pair.requiredAaa = t.requiredAaa;
-  pair.pass        = pair.contrast >= t.required;
-  pair.passAaa     = pair.contrast >= t.requiredAaa;
-  pair.sizeFlipAa  = pair.pass && pair.contrast < d.required;
-  pair.sizeFlipAaa = pair.passAaa && pair.contrast < d.requiredAaa;
+  pair.sizeChoice = large === pair.detectedLarge ? 'detected' : choice;
   annotatePair(pair, scale);
   Object.assign(report, summariseReport(report.colourPairs));
 }

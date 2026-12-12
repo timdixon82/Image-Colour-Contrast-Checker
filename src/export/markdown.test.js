@@ -36,12 +36,12 @@ describe('Markdown report text size line', () => {
 
   it('says the size was detected when no choice was made', () => {
     expect(buildMarkdown([pairEntry('detected')], 'now'))
-      .toContain('Text size: detected from the image (small)');
+      .toContain('Text size: small. Detected from the image');
   });
 
   it('says the size was set by the user and labels the dependent pass', () => {
     const md = buildMarkdown([pairEntry('large')], 'now');
-    expect(md).toContain('Text size set by you: large (detected: small)');
+    expect(md).toContain('Text size: large. Manual override (detected: small)');
     expect(md).toContain('depends on the text size you set');
   });
 });

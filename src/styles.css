@@ -767,6 +767,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .size-control label { display: block; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
 .size-select { max-width: 100%; font-size: 1rem; }
 .size-help { color: var(--fg-muted); margin: 6px 0 0; max-width: 70ch; }
+.size-status { margin-inline-start: 12px; }
 .size-line { color: var(--fg-muted); margin-top: 4px; }
 
 .image-card-fail    { border-left: 4px solid var(--fail); }

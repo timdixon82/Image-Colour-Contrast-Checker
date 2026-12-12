@@ -204,6 +204,6 @@ describe('pdf text size line', () => {
     sizeLine.mockClear();
     await buildPdf([e], '1 June 2026 at 10:00');
     expect(sizeLine).toHaveBeenCalledWith(set);
-    expect(sizeLine.mock.results[0].value).toBe('Text size set by you: large (detected: small)');
+    expect(sizeLine.mock.results[0].value).toBe('Text size: large. Manual override (detected: small)');
   });
 });

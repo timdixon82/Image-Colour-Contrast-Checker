@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, sizeLine, SIZE_NOTE, SIZE_FLIPPED_NOTE } from './strings.js';
+import { vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, sizeLine, SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES } from './strings.js';
 import { pairChecks } from './checks.js';
 
 describe('vestibularCheckerUrl', () => {
@@ -26,8 +26,9 @@ describe('vestibularCheckerUrl', () => {
 
 describe('text size wording', () => {
   it('sizeLine names the choice and the detected size', () => {
-    expect(sizeLine({ sizeChoice: 'detected', detectedLarge: true })).toBe('Text size: detected from the image (large)');
-    expect(sizeLine({ sizeChoice: 'small', detectedLarge: true })).toBe('Text size set by you: small (detected: large)');
+    expect(sizeLine({ sizeChoice: 'detected', detectedLarge: true })).toBe('Text size: large. Detected from the image');
+    expect(sizeLine({ sizeChoice: 'small', detectedLarge: true })).toBe('Text size: small. Manual override (detected: large)');
+    expect(SIZE_CHOICES.map((c) => c.value)).toEqual(['large', 'small']);
   });
   it('the note says the detector leans strict', () => {
     expect(SIZE_NOTE).toMatch(/leans strict, so text it calls small may really be large/);
@@ -40,7 +41,7 @@ describe('text size wording', () => {
       apca: { lc: 50 }, vestibular: { maxSat: 0 }, cognitive: {}
     };
     const [aa, aaa] = pairChecks(p);
-    expect(aa.detail).toBe('needs 3:1 for this text size' + SIZE_FLIPPED_NOTE);
+    expect(aa.detail).toBe('needs 3:1 for this text size' + sizeFlippedNote('AA'));
     expect(aaa.detail).toBe('needs 4.5:1 for this text size');
   });
 });

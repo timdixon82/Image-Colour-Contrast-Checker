@@ -178,10 +178,12 @@ function changeScreenshotScale(entry, screenshotScale) {
 // Judges one colour pair as large or small text by the user's choice; session only.
 function changePairSize(entry, pair, choice) {
   setPairSize(entry.report, pair, choice, entry.resizeScale * entry.screenshotScale);
-  entry.sizeChoices.set(sizeKey(pair), choice);
+  // Choosing the detected size again clears the override.
+  if (pair.sizeChoice === 'detected') entry.sizeChoices.delete(sizeKey(pair));
+  else entry.sizeChoices.set(sizeKey(pair), pair.sizeChoice);
   refreshSummary();
   document.getElementById('app-status').textContent =
-    sizeChanged(pair.bgHex, pair.fgHex, choice, wcagLine(entry.report));
+    sizeChanged(pair, wcagLine(entry.report));
 }
 
 function htmlCanvasFrom(maybeOffscreen) {
