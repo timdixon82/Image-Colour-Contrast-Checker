@@ -43,7 +43,7 @@ describe.each(THEMES)('%s theme: small accent text reaches AAA on its real surfa
     expect(t['--accent-small']).toBeDefined();
   });
 
-  it('info icon (--accent-small) is at least 7:1 on every surface', () => {
+  it('small accent text (--accent-small) is at least 7:1 on every surface', () => {
     for (const s of ['--bg', '--bg-card', '--neutral-bg']) {
       expect(ratio(t['--accent-small'], t[s]), s).toBeGreaterThanOrEqual(7);
     }
@@ -127,10 +127,10 @@ describe('dropzone keeps the global focus ring (WCAG 2.4.13)', () => {
   });
 });
 
-describe('info links inside text are not distinguished by colour alone (axe link-in-text-block)', () => {
-  it('.check-info is underlined at rest', () => {
-    const m = css.match(/\.check-info\s*\{([^}]*)\}/);
-    expect(m[1]).toMatch(/text-decoration:\s*underline/);
+describe('one button height (--button-height)', () => {
+  it.each(['.button', '.row-toggle', '.glossary-item > summary', '.cb-sim-details > summary'])('%s uses it', (selector) => {
+    const rule = css.slice(css.indexOf(`\n${selector} {`));
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/min-height:\s*var\(--button-height\)/);
   });
 });
 

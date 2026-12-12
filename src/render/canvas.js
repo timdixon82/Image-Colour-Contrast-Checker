@@ -8,32 +8,12 @@
 
 import { CVD_MATRICES, SRGB_TO_LINEAR, linearToSrgb8 } from '../core/colour-vision.js';
 
-const SWATCH_W    = 80;
-const SWATCH_H    = 20;
 const CLIP_PADDING = 32;
 
 function newCanvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   return c;
-}
-
-/**
- * Side-by-side colour swatch: left half = background, right half = foreground.
- *
- * @param {string} fgHex
- * @param {string} bgHex
- * @returns {{ canvas: HTMLCanvasElement, dataUrl: string }}
- */
-export function makeSwatch(fgHex, bgHex) {
-  const canvas = newCanvas(SWATCH_W, SWATCH_H);
-  const ctx    = canvas.getContext('2d');
-  const half   = SWATCH_W / 2;
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, half, SWATCH_H);
-  ctx.fillStyle = fgHex;
-  ctx.fillRect(half, 0, SWATCH_W - half, SWATCH_H);
-  return { canvas, dataUrl: canvas.toDataURL('image/png') };
 }
 
 /**

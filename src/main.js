@@ -6,6 +6,8 @@ import { version }                    from '../package.json';
 import { preloadModels }              from './preloader.js';
 import { initDropzone }               from './ui/dropzone.js';
 import { initCheckOptions }           from './ui/check-options.js';
+import { initGlossary }               from './ui/glossary.js';
+import { signature, reachable, stepReason, drawSteps, createStepHistory } from './ui/steps.js';
 import { createQueueRow, setRowStage } from './ui/progress.js';
 import {
   renderResultsHeader,
@@ -14,7 +16,7 @@ import {
   renderThresholdsFooter,
   summaryItemFromEntry
 } from './ui/report-view.js';
-import { showBatchEnd, showSettings, showStart, renderChosen } from './ui/batch-end.js';
+import { batchEnd, showStep, renderChosen } from './ui/batch-end.js';
 import { renderSettings }             from './ui/settings.js';
 import { decodeAndResize, bitmapToImageData } from './core/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
@@ -22,7 +24,8 @@ import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
 import { guessScreenshotScale }       from './core/screenshot-scale.js';
 import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
-  DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved
+  DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
+  STALE_RESULTS, STEPS_BUSY, APP_NAME
 }                                     from './export/strings.js';
 import { wcagLine, advancedLine, overallLine, reportScope, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
@@ -50,7 +53,6 @@ const results        = document.getElementById('results');
 const headerEl       = document.getElementById('results-header');
 const summaryEl      = document.getElementById('summary');
 const cardsEl        = document.getElementById('cards');
-const actionBar      = document.getElementById('action-bar');
 const failuresEl     = document.getElementById('failures');
 const appStatusEl    = document.getElementById('app-status');
 const downloadPdfBtn = document.getElementById('download-pdf');
@@ -59,37 +61,39 @@ const resetBtn       = document.getElementById('reset');
 const settingsEl     = document.getElementById('settings');
 const densityListEl  = document.getElementById('density-list');
 const checkBtn       = document.getElementById('check-images');
-const backBtn        = document.getElementById('back');
 const continueBtn    = document.getElementById('continue');
 const fileAlertEl    = document.getElementById('file-alert');
+const stepButtons    = [...document.querySelectorAll('.steps button')];
 
 const batchEls = {
-  landing, settings: settingsEl, processing, results, actionBar,
-  header: headerEl, failures: failuresEl, status: appStatusEl,
+  landing, settings: settingsEl, processing, results, failures: failuresEl,
   chosen:          document.getElementById('chosen'),
   chosenCount:     document.getElementById('chosen-count'),
   chosenList:      document.getElementById('chosen-list'),
   startHeading:    document.getElementById('start-heading'),
-  settingsHeading: document.getElementById('settings-heading')
+  settingsHeading: document.getElementById('settings-heading'),
+  resultsHeading:  document.getElementById('results-heading')
 };
 
 // ── App state ─────────────────────────────────────────────────────────────────
 const state = {
+  step:           1,
   ocrPromise:     null,
   queue:          [],
   entries:        new Map(),
   busy:           false,
   batchTimestamp: null,
-  batchChecks:    null
+  batchChecks:    null,
+  checked:        ''   // signature of the choices that made the results held
 };
 
-// ── Advanced options: which checks to run ────────────────────────────────────
-const checksEl     = document.getElementById('advanced-options');
-const checkOptions = initCheckOptions(checksEl);
+// ── Checks to run, and what they mean ────────────────────────────────────────
+const checkOptions = initCheckOptions(document.getElementById('checks'), () => settingsChanged());
 document.getElementById('density-help-settings').textContent = DENSITY_HELP;
 
 // The thresholds are part of "What the checks mean", so they are always there.
 renderThresholdsFooter(document.getElementById('thresholds'));
+initGlossary(document.getElementById('help'), document.getElementById('check-glossary'));
 
 // ── OCR warm-up ───────────────────────────────────────────────────────────────
 // Loads the OCR module and initialises its model session. Idempotent: the
@@ -111,11 +115,11 @@ function uuid() {
   return crypto.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-// Step 1 to step 2: read each image so its pixel density can be set before any verdict.
+// Read each image as it is chosen, so its pixel density can be set before any verdict.
 async function addFiles(files) {
-  if (state.busy) { appStatusEl.textContent = DROP_WHILE_BUSY; return; }
-  if (!results.hidden) { showAlert(DROP_ON_RESULTS); return; }
-  state.busy = true;
+  if (state.busy) { say(DROP_WHILE_BUSY); return; }
+  if (state.step === 3) { showAlert(DROP_ON_RESULTS); return; }
+  setReading(true);
   for (const file of files) {
     const entry = { id: uuid(), file, filename: file.name };
     try {
@@ -127,8 +131,15 @@ async function addFiles(files) {
     state.entries.set(entry.id, entry);
     state.queue.push(entry.id);
   }
-  state.busy = false;
-  openSettings();
+  setReading(false);
+  drawList();
+  // The reader stays where they are until they choose to move (WCAG 3.2.5).
+  settingsChanged(filesAdded(state.queue.length, state.step === 1));
+}
+
+function setReading(busy) {
+  state.busy = busy;
+  redrawSteps();
 }
 
 async function prepare(entry) {
@@ -151,17 +162,65 @@ function showAlert(message) {
   if (message) fileAlertEl.scrollIntoView({ block: 'nearest' });
 }
 
-function drawSettings() {
-  renderSettings(densityListEl, allEntries(), 'density-help-settings',
-    (scale) => { appStatusEl.textContent = densitySetAll(scale); }, removeFile);
+// ── Steps ─────────────────────────────────────────────────────────────────────
+const stepHistory = createStepHistory(window.history);
+
+const say = (message) => { appStatusEl.textContent = message; };
+
+/** What the step buttons and the results depend on. */
+const view = () => ({
+  count:   state.queue.length,
+  checked: state.checked,
+  now:     signature(allEntries(), checkOptions.get())
+});
+
+const redrawSteps = () => drawSteps(stepButtons, state.step, view(), state.busy);
+
+/** The list of files on the step being shown. */
+function drawList() {
+  if (state.step === 1) renderChosen(batchEls, allEntries(), removeFile);
+  if (state.step === 2) {
+    processing.hidden = true;
+    renderSettings(densityListEl, allEntries(), 'density-help-settings',
+      (scale) => settingsChanged(densitySetAll(scale)), removeFile, () => settingsChanged());
+  }
 }
 
-function openSettings() {
-  drawSettings();
-  showSettings(batchEls);
+function show(step) {
+  state.step = step;
+  stepHistory.moveTo(step);
+  drawList();
+  say('');
+  showAlert('');
+  redrawSteps();
+  showStep(batchEls, step);
+  const heading = [batchEls.startHeading, batchEls.settingsHeading, batchEls.resultsHeading][step - 1];
+  document.title = `${heading.textContent}. ${APP_NAME}`;
 }
 
-// Takes a file out before checking; focus moves to the next Remove button.
+/** A step button or Continue: open the step, or say why it cannot be. */
+function go(step) {
+  if (state.busy) say(STEPS_BUSY);
+  else if (!reachable(step, view())) say(stepReason(step, view()));
+  else show(step);
+}
+
+// Old results stay hidden until the files and settings match them again.
+function settingsChanged(message = '') {
+  redrawSteps();
+  const stale = state.checked && state.queue.length && !reachable(3, view());
+  say([message, stale ? STALE_RESULTS : ''].filter(Boolean).join(' '));
+}
+
+window.addEventListener('popstate', ({ state: entry }) => {
+  let step = stepHistory.popped(entry);
+  if (step === null) return;
+  if (state.busy) { stepHistory.moveTo(state.step); say(STEPS_BUSY); return; }
+  while (!reachable(step, view())) step -= 1;
+  show(step);
+});
+
+// Takes a file out; focus moves to the next Remove button.
 function removeFile(entry) {
   if (state.busy) return;
   const at = state.queue.indexOf(entry.id);
@@ -169,29 +228,30 @@ function removeFile(entry) {
   state.entries.delete(entry.id);
   const left = state.queue.length;
   if (!left) {
-    showStart(batchEls);
+    clearResults();
+    if (state.step === 1) drawList();
+    else show(1);
     chooseBtn.focus();
   } else {
-    const onSettings = !settingsEl.hidden;
-    if (onSettings) {
-      processing.hidden = true;
-      drawSettings();
-    } else {
-      renderChosen(batchEls, allEntries(), removeFile);
-    }
-    const list = onSettings ? densityListEl : batchEls.chosenList;
+    drawList();
+    const list = state.step === 2 ? densityListEl : batchEls.chosenList;
     list.querySelectorAll('.remove-file')[Math.min(at, left - 1)].focus();
   }
-  appStatusEl.textContent = fileRemoved(entry.filename, left);
+  settingsChanged(fileRemoved(entry.filename, left));
 }
 
 // Locked while images are checked, so no setting can differ from the verdicts shown.
 function setBusy(busy) {
   state.busy          = busy;
   densityListEl.inert = busy;
-  checksEl.inert      = busy;
+  document.getElementById('checks').inert = busy;
   checkBtn.setAttribute('aria-disabled', String(busy));
-  backBtn.setAttribute('aria-disabled', String(busy));
+  redrawSteps();
+}
+
+function clearResults() {
+  state.checked = '';
+  for (const el of [cardsEl, summaryEl, headerEl, queueEl, failuresEl]) el.replaceChildren();
 }
 
 // Step 2 to step 3.
@@ -199,22 +259,26 @@ async function checkImages() {
   if (state.busy) return;
   const checks = checkOptions.get();
   if (!checks.length) { checkOptions.blocked(); return; }
+  const entries = allEntries();
+  // Nothing changed and nothing to retry: the results held are still the answer.
+  if (state.checked === signature(entries, checks) && !entries.some((e) => e.error && e.sourceCanvas)) {
+    show(3);
+    return;
+  }
+  clearResults();
   setBusy(true);
   // One selection for the whole batch, so every export says the same thing.
   state.batchChecks    = checks;
   state.batchTimestamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
   processing.hidden    = false;
-  queueEl.replaceChildren();
 
-  const jobs = allEntries().map((entry) => {
+  const jobs = entries.map((entry) => {
     const row = createQueueRow(entry.filename);
     queueEl.append(row);
     return { entry, row };
   });
   for (const { entry, row } of jobs) {
-    const stage = (name, extra) => {
-      appStatusEl.textContent = queueStatus(entry.filename, setRowStage(row, name, extra));
-    };
+    const stage = (name, extra) => say(queueStatus(entry.filename, setRowStage(row, name, extra)));
     // An image that could not be read stays failed; any other failure is tried again.
     if (!entry.sourceCanvas) { stage('failed', entry.error); continue; }
     delete entry.error;
@@ -230,47 +294,63 @@ async function checkImages() {
   }
 
   setBusy(false);
-  showBatchEnd(batchEls, allEntries());
+  const end = batchEnd(batchEls, entries);
+  if (!end) return;
+  if (end.show) {
+    state.checked = signature(entries, checks);
+    show(3);
+  }
+  say(end.message);
 }
 
-async function processOne(entry, stage) {
-  const { width, height } = entry.sourceCanvas;
-  const imageData = entry.sourceCanvas.getContext('2d').getImageData(0, 0, width, height);
-  const blob    = await canvasToBlob(entry.sourceCanvas);
-  const blobUrl = URL.createObjectURL(blob);
+const pixels = ({ sourceCanvas }) =>
+  sourceCanvas.getContext('2d').getImageData(0, 0, sourceCanvas.width, sourceCanvas.height);
 
+// A file never changes under its id, so its text is read once and kept for a recheck.
+async function readText(entry) {
+  const blobUrl = URL.createObjectURL(await canvasToBlob(entry.sourceCanvas));
   try {
-    stage('ocr');
     const { runOcrOnUrl } = await loadOcrModule();
     entry.detections = await runOcrOnUrl(blobUrl);
-
-    stage('analysing');
-    entry.report = analyseImage(imageData, entry.detections, entry.resizeScale * entry.screenshotScale, state.batchChecks);
-
-    stage('done');
-
-    entry.sizeChoices = new Map();
-    renderImageCard(cardsEl, entry, changeScreenshotScale, changePairSize);
-    refreshSummary();
   } finally {
     URL.revokeObjectURL(blobUrl);
   }
 }
 
-// Re-judges one image from its stored pixels and OCR words; OCR does not rerun.
-function changeScreenshotScale(entry, screenshotScale) {
-  const { width, height } = entry.sourceCanvas;
-  const imageData = entry.sourceCanvas.getContext('2d').getImageData(0, 0, width, height);
-  entry.screenshotScale = screenshotScale;
-  entry.report = analyseImage(imageData, entry.detections, entry.resizeScale * screenshotScale, state.batchChecks);
-  // Keep sizes the user set by hand for pairs that are still there.
+async function processOne(entry, stage) {
+  if (!entry.detections) {
+    stage('ocr');
+    await readText(entry);
+  }
+
+  stage('analysing');
+  entry.sizeChoices ??= new Map();
+  analyse(entry);
+
+  stage('done');
+
+  renderImageCard(cardsEl, entry, changeScreenshotScale, changePairSize);
+  refreshSummary();
+}
+
+// Judges from the stored pixels and words, keeping sizes the user set by hand.
+function analyse(entry) {
+  const scale = entry.resizeScale * entry.screenshotScale;
+  entry.report = analyseImage(pixels(entry), entry.detections, scale, state.batchChecks);
   for (const p of entry.report.colourPairs ?? []) {
     const choice = entry.sizeChoices.get(sizeKey(p));
-    if (choice) setPairSize(entry.report, p, choice, entry.resizeScale * screenshotScale);
+    if (choice) setPairSize(entry.report, p, choice, scale);
   }
+}
+
+// Re-judges one image at once from the results step; OCR does not rerun.
+function changeScreenshotScale(entry, screenshotScale) {
+  entry.screenshotScale = screenshotScale;
+  analyse(entry);
+  state.checked = signature(allEntries(), state.batchChecks);
   refreshSummary();
-  document.getElementById('app-status').textContent =
-    densityChanged(entry.filename, screenshotScale, updateSummary(entry.report));
+  redrawSteps();
+  say(densityChanged(entry.filename, screenshotScale, updateSummary(entry.report)));
 }
 
 // Judges one colour pair as large or small text by the user's choice; session only.
@@ -282,8 +362,7 @@ function changePairSize(entry, pair, choice) {
   refreshSummary();
   const on      = entry.report.checks;
   const depends = ['wcag-aa', 'wcag-aaa', 'advanced'].some((group) => dependsOnSize([pair], group, on));
-  document.getElementById('app-status').textContent =
-    sizeChanged(pair, updateSummary(entry.report), depends);
+  say(sizeChanged(pair, updateSummary(entry.report), depends));
 }
 
 // Both result lines, so a change is never announced with the Advanced checks left out.
@@ -360,18 +439,17 @@ resetBtn.addEventListener('click', () => {
   state.entries.clear();
   state.batchTimestamp = null;
   state.batchChecks    = null;
-  cardsEl.innerHTML    = '';
-  summaryEl.innerHTML  = '';
-  headerEl.innerHTML   = '';
-  queueEl.innerHTML    = '';
-  fileAlertEl.textContent = '';
-  showStart(batchEls);
+  clearResults();
+  show(1);
 });
 
 checkBtn.addEventListener('click', checkImages);
-continueBtn.addEventListener('click', openSettings);
-backBtn.addEventListener('click', () => {
-  if (!state.busy) showStart(batchEls, allEntries(), removeFile);
+continueBtn.addEventListener('click', () => go(2));
+stepButtons.forEach((button, i) => button.addEventListener('click', () => go(i + 1)));
+// Moved by script: a hash change would add a history entry between steps.
+document.querySelector('.skip-link').addEventListener('click', (e) => {
+  e.preventDefault();
+  document.getElementById('app').focus();
 });
 
 function stamp() {

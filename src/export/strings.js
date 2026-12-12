@@ -52,7 +52,18 @@ export const notImages = (names) => (names.length === 1
   : `${joinWords(names)} are not images, so they were not added.`);
 export const queueStatus = (filename, stage) => `${filename}: ${stage}`;
 export const DROP_WHILE_BUSY = 'Images are still being read, so nothing was added. Try again when they are done.';
-export const DROP_ON_RESULTS = 'Nothing was added. Press Audit another batch to check more images.';
+export const DROP_ON_RESULTS = 'Nothing was added. Go to step 1, Choose images, to add more.';
+/** The step buttons: the note on a step that cannot be opened, and why. */
+export const STEP_NOT_READY   = ', not ready';
+export const STEP_OUT_OF_DATE = ', out of date';
+export const STEPS_BUSY  = 'Images are being worked on. The steps unlock when that is done.';
+export const NEED_FILES  = 'Choose at least one image first.';
+export const NEED_CHECK  = 'Press Check images on step 2 first.';
+export const STALE_RESULTS = 'Your files or settings changed. Old results are hidden until you press Check images.';
+export const filesAdded = (n, next) => `${chosenCount(n)}.${next ? ' Press Continue when ready.' : ''}`;
+/** Each image's heading on the results step, and the button that explains a check. */
+export const resultsFor = (filename) => `Results for ${filename}`;
+export const ABOUT_LABEL = 'About';
 
 /** The per-pair text size control, the note beside it, and the lines reports print. */
 export const SIZE_CHOICES = [
@@ -261,13 +272,12 @@ export function batchAnnouncement({ checked, noText, lead, leadFails, aaaFails, 
 /** Group summary ending on a reduced run: "all pass WCAG AA only". */
 export const groupAllPass = (ids) => `all pass ${namesForPass(ids)}`;
 
-/** The advanced options control shown before analysis. */
-export const ADV_OPTIONS_SUMMARY = 'Advanced options';
+/** The choice of checks on step 2. */
 export const ADV_OPTIONS_LEGEND = 'Checks to run';
 export const ADV_OPTIONS_INTRO = 'Choose which checks the analysis runs. Everything is on by default. Reports say exactly which checks were run.';
 export const SELECT_ALL_LABEL = 'Select all';
 export const checksSummary = (n) => (n === 0
   ? 'No checks are on. Turn on at least one check to analyse images.'
   : n >= CHECK_OPTIONS.length ? `All ${CHECK_OPTIONS.length} checks on` : `${n} of ${CHECK_OPTIONS.length} checks on`);
-export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn on at least one check under Advanced options, then press Check images again.';
+export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn on at least one check, then press Check images again.';
 export const CHECKS_STORAGE_NOTE = 'Your choices are remembered on this device. Only these choices are stored, never your images.';

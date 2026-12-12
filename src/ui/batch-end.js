@@ -1,8 +1,8 @@
 /**
  * Which step is on screen (1 choose images, 2 settings, 3 results), where
- * focus goes, the list of images that could not be checked and what is
- * announced. An entry is checked when it has a `report` and failed when it
- * has an `error`.
+ * focus goes, the chosen files on step 1, the list of images that could not be
+ * checked and what is announced. An entry is checked when it has a `report` and
+ * failed when it has an `error`.
  *
  * @module ui/batch-end
  */
@@ -16,15 +16,15 @@ function renderFailures(el, failed) {
   el.replaceChildren();
   el.hidden = !failed.length;
   if (!failed.length) return;
-  const h2 = document.createElement('h2');
-  h2.textContent = failedHeading(failed.length);
+  const h3 = document.createElement('h3');
+  h3.textContent = failedHeading(failed.length);
   const ul = document.createElement('ul');
   for (const e of failed) {
     const li = document.createElement('li');
     li.textContent = failedItem(e.filename, e.error);
     ul.append(li);
   }
-  el.append(h2, ul);
+  el.append(h3, ul);
 }
 
 /** Focus lands on the heading of the step just shown. */
@@ -33,41 +33,38 @@ function focusHeading(heading) {
   heading.focus();
 }
 
-/** Shows one step: 'start', 'settings' or 'results'. */
-function showStep(els, step) {
-  els.landing.hidden   = step !== 'start';
-  els.settings.hidden  = step !== 'settings';
-  els.results.hidden   = step !== 'results';
-  els.actionBar.hidden = step !== 'results';
+/**
+ * Shows step 1, 2 or 3 and puts focus on its heading.
+ *
+ * @param {Object} els  landing, settings, processing, results, startHeading,
+ *   settingsHeading, resultsHeading
+ * @param {number} step
+ */
+export function showStep(els, step) {
+  els.landing.hidden  = step !== 1;
+  els.settings.hidden = step !== 2;
+  els.results.hidden  = step !== 3;
+  // Progress from an earlier try is cleared.
+  if (step === 2) els.processing.hidden = true;
+  focusHeading([els.startHeading, els.settingsHeading, els.resultsHeading][step - 1]);
 }
 
 /**
- * @param {Object} els  landing, settings, processing, results, actionBar, header, failures,
- *   status, chosen, chosenCount, chosenList, startHeading, settingsHeading
+ * The end of a batch, or null while an image has no outcome. With nothing
+ * checked there are no results to show: the reader stays on step 2 with the
+ * queue (and its errors) and can try again.
+ *
+ * @param {Object} els  failures
  * @param {Array<{ filename: string, report?: Object, error?: string }>} entries
+ * @returns {?{ show: boolean, message: string }}
  */
-export function showBatchEnd(els, entries) {
-  if (entries.some((e) => !e.report && !e.error)) return;
+export function batchEnd(els, entries) {
+  if (entries.some((e) => !e.report && !e.error)) return null;
 
   const reports = entries.filter((e) => e.report).map((e) => e.report);
   const failed  = entries.filter((e) => e.error);
-
-  // With nothing checked, stay on step 2 with the queue (and its errors) so the
-  // failure is visible and the user can retry.
-  if (reports.length) {
-    showStep(els, 'results');
-    renderFailures(els.failures, failed);
-    focusHeading(els.header.querySelector('h2'));
-  }
-  els.status.textContent = batchSummary(reports, failed.length);
-}
-
-/** Step 2, with any progress from an earlier try cleared. */
-export function showSettings(els) {
-  showStep(els, 'settings');
-  els.processing.hidden = true;
-  els.status.textContent = '';
-  focusHeading(els.settingsHeading);
+  renderFailures(els.failures, reports.length ? failed : []);
+  return { show: reports.length > 0, message: batchSummary(reports, failed.length) };
 }
 
 /** The files kept on step 1, each with its own Remove button. */
@@ -82,13 +79,4 @@ export function renderChosen(els, entries, onRemove) {
     li.append(name, removeButton(entry, entries, onRemove));
     els.chosenList.append(li);
   }
-}
-
-/** Step 1. Chosen files are kept, listed, and offer a way back to settings. */
-export function showStart(els, entries = [], onRemove) {
-  renderFailures(els.failures, []);
-  showStep(els, 'start');
-  renderChosen(els, entries, onRemove);
-  els.status.textContent = '';
-  focusHeading(els.startHeading);
 }

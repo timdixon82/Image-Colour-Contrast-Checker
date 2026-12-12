@@ -397,6 +397,9 @@ export function addLink(doc, parentStruct, text, url, options = {}) {
  * @property {boolean} [italic=false]    Render this run obliqued/italic.
  */
 
+/** Width kept at the start of a cell for its colour swatches. */
+const SWATCH_W = 12;
+
 /**
  * One table cell. `content` is either a plain string (single default-styled
  * run) or an array of {@link TableSpan} for mixed styling / inline links.
@@ -410,6 +413,8 @@ export function addLink(doc, parentStruct, text, url, options = {}) {
  * @property {string}  [font]
  * @property {number}  [fontSize]
  * @property {'left'|'center'|'right'} [align='left']
+ * @property {string[]} [swatches]  One colour per line of a string cell, drawn
+ *   beside that line. Decorative: the line's text carries the value.
  */
 
 /**
@@ -484,7 +489,7 @@ export function addTable(doc, options) {
     let maxCellH = 0;
     row.forEach((cell, colIdx) => {
       const colW    = colWidths[colIdx] || 60;
-      const textW   = colW - 2 * padding;
+      const textW   = colW - 2 * padding - (cell.swatches ? SWATCH_W : 0);
       const fs      = cell.fontSize || 9;
       const content = cell.content;
       doc.fontSize(fs);
@@ -612,9 +617,21 @@ export function addTable(doc, options) {
       });
 
       // ── Cell content closure ───────────────────────────────────────────
-      const textX = cellX + padding;
+      const indent = cell.swatches ? SWATCH_W : 0;
+      const textX = cellX + padding + indent;
       const textY = cellY + padding;
-      const textW = colW - 2 * padding;
+      const textW = colW - 2 * padding - indent;
+
+      if (cell.swatches) {
+        doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
+        const line = doc.currentLineHeight(true);
+        artifact(doc, (d) => {
+          cell.swatches.forEach((fill, i) => {
+            d.save().lineWidth(0.5).rect(cellX + padding, textY + i * line + 0.5, 8, 8)
+              .fillAndStroke(fill, '#46505E').restore();
+          });
+        });
+      }
 
       if (typeof content === 'string') {
         // Plain cell — single text run

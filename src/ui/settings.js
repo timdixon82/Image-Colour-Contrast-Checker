@@ -69,8 +69,9 @@ export function removeButton(entry, entries, onRemove) {
  * @param {string} helpId
  * @param {(scale: number) => void} onSetAll  called after "Set all to" is applied
  * @param {(entry: Object) => void} onRemove
+ * @param {() => void} onDensity  called after one image's density changes
  */
-export function renderSettings(listEl, entries, helpId, onSetAll, onRemove) {
+export function renderSettings(listEl, entries, helpId, onSetAll, onRemove, onDensity) {
   listEl.replaceChildren();
   const readable = entries.filter((e) => e.sourceCanvas);
 
@@ -109,7 +110,10 @@ export function renderSettings(listEl, entries, helpId, onSetAll, onRemove) {
       const name = document.createElement('p');
       name.className   = 'density-name';
       name.textContent = entry.filename;
-      body.append(name, densityControl(entry, helpId, (scale) => { entry.screenshotScale = scale; }));
+      body.append(name, densityControl(entry, helpId, (scale) => {
+        entry.screenshotScale = scale;
+        onDensity();
+      }));
       item.append(thumb, body);
     }
     item.append(removeButton(entry, entries, onRemove));

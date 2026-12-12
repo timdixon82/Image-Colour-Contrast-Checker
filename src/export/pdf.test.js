@@ -132,8 +132,8 @@ const entries = [
     },
     previewDataUrl: PNG_1X1,
     pairAssets: [
-      { pair: pairFail, swatchDataUrl: PNG_1X1, clipDataUrl: PNG_1X1 },
-      { pair: pairPass, swatchDataUrl: PNG_1X1, clipDataUrl: null     },
+      { pair: pairFail, clipDataUrl: PNG_1X1 },
+      { pair: pairPass, clipDataUrl: null     },
     ],
     cbSimAssets: [
       { key: 'deuteranopia',  label: 'Deuteranopia',  note: 'green-blind',            dataUrl: PNG_1X1 },
@@ -200,7 +200,7 @@ describe('PDF palette contrast (WCAG 2.2 AAA)', () => {
 describe('pdf text size line', () => {
   it('prints the size line for each pair, including a hand-set choice', async () => {
     const set = { ...pairFail, sizeChoice: 'large', detectedLarge: false };
-    const e = { ...entries[0], report: { ...entries[0].report, colourPairs: [set] }, pairAssets: [{ pair: set, swatchDataUrl: PNG_1X1, clipDataUrl: null }] };
+    const e = { ...entries[0], report: { ...entries[0].report, colourPairs: [set] }, pairAssets: [{ pair: set, clipDataUrl: null }] };
     sizeLine.mockClear();
     await buildPdf([e], '1 June 2026 at 10:00');
     expect(sizeLine).toHaveBeenCalledWith(set);

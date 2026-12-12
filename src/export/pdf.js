@@ -115,7 +115,7 @@ const RESULT_COL_W = 90;
 // Summary table words: file names and results alike, above the 10 pt body text.
 const SUMMARY_SIZE = 11;
 // Colours, text and size, then the three results: adds up to PAGE_W.
-const PAIR_COL_W = [105, 170, 80, 80, 80];
+const PAIR_COL_W = [120, 155, 80, 80, 80];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -348,19 +348,13 @@ function drawPair(doc, report, pair, asset) {
   doc.moveDown(0.5);
   ensureSpace(doc, 150);
   heading(doc, 5, pairHeading(pair, twin), 11);
-  if (asset?.swatchDataUrl) {
-    const top = doc.y;
-    artifact(doc, (d) => d.image(asset.swatchDataUrl, doc.page.margins.left, top, { width: 48, height: 14 }));
-    doc.y = top + 18;
-  }
-
   const words = pair.examples.map((e) => `"${e}"`).join(', ');
   addTable(doc, {
     columnStyles: PAIR_COL_W.map((width) => ({ width })),
     rows: [
       PAIR_COLUMNS.map(th),
       [
-        { type: 'TH', scope: 'row', fontSize: 9,
+        { type: 'TH', scope: 'row', fontSize: 9, swatches: [pair.fgHex, pair.bgHex],
           content: `${textColourLabel(pair.fgHex)}\n${backgroundLabel(pair.bgHex)}` },
         { fontSize: 9, content: [words, textItems(pair.bboxes.length), sizeLine(pair)].filter(Boolean).join('\n') },
         ...resultCells(report, pair).map((c) => {

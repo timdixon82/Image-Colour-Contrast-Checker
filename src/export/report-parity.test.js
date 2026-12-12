@@ -65,6 +65,13 @@ describe('reports match the screen', () => {
     expect(md).not.toMatch(/\[REVIEW\]|<details/);
   });
 
+  it('Markdown: each hex value sits beside its own swatch', () => {
+    const md = buildMarkdown([e], 'now');
+    for (const [label, hex] of [['Text', '888888'], ['Background', 'FFFFFF']]) {
+      expect(md).toMatch(new RegExp(`<img src="data:image/svg\\+xml,[^"]*fill%3D%22%23${hex}[^"]*" alt="" width="14" height="14"> ${label} #${hex}`));
+    }
+  });
+
   it('Markdown: untrusted file names and image words cannot add HTML or table cells', () => {
     const md = buildMarkdown([e], 'now', failed);
     expect(md).toContain('broken&#124;&lt;x&gt;.png: could not be read');

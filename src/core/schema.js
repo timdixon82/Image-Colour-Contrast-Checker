@@ -109,7 +109,6 @@
  * Canvas assets generated for one ColourPair (built during report rendering).
  * @typedef {Object} PairAsset
  * @property {ColourPair} pair
- * @property {string}     swatchDataUrl  PNG data URL of the bg/fg swatch
  * @property {string}     [clipDataUrl]  PNG data URL of the failing-region crop
  */
 

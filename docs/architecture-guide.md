@@ -27,7 +27,7 @@ src/
     paddle-ocr.js  PaddleOCR PP-OCRv4 via ONNX Runtime Web
 
   render/          Browser canvas utilities — pure drawing, no strings
-    canvas.js      makeSwatch, makeClip, makePreview, makeThumb, makeCbSim, sourceDataUrl
+    canvas.js      makeClip, makePreview, makeThumb, makeCbSim, sourceDataUrl
 
   export/          Report generators — accept AnalysedEntry[], produce files
     strings.js     All user-facing copy: footers, disclaimers, URLs
@@ -41,8 +41,10 @@ src/
     progress.js    Queue row progress badges
     settings.js    Step 2: pixel density selectors and "Set all to"; also the per-card selector
     report-view.js DOM report renderer (summary table + image cards)
-    check-options.js  The "Advanced options" control: which of the six checks run
-    batch-end.js   Which step shows, failed images, focus on the step heading, announcement
+    check-options.js  Step 2: which of the six checks run
+    steps.js       Step buttons, which steps can be opened, stale results, browser history
+    glossary.js    "What the checks mean": open in place, deep links, copies for About
+    batch-end.js   Which step shows, step 1 file list, failed images, focus on the step heading
 
   preloader.js     Model download progress (app-level, not shareable)
   main.js          Orchestration only — wires modules together, no logic
@@ -95,7 +97,7 @@ ReportData      { hasText, colourPairs[], verdict, flag, detail, checks[] }
                   check ids that were run (CHECK_IDS in core/analyse.js); a report
                   without it ran all six.
 
-PairAsset       { pair, swatchDataUrl, clipDataUrl? }
+PairAsset       { pair, clipDataUrl? }
                 — canvas assets built during DOM rendering
 
 CbSimAsset      { key, label, note, dataUrl }
@@ -135,11 +137,15 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 
 ### The three steps
 
-One page, one step shown at a time (`ui/batch-end.js`). Focus goes to the step's heading after a button press.
+One page, one step shown at a time. Above them are a "Steps" navigation of three buttons and the "What the checks mean" button. `show()` in `main.js` is the only way a step changes: it focuses the step heading, sets the page title and redraws the buttons. Nothing moves on page load, and choosing files does not move on (WCAG 3.2.5).
 
-1. Choose images (`#landing`). Files are decoded and the pixel density guessed as they are added (`prepare()` in `main.js`). OCR does not run yet. A dropped file that is not an image is named in `#file-alert`. A drop on the results step adds nothing and says so.
-2. Settings (`#settings`): pixel density per image, checks to run, "Check images" and "Back" (files are kept). OCR and analysis run here. The controls are locked while they run.
-3. Results (`#results`).
+1. Choose images (`#landing`). Files are decoded and the pixel density guessed as they are added (`prepare()`). OCR does not run yet. "Continue" goes to step 2. A dropped file that is not an image is named in `#file-alert`.
+2. Settings (`#settings`): pixel density per image, all six checks, progress, then "Check images". The controls and step buttons are locked while images are checked. A drop here adds the files and stays on the step.
+3. Results (`#results`): scope and disclaimer, failed images, Summary, the download and "Start again" buttons, then a level 3 heading for each image. A drop here adds nothing and says so.
+
+**Stale results (`ui/steps.js`).** `signature()` covers the file ids, each pixel density and the checks. `main.js` keeps the signature that made the results in `state.checked`. Step 3 opens only while it matches; otherwise the button reads "out of date" and the results and downloads cannot be reached. Changing back makes them current again. A change of density on a result card re-judges at once and updates the signature. A text size choice is not in the signature; it updates at once and is kept through a recheck (`entry.sizeChoices`). `entry.detections` is kept, so a recheck does not read an image's text twice.
+
+**History.** `createStepHistory()` keeps one history entry for each step up to the one shown, so the browser's Back goes back one step. Do not add in-page hash links: move focus by script instead, as the skip link and summary links do.
 
 ## Rules for editing this codebase
 
@@ -201,16 +207,22 @@ One page, one step shown at a time (`ui/batch-end.js`). Focus goes to the step's
   `ensureSpace()`, and never let PDFKit break a page inside a Figure.
 
 ### ui/report-view.js
-- Imports from `render/canvas.js`, `export/strings.js` and `export/checks.js`
-  only (within the project).
+- Imports from `render/canvas.js`, `export/strings.js`, `export/checks.js`,
+  `ui/settings.js` and `ui/glossary.js` only (within the project).
 - `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional — it means the export modules can run after rendering without re-drawing anything.
 - The summary table is Image, WCAG AA, WCAG AAA, Advanced checks. Each card shows
   the preview, result line, pixel density control, "Colour combinations" table and then the
   colour-blindness pictures in a closed `details`. The pair table has five columns:
   colours (row header and expand button), text and size, and the three results.
   The row order is fixed per analysis (`entry.pairOrder`), so a size change never
-  moves a row. "What the checks mean" (with the thresholds line) sits below the
-  results, and the action bar is in the page flow so it cannot cover focus.
+  moves a row. The download buttons are in the page flow, above the cards, so they
+  cannot cover focus.
+- In the colour column each hex value has its own swatch (inline SVG, hidden from
+  screen readers). The reports pair them the same way: the PDF through the
+  `swatches` cell property in `lib/pdf-ua`, Markdown with a small SVG image.
+- Each check in the expanded detail has an "About" button that opens a copy of its
+  explanation (`explanation()` in `ui/glossary.js`) in the row below. The text
+  lives once, in `index.html`.
 - `summaryItemFromEntry()` extracts the data `renderSummary()` needs. Use it in `main.js` rather than building summary items manually.
 
 ### Choosing which checks run
@@ -219,7 +231,7 @@ One page, one step shown at a time (`ui/batch-end.js`). Focus goes to the step's
 - `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" check rows.
 - Image-level results (WCAG AA, WCAG AAA, Advanced checks) come from `imageBadges()` in `export/checks.js`, used by the screen and both exports. Summary and pair tables always have all three result columns; a switched-off group reads "Not run".
 - Every export opens with `reportScope()` (in `export/checks.js`): the scope sentence ("This report checks the image for WCAG AA and APCA only." or "...for all six checks."). On a run with fewer than six checks, no Pass appears without the checks it covers: `badgeWord()` gives "Pass: WCAG AA only" or "Pass: WCAG AA and colour vision", `resultDetail()` gives "Passes: X. Needs review: Y.", and `wcagLine()`/`advancedLine()` end "all pass WCAG AA". All the wording is in `export/strings.js` (`CHECK_OPTIONS`, `scopeSentence`, `passNote`, `groupAllPass`, and the control's copy).
-- `ui/check-options.js` builds the control (a closed native `details`, a fieldset of six checkboxes, a polite status line, an alert line, and Select all). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and "Check images" refuses to start when none is on.
+- `ui/check-options.js` builds the control, shown openly (a fieldset of six checkboxes, a polite status line, an alert line, and Select all). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and "Check images" refuses to start when none is on.
 - The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on, or Select all, removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
 
 ### Manual text size
@@ -284,7 +296,7 @@ When adding a status colour, verify it ≥ 7:1 on **all three surfaces** (`--bg-
 Other requirements already in place:
 - Skip-to-content link at top of `<body>`
 - Global `:focus-visible` ring (3 px, offset 3 px)
-- Minimum 44 px touch targets on interactive elements (`min-height: 44px`)
+- Minimum 44 px touch targets on interactive elements (`min-height: 44px`). Every button and expander is at least `--button-height` (3.5rem, 56 px), so buttons match, including when a label takes two lines
 - `scope="col"` on all `<th>` elements
 - `table-scroll` wrapper on all tables (horizontal scroll on narrow viewports)
 - `aria-live` on the model-download status. Processing progress is announced one image at a time in `#app-status`; the queue list itself is not a live region, so it is not re-read in full

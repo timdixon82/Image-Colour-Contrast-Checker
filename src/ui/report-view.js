@@ -5,12 +5,12 @@
  * @module ui/report-view
  */
 
-import { makeSwatch, makeClip, makePreview, makeThumb, makeCbSim, lineStart } from '../render/canvas.js';
+import { makeClip, makePreview, makeThumb, makeCbSim, lineStart } from '../render/canvas.js';
 import {
   THRESHOLDS_FOOTER, DISCLAIMER_TEXT, CVD_TYPES,
   vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL, checkerLinkName,
   RESULT_LABEL, CHECK_COLUMNS, cbSimAlt, previewAlt,
-  REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, SUMMARY_COLUMNS, PAIR_COLUMNS,
+  SUMMARY_HEADING, PAIRS_HEADING, ABOUT_LABEL, resultsFor, SUMMARY_COLUMNS, PAIR_COLUMNS,
   NO_TEXT, DEPENDS_ON_SIZE, textColourLabel, backgroundLabel, pairButtonName,
   textItems, CLIP_CAPTION, CHECK_ELSEWHERE, CB_SIM_HEADING, CB_SIM_NOTE, cbSimSummary,
   DENSITY_HELP,
@@ -21,6 +21,7 @@ import {
   imageBadges, statusWord, CHECK_GROUPS, reportChecks, badgeWord, rowTone, orderedPairs, resultCells, dependsOnSize
 }                                                                   from '../export/checks.js';
 import { densityControl } from './settings.js';
+import { explanation } from './glossary.js';
 
 const DENSITY_HELP_ID = 'density-help-results';
 
@@ -31,8 +32,6 @@ const DENSITY_HELP_ID = 'density-help-results';
  */
 export function renderResultsHeader(headerEl, timestamp, scope) {
   headerEl.innerHTML = '';
-  const h2 = document.createElement('h2');
-  h2.textContent = REPORT_TITLE;
 
   const time = document.createElement('p');
   time.className   = 'timestamp';
@@ -52,7 +51,7 @@ export function renderResultsHeader(headerEl, timestamp, scope) {
   scopeP.className   = 'report-scope';
   scopeP.textContent = scope.sentence;
 
-  headerEl.append(h2, time, scopeP);
+  headerEl.append(time, scopeP);
   headerEl.append(disc);
 }
 
@@ -72,9 +71,9 @@ export function renderSummary(summaryEl, items) {
   summaryEl.innerHTML = '';
   if (!items.length) return;
 
-  const h2 = document.createElement('h2');
-  h2.textContent = SUMMARY_HEADING;
-  summaryEl.append(h2);
+  const h3 = document.createElement('h3');
+  h3.textContent = SUMMARY_HEADING;
+  summaryEl.append(h3);
 
   const { scroll, tbody } = buildTable('summary-table', SUMMARY_COLUMNS);
 
@@ -86,6 +85,13 @@ export function renderSummary(summaryEl, items) {
     const anchor = document.createElement('a');
     anchor.href        = `#card-${item.id}`;
     anchor.className   = 'summary-link';
+    // Moved by script: a hash change would add a history entry between steps.
+    anchor.addEventListener('click', (e) => {
+      e.preventDefault();
+      const title = document.querySelector(`#card-${item.id} .image-card-title`);
+      title?.focus();
+      title?.scrollIntoView({ block: 'start' });
+    });
     if (item.thumb) anchor.append(item.thumb);
     const name = document.createElement('span');
     name.textContent = item.filename;
@@ -115,16 +121,12 @@ export function renderSummary(summaryEl, items) {
 export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   const { id, filename, sourceCanvas, report } = entry;
 
-  // One level 2 heading between the summary table and the image names.
   if (!cardsEl.firstChild) {
-    const h2 = document.createElement('h2');
-    h2.className   = 'images-heading';
-    h2.textContent = IMAGES_HEADING;
     const help = document.createElement('p');
     help.id          = DENSITY_HELP_ID;
     help.className   = 'scale-help';
     help.textContent = DENSITY_HELP;
-    cardsEl.append(h2, help);
+    cardsEl.append(help);
   }
 
   const card = document.createElement('article');
@@ -133,7 +135,8 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
 
   const title = document.createElement('h3');
   title.className   = 'image-card-title';
-  title.textContent = filename;
+  title.textContent = resultsFor(filename);
+  title.tabIndex    = -1;
   card.append(title);
 
   // Preview image — canvas does not support the alt attribute; role="img"
@@ -148,7 +151,7 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   // Redraws the results after a size choice. Focus returns to the same control
   // and the rows that were open stay open.
   const onPairSize = (pairIndex, choice) => {
-    const open = [...results.querySelectorAll('.result-detail')]
+    const open = [...results.querySelectorAll('.result-detail, .about-row')]
       .filter((row) => !row.hidden).map((row) => row.id);
     onSizeChange(entry, entry.report.colourPairs[pairIndex], choice);
     redraw(open);
@@ -362,7 +365,7 @@ function renderCbSim(card, entry) {
  * @param {HTMLElement} card
  * @param {Object} entry
  * @param {(pairIndex: number, choice: string) => void} onPairSize
- * @param {string[]} [openRows]  ids of the detail rows that start open
+ * @param {string[]} [openRows]  ids of the detail and About rows that start open
  */
 function renderContrastResults(card, entry, onPairSize, openRows = []) {
   const { id, sourceCanvas, report } = entry;
@@ -401,10 +404,9 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
   for (const p of entry.pairOrder) {
     const i      = pairs.indexOf(p);
     const twin   = pairs.some((q) => q !== p && q.fgHex === p.fgHex && q.bgHex === p.bgHex);
-    const swatch = makeSwatch(p.fgHex, p.bgHex);
     const clip   = makeClip(sourceCanvas, p.bboxes);
     const crop   = makeClip(sourceCanvas, p.bboxes.slice(0, 1).map(lineStart), 4, false);
-    entry.pairAssets.push({ pair: p, swatchDataUrl: swatch.dataUrl, clipDataUrl: clip.dataUrl });
+    entry.pairAssets.push({ pair: p, clipDataUrl: clip.dataUrl });
 
     const detailId = `detail-${id}-${i}`;
 
@@ -422,17 +424,13 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
     const caret = document.createElement('span');
     caret.className = 'caret';
     caret.setAttribute('aria-hidden', 'true');
-    swatch.canvas.className = 'swatch-canvas';
-    swatch.canvas.setAttribute('aria-hidden', 'true');
     const hexes = document.createElement('span');
     hexes.className = 'pair-hexes';
-    hexes.append(swatch.canvas);
-    for (const text of [textColourLabel(p.fgHex), backgroundLabel(p.bgHex)]) {
-      const line = document.createElement('span');
-      line.textContent = text;
-      // The space keeps the visible words inside the spoken name (WCAG 2.5.3); flex hides it.
-      hexes.append(' ', line);
-    }
+    // The space keeps the visible words inside the spoken name (WCAG 2.5.3); flex hides it.
+    hexes.append(
+      colourLine(textColourLabel(p.fgHex), p.fgHex), ' ',
+      colourLine(backgroundLabel(p.bgHex), p.bgHex)
+    );
     toggle.append(caret, hexes);
     colourCell.append(toggle);
 
@@ -458,7 +456,7 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
     det.id = detailId;
     const detCell = document.createElement('td');
     detCell.colSpan = PAIR_COLUMNS.length;
-    detCell.append(buildDetailPanel(p, clip.canvas, on));
+    detCell.append(buildDetailPanel(p, clip.canvas, on, `about-${id}-${i}`, openRows));
     det.append(detCell);
 
     const show = (open) => {
@@ -483,9 +481,11 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
  * @param {Object} p             ColourPair (see core/schema.js)
  * @param {HTMLCanvasElement} clipCanvas
  * @param {string[]} on  the check ids that were run
+ * @param {string} aboutId  id prefix for the check explanations
+ * @param {string[]} openRows
  * @returns {HTMLElement}
  */
-function buildDetailPanel(p, clipCanvas, on) {
+function buildDetailPanel(p, clipCanvas, on, aboutId, openRows) {
   const panel = document.createElement('div');
   panel.className = 'detail-panel';
 
@@ -494,9 +494,11 @@ function buildDetailPanel(p, clipCanvas, on) {
 
   const table = document.createElement('table');
   table.className = 'check-table';
+  // "About" sits beside the check's name; reports link to the explanation instead.
+  const columns = [CHECK_COLUMNS[0], ABOUT_LABEL, ...CHECK_COLUMNS.slice(1)];
   table.innerHTML = `
     <thead>
-      <tr>${CHECK_COLUMNS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>
+      <tr>${columns.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>
     </thead>
     <tbody></tbody>
   `;
@@ -508,14 +510,14 @@ function buildDetailPanel(p, clipCanvas, on) {
     const groupRow = document.createElement('tr');
     groupRow.className = 'check-group-row';
     const gh = document.createElement('th');
-    gh.colSpan     = 4;
+    gh.colSpan     = columns.length;
     gh.scope       = 'rowgroup';
     gh.textContent = grp.label;
     groupRow.append(gh);
     tbody.append(groupRow);
 
     for (const c of checks.filter((check) => check.group === grp.id)) {
-      tbody.append(checkRow(c));
+      tbody.append(...checkRows(c, `${aboutId}-${c.id}`, columns.length, openRows));
     }
   }
 
@@ -548,15 +550,27 @@ function buildDetailPanel(p, clipCanvas, on) {
   return panel;
 }
 
-/** One check as a table row in the expanded detail panel. */
-function checkRow(c) {
+/** One check as a table row, and the hidden row its About button opens under it. */
+function checkRows(c, id, span, openRows) {
   const tr = document.createElement('tr');
   tr.className = 'check-row';
 
   const nameCell = document.createElement('th');
   nameCell.scope     = 'row';
   nameCell.className = 'check-name';
-  nameCell.append(document.createTextNode(c.label + ' '), infoLink(c.id, c.label));
+  nameCell.textContent = c.label;
+
+  const about = document.createElement('button');
+  about.type        = 'button';
+  about.className   = 'button about';
+  about.textContent = ABOUT_LABEL;
+  about.setAttribute('aria-controls', id);
+  const spoken = document.createElement('span');
+  spoken.className   = 'sr-only';
+  spoken.textContent = ` ${c.label}`;
+  about.append(spoken);
+  const aboutCell = document.createElement('td');
+  aboutCell.append(about);
 
   const valueCell = document.createElement('td');
   valueCell.className   = 'check-value';
@@ -569,8 +583,47 @@ function checkRow(c) {
   meaningCell.className   = 'check-meaning';
   meaningCell.textContent = c.detail;
 
-  tr.append(nameCell, valueCell, statusCell, meaningCell);
-  return tr;
+  tr.append(nameCell, aboutCell, valueCell, statusCell, meaningCell);
+
+  const row = document.createElement('tr');
+  row.className = 'about-row';
+  row.id = id;
+  const cell = document.createElement('td');
+  cell.colSpan = span;
+  const text = document.createElement('div');
+  text.className = 'about-text';
+  text.append(...explanation(c.id));
+  cell.append(text);
+  row.append(cell);
+
+  const show = (open) => {
+    row.hidden = !open;
+    about.setAttribute('aria-expanded', String(open));
+  };
+  show(openRows.includes(id));
+  about.addEventListener('click', () => show(row.hidden));
+  return [tr, row];
+}
+
+/** One colour beside its own hex value. The swatch is hidden from screen readers. */
+function colourLine(label, hex) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'chip');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const rect = document.createElementNS(ns, 'rect');
+  for (const [name, value] of [['x', 1], ['y', 1], ['width', 22], ['height', 22], ['fill', hex]]) {
+    rect.setAttribute(name, value);
+  }
+  svg.append(rect);
+  const line = document.createElement('span');
+  line.className = 'colour-line';
+  const text = document.createElement('span');
+  text.textContent = label;
+  line.append(svg, text);
+  return line;
 }
 
 function pill(text, status) {
@@ -607,15 +660,6 @@ function pillClass(status) {
   return 'warn'; // WARN, HARSH
 }
 
-function infoLink(checkId, label) {
-  const a = document.createElement('a');
-  a.className   = 'check-info';
-  a.href        = `#check-info-${checkId}`;
-  a.textContent = 'ⓘ';
-  a.setAttribute('aria-label', `What does the ${label} check mean?`);
-  return a;
-}
-
 function checkerLink(tool, href, pair) {
   const a = document.createElement('a');
   a.href   = href;
@@ -636,45 +680,6 @@ function escapeHtml(s) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[c]));
 }
-
-// ── "What the checks mean" navigation ────────────────────────────────────────
-// The check explanations live as static <details> in index.html. An info link
-// or an incoming deep link (#check-info-<id>) opens the matching entry and
-// moves focus there, without ever leaving the page (WCAG 3.2.5).
-
-function openCheckDetails(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  // Open the target <details> element itself
-  if (el.tagName === 'DETAILS') el.open = true;
-  // Open every ancestor <details> so the target is not hidden inside a
-  // closed wrapper (e.g. the outer glossary-outer that wraps the whole section)
-  let ancestor = el.parentElement;
-  while (ancestor) {
-    if (ancestor.tagName === 'DETAILS') ancestor.open = true;
-    ancestor = ancestor.parentElement;
-  }
-  el.scrollIntoView({ block: 'start' });
-  (el.querySelector('summary') || el).focus({ preventScroll: true });
-}
-
-function initChecksNav() {
-  document.addEventListener('click', (e) => {
-    const link = e.target.closest?.('a.check-info');
-    if (!link) return;
-    const id = link.getAttribute('href').slice(1);
-    if (document.getElementById(id)) {
-      e.preventDefault();
-      openCheckDetails(id);
-    }
-  });
-  const fromHash = () => {
-    if (location.hash.startsWith('#check-info-')) openCheckDetails(location.hash.slice(1));
-  };
-  window.addEventListener('hashchange', fromHash);
-  fromHash();
-}
-initChecksNav();
 
 /**
  * Build summary row data for a processed entry. Called by main.js after

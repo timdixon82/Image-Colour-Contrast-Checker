@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { analyseImage } from '../core/analyse.js';
 import { batchSummary, pairBadges, badgeWord, wcagLine, imageBadges, resultDetail } from '../export/checks.js';
 import { buildMarkdown } from '../export/markdown.js';
-import { showBatchEnd, showSettings, showStart } from './batch-end.js';
+import { batchEnd, showStep, renderChosen } from './batch-end.js';
 
 // Grey bars on white. 0: passes all; 114: fails AAA only; 136: fails AA.
 function report(grey, checks) {
@@ -38,20 +38,18 @@ function el(parent = null) {
   return node;
 }
 
-let els, heading;
-const visible = () => ['landing', 'settings', 'results', 'actionBar'].filter((k) => !els[k].hidden);
+let els;
+const visible = () => ['landing', 'settings', 'results'].filter((k) => !els[k].hidden);
 beforeEach(() => {
   active = null;
   vi.stubGlobal('document', { createElement: () => el() });
   const results = el();
   const landing = el(), settings = el();
   els = {
-    landing, settings, processing: el(settings), results, actionBar: el(),
-    header: el(results), failures: el(results), status: el(),
-    chosen: el(landing), chosenCount: el(landing), chosenList: el(landing), startHeading: el(landing), settingsHeading: el(settings)
+    landing, settings, processing: el(settings), results, failures: el(results),
+    chosen: el(landing), chosenCount: el(landing), chosenList: el(landing),
+    startHeading: el(landing), settingsHeading: el(settings), resultsHeading: el(results)
   };
-  heading = el();
-  els.header.append(heading);
   results.hidden = settings.hidden = true;
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -62,61 +60,43 @@ const text = (node) => node.textContent + node.children.map(text).join('|');
 
 describe('a batch with failed images', () => {
   it('lists the count, name and reason in the results', () => {
-    showBatchEnd(els, [ok(0), bad]);
+    expect(batchEnd(els, [ok(0), bad]).show).toBe(true);
     expect(els.failures.hidden).toBe(false);
     expect(els.failures.children[0].textContent).toBe('1 image could not be checked');
     expect(text(els.failures)).toContain('broken.png: The source image could not be decoded.');
   });
   it('hides the list when every image was checked', () => {
-    showBatchEnd(els, [ok(0)]);
+    batchEnd(els, [ok(0)]);
     expect(els.failures.hidden).toBe(true);
   });
   it('does not count failed images as checked', () => {
-    showBatchEnd(els, [ok(136), ok(0), bad]);
-    expect(els.status.textContent).toBe('2 images checked. 1 fails WCAG AA. 1 fails Advanced checks. 1 needs review on Advanced checks. 1 could not be checked. PDF and Markdown reports are ready to download.');
+    expect(batchEnd(els, [ok(136), ok(0), bad]).message).toBe('2 images checked. 1 fails WCAG AA. 1 fails Advanced checks. 1 needs review on Advanced checks. 1 could not be checked. PDF and Markdown reports are ready to download.');
   });
-  it('stays on step 2 with the queue, and says so, when nothing was checked', () => {
-    showSettings(els);
-    els.processing.hidden = false;
-    active = null;
-    showBatchEnd(els, [bad, bad]);
-    expect(visible()).toEqual(['settings']);
-    expect(els.processing.hidden).toBe(false);
-    expect(els.status.textContent).toBe('No images checked. 2 could not be checked.');
-    expect(active).toBeNull();
+  it('has no results to show when nothing was checked, and says so', () => {
+    expect(batchEnd(els, [bad, bad])).toEqual({ show: false, message: 'No images checked. 2 could not be checked.' });
+    expect(els.failures.hidden).toBe(true);
   });
   it('waits while an image has no outcome yet', () => {
-    showBatchEnd(els, [ok(0), { filename: 'slow.png' }]);
-    expect(els.status.textContent).toBe('');
-    expect(active).toBeNull();
+    expect(batchEnd(els, [ok(0), { filename: 'slow.png' }])).toBeNull();
   });
 });
 
-describe('focus', () => {
-  it('moves to the results heading, even if the results were hidden', () => {
-    showBatchEnd(els, [ok(0)]);
-    expect(active).toBe(heading);
-    expect(heading.tabIndex).toBe(-1);
+describe('steps', () => {
+  it.each([[1, 'landing', 'startHeading'], [2, 'settings', 'settingsHeading'], [3, 'results', 'resultsHeading']])(
+    'shows only step %i and lands on its heading', (step, section, heading) => {
+      showStep(els, step);
+      expect(visible()).toEqual([section]);
+      expect(active).toBe(els[heading]);
+      expect(els[heading].tabIndex).toBe(-1);
+    });
+  it('clears old progress on entering step 2', () => {
+    els.processing.hidden = false;
+    showStep(els, 2);
+    expect(els.processing.hidden).toBe(true);
   });
-  it('lands on the step 2 heading', () => {
-    showSettings(els);
-    expect(visible()).toEqual(['settings']);
-    expect(active).toBe(els.settingsHeading);
-  });
-  it('lands on the step 1 heading after a reset, with nothing kept', () => {
-    showBatchEnd(els, [ok(0), bad]);
-    showStart(els);
-    expect(visible()).toEqual(['landing']);
-    expect(els.failures.hidden).toBe(true);
-    expect(els.failures.children).toEqual([]);
-    expect(els.chosen.hidden).toBe(true);
-    expect(active).toBe(els.startHeading);
-    expect(els.status.textContent).toBe('');
-  });
-  it('lists the files kept when going back, each with a named Remove button', () => {
+  it('lists the chosen files, each with a named Remove button', () => {
     const removed = [];
-    showSettings(els);
-    showStart(els, [{ filename: 'a.png' }, { filename: 'b.png' }, { filename: 'a.png' }], (e) => removed.push(e.filename));
+    renderChosen(els, [{ filename: 'a.png' }, { filename: 'b.png' }, { filename: 'a.png' }], (e) => removed.push(e.filename));
     expect(els.chosen.hidden).toBe(false);
     expect(els.chosenCount.textContent).toBe('3 images chosen');
     const buttons = els.chosenList.children.map((li) => li.children[1]);

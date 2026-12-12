@@ -1,10 +1,10 @@
-// The "Advanced options" control: which of the six checks to run.
+// Step 2: which of the six checks to run, all shown openly.
 // Choices are kept in localStorage under one small key that holds only the
 // selection, never images. Blocked or corrupt storage falls back to all on.
 
 import { CHECK_IDS, normaliseChecks } from '../core/analyse.js';
 import {
-  CHECK_OPTIONS, ADV_OPTIONS_SUMMARY, ADV_OPTIONS_LEGEND, ADV_OPTIONS_INTRO,
+  CHECK_OPTIONS, ADV_OPTIONS_LEGEND, ADV_OPTIONS_INTRO,
   SELECT_ALL_LABEL, checksSummary, CHECKS_BLOCKED, CHECKS_STORAGE_NOTE
 } from '../export/strings.js';
 
@@ -37,21 +37,15 @@ export function saveChecks(ids, storage = defaultStorage()) {
 
 /**
  * Builds the control inside `mount` and returns its handle.
- * `status` and `alert` are the always-visible live lines under the disclosure.
+ * `status` and `alert` are the always-visible live lines under the checks.
  *
  * @param {HTMLElement} mount
+ * @param {() => void} [onChange]  called after the selection changes
  * @returns {{ get: () => string[], blocked: () => void }}
  */
-export function initCheckOptions(mount) {
+export function initCheckOptions(mount, onChange = () => {}) {
   let selected = loadChecks();
 
-  const details = document.createElement('details');
-  details.className = 'advanced-details';
-  const summary = document.createElement('summary');
-  summary.textContent = ADV_OPTIONS_SUMMARY;
-
-  const body = document.createElement('div');
-  body.className = 'advanced-body';
   const intro = document.createElement('p');
   intro.textContent = ADV_OPTIONS_INTRO;
 
@@ -84,6 +78,7 @@ export function initCheckOptions(mount) {
       selected = CHECK_IDS.filter((id) => boxes.get(id).checked);
       saveChecks(selected);
       refresh();
+      onChange();
     });
   }
 
@@ -95,14 +90,12 @@ export function initCheckOptions(mount) {
     selected = [...CHECK_IDS];
     saveChecks(selected); // all six on clears the stored value
     refresh();
+    onChange();
   });
 
   const note = document.createElement('p');
   note.className = 'checks-note';
   note.textContent = CHECKS_STORAGE_NOTE;
-
-  body.append(intro, fieldset, selectAll, note);
-  details.append(summary, body);
 
   const status = document.createElement('p');
   status.className = 'checks-status';
@@ -111,7 +104,7 @@ export function initCheckOptions(mount) {
   alert.className = 'checks-alert';
   alert.setAttribute('role', 'alert');
 
-  mount.append(details, status, alert);
+  mount.append(intro, fieldset, selectAll, note, status, alert);
 
   function refresh() {
     for (const [id, box] of boxes) box.checked = selected.includes(id);
@@ -124,7 +117,6 @@ export function initCheckOptions(mount) {
     get: () => [...selected],
     /** Called when analysis is refused because no check is on. */
     blocked() {
-      details.open = true;
       alert.textContent = CHECKS_BLOCKED;
       boxes.get(CHECK_IDS[0]).focus();
     }
