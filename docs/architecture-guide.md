@@ -21,6 +21,7 @@ src/
     analyse.js     Analysis pipeline: ImageData + OcrWord[] → ReportData
     image.js       Image decode and resize
     screenshot-scale.js  Best guess at image pixels per screen pixel
+    split-boxes.js Splits an OCR box at a wide ink-free gap (two items in one box)
 
   adapters/        Swappable integrations (one file per engine)
     paddle-ocr.js  PaddleOCR PP-OCRv4 via ONNX Runtime Web
@@ -101,6 +102,7 @@ ImageBitmap URL
 
 ImageData + OcrWord[] + resize scale x screenshot scale  (text size is judged in screen pixels)
   └─ core/analyse.js       analyseImage()           → ReportData
+                           (filters OCR words, then splitWordsAtGaps() cuts boxes that span a gap of 3.5 box heights or more)
 
 ReportData + sourceCanvas
   └─ ui/report-view.js     renderImageCard()        → DOM + populates entry.pairAssets,

@@ -13,6 +13,7 @@ import {
   glyphHeight,
   colourDistance
 } from './contrast.js';
+import { splitWordsAtGaps } from './split-boxes.js';
 import { cvdPairContrast } from './colour-vision.js';
 import { apcaResult, vestibularResult, cognitiveResult } from './perceptual.js';
 
@@ -179,7 +180,7 @@ export function buildColourPairs(findings, threshold = 25) {
  * @returns {import('./schema.js').ReportData}
  */
 export function analyseImage(imageData, ocrDetections, scale = 1) {
-  const words = filterOcrDetections(ocrDetections || []);
+  const words = splitWordsAtGaps(imageData, filterOcrDetections(ocrDetections || []));
 
   if (words.length === 0) {
     return {
