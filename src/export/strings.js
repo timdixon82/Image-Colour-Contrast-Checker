@@ -13,7 +13,7 @@ export const THRESHOLDS_FOOTER =
   'WCAG = Web Content Accessibility Guidelines; APCA = Advanced Perceptual Contrast Algorithm; CVD = Colour Vision Deficiency. '
   + 'Contrast thresholds — AA: 4.5:1 normal / 3:1 large text · '
   + 'AAA: 7:1 normal / 4.5:1 large text. '
-  + 'Large text is judged from the height of the letters, after dividing by the pixel density of each image; when in doubt it counts as normal text. '
+  + 'Large text is judged from the height of the letters, after dividing by the image scale of each image; when in doubt it counts as normal text. '
   + 'Detected via PaddleOCR PP-OCRv4.';
 
 export const DISCLAIMER_TEXT =
@@ -21,24 +21,30 @@ export const DISCLAIMER_TEXT =
   + 'Results are indicative only — manual verification is required before '
   + 'citing for formal WCAG compliance.';
 
-/** The pixel density control on each image, and the line reports print. */
+/** The image scale control on each image, and the line reports print. */
 export const DENSITY_OPTIONS = [
   { value: 1, label: '1x: standard screen' },
   { value: 2, label: '2x: Mac or high resolution' },
   { value: 3, label: '3x: recent phone or print page' }
 ];
-export const DENSITY_LABEL = 'Pixel density';
+export const DENSITY_LABEL = 'Image scale';
 export const densityLabelSuffix = (filename) => ` for ${filename}`;
 export const DENSITY_GUESS_SUFFIX = ' (best guess)';
+export const DENSITY_FILE_SUFFIX = ' (from file)';
+/** Fixed text in place of the dropdown when the file itself states the scale. */
+export const densityFromFile = (scale) => `${scale}x, read from the file`;
+export const DENSITY_CHANGE_LABEL = 'Change';
+/** Spoken after "Change". */
+export const densityChangeSuffix = (filename) => ` image scale for ${filename}`;
 export const DENSITY_HELP =
   'Not sure? Choose the higher number. It is stricter. '
   + 'For print images, such as posters or A4 pages, check this setting and choose 3x: a lower number can pass small text as large.';
 export const DENSITY_SET_ALL_LABEL = 'Set all to';
-export const DENSITY_SET_ALL_PROMPT = 'Choose a pixel density';
-export const densitySetAll = (scale) => `Pixel density for every image is now ${scale}x.`;
-export const densityLine = (scale) => `Pixel density used: ${scale}x`;
+export const DENSITY_SET_ALL_PROMPT = 'Choose an image scale';
+export const densitySetAll = (scale) => `Image scale for every image is now ${scale}x.`;
+export const densityLine = (scale) => `Image scale used: ${scale}x`;
 export const densityChanged = (filename, scale, summary) =>
-  `Pixel density for ${filename} is now ${scale}x. Results updated. ${summary}`;
+  `Image scale for ${filename} is now ${scale}x. Results updated. ${summary}`;
 
 /** The step flow: choosing files, and the progress of each image. */
 export const chosenCount = (n) => `${n} ${n === 1 ? 'image' : 'images'} chosen`;

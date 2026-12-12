@@ -71,8 +71,8 @@ describe('step flow wording', () => {
     expect(fileRemoved('a.png', 1)).toBe('a.png removed. 1 image left.');
     expect(removeSuffix('a.png', 2)).toBe(' a.png, number 2');
   });
-  it('tells the reader to check pixel density for print images', () => {
+  it('tells the reader to check the image scale for print images', () => {
     expect(DENSITY_HELP).toContain('For print images');
-    expect(densityLine(2)).toBe('Pixel density used: 2x');
+    expect(densityLine(2)).toBe('Image scale used: 2x');
   });
 });

@@ -69,6 +69,19 @@ function exifDpi(tiff) {
   return unit === 2 ? resolution : 0;
 }
 
+/** The scale the file itself states: 1 when it states none, or a low one. */
+export function statedScale(header) {
+  const dpi = pngDpi(header);
+  return dpi >= 180 ? 3 : dpi >= 108 ? 2 : 1;
+}
+
+/**
+ * Whether the scale in use may be described as read from the file: the file
+ * states 2x or 3x, shape and size did not raise it, and nobody has changed it.
+ */
+export const isFromFile = ({ statedScale: stated, guessedScale, screenshotScale }) =>
+  stated > 1 && stated === guessedScale && stated === screenshotScale;
+
 /**
  * @param {Uint8Array} header  the first bytes of the image file
  * @param {number} width       original image width in pixels
@@ -77,7 +90,7 @@ function exifDpi(tiff) {
  */
 export function guessScreenshotScale(header, width, height) {
   const dpi = pngDpi(header);
-  const byDensity = dpi >= 180 ? 3 : dpi >= 108 ? 2 : 1;
+  const byDensity = statedScale(header);
 
   let bySize = 1;
   const phone = height >= width * 1.7;

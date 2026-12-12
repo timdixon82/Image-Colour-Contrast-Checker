@@ -534,7 +534,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .density-item > div { min-width: 0; flex: 1 1 14rem; }
 .density-item-failed { color: var(--fail); }
 .density-item .scale-control { margin: 0; }
-.density-thumb { display: block; border: 1px solid var(--border); border-radius: 4px; }
+.density-thumb { display: block; max-width: min(100%, 15rem); max-height: 15rem; border: 1px solid var(--border); border-radius: 4px; }
 .density-name { font-weight: var(--weight-bold); margin: 0 0 var(--space-2); }
 .step-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
 .button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
@@ -814,6 +814,9 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .scale-control { margin: 0 0 12px; }
 .scale-control label { display: block; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
 .scale-select { max-width: 100%; font-size: 1rem; }
+.scale-read { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.scale-read p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.scale-change { min-width: var(--hit); }
 .scale-help { color: var(--fg-muted); margin: 6px 0 0; max-width: 70ch; }
 .size-select { max-width: 100%; font-size: 1rem; }
 .size-help { color: var(--fg-muted); margin: 6px 0 10px; max-width: 70ch; }
@@ -1202,7 +1205,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Which checks to run ─────────────────────────────────────────────────── */
 
-.checks { max-width: 520px; margin-top: var(--space-6); }
+.checks { max-width: 48rem; margin-top: var(--space-6); }
 .checks > p { color: var(--fg-muted); line-height: 1.5; margin: 0 0 10px; }
 .check-options { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px; padding: 4px 12px 8px; }
 .check-options legend { font-weight: 700; padding: 0 6px; }
@@ -1216,6 +1219,15 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 }
 .check-option input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--accent-small); }
 .check-option .check-hint { margin: 0 0 4px 36px; }
+/* Name and description side by side where there is room; stacked when not. */
+@media (width >= 640px) {
+  .check-option { display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: center; gap: var(--space-3); }
+  .check-option .check-hint { margin: var(--space-1) 0; }
+  .glossary-item { display: flow-root; }
+  .glossary-item[open] > summary { float: left; width: 12rem; }
+  .glossary-item[open] > p { margin-left: 12rem; padding-left: var(--space-3); }
+  .glossary-item[open] > p:first-of-type { margin-top: var(--space-4); }
+}
 .checks > .checks-status { margin: 8px 0 0; font-weight: 600; color: var(--fg); }
 .checks > .checks-alert { margin: 4px 0 0; font-weight: 700; color: var(--fail); }
 .checks-alert:empty, .checks-status:empty { display: none; }

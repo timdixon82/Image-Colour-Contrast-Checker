@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { guessScreenshotScale, pngDpi } from './screenshot-scale.js';
+import { guessScreenshotScale, isFromFile, pngDpi, statedScale } from './screenshot-scale.js';
 import { analyseImage } from './analyse.js';
 
 const u32 = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -73,6 +73,24 @@ describe('guessScreenshotScale', () => {
     ['paper shape with 144 dpi density', png(exif(144)), 2480, 3508, 2]
   ])('%s', (_, header, width, height, expected) => {
     expect(guessScreenshotScale(header, width, height)).toBe(expected);
+  });
+});
+
+describe('isFromFile: when the scale may be called read from the file', () => {
+  const entry = (header, width, height, chosen) => {
+    const guessedScale = guessScreenshotScale(header, width, height);
+    return { statedScale: statedScale(header), guessedScale, screenshotScale: chosen ?? guessedScale };
+  };
+
+  it.each([
+    ['the file states 2x', entry(png(exif(144)), 600, 400), true],
+    ['the file states 3x', entry(png(exif(216)), 600, 400), true],
+    ['the size rule guessed higher than the file', entry(png(exif(144)), 1170, 2532), false],
+    ['the size rule alone gave 2x', entry(png(), 2560, 1440), false],
+    ['the file states a standard screen', entry(png(exif(72)), 600, 400), false],
+    ['the reader changed it', entry(png(exif(144)), 600, 400, 3), false]
+  ])('%s', (_, given, expected) => {
+    expect(isFromFile(given)).toBe(expected);
   });
 });
 

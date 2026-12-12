@@ -39,7 +39,7 @@ src/
   ui/              App-specific DOM components
     dropzone.js    Drag-drop and file-picker
     progress.js    Queue row progress badges
-    settings.js    Step 2: pixel density selectors and "Set all to"; also the per-card selector
+    settings.js    Step 2: image scale selectors and "Set all to"; also the per-card selector
     report-view.js DOM report renderer (summary table + image cards)
     check-options.js  Step 2: which of the six checks run
     steps.js       Step buttons, which steps can be opened, stale results, browser history
@@ -139,11 +139,11 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 
 One page, one step shown at a time. Above them are a "Steps" navigation of three buttons and the "What the checks mean" button. `show()` in `main.js` is the only way a step changes: it focuses the step heading, sets the page title and redraws the buttons. Nothing moves on page load, and choosing files does not move on (WCAG 3.2.5).
 
-1. Choose images (`#landing`). Files are decoded and the pixel density guessed as they are added (`prepare()`). OCR does not run yet. "Continue" goes to step 2. A dropped file that is not an image is named in `#file-alert`.
-2. Settings (`#settings`): pixel density per image, all six checks, progress, then "Check images". The controls and step buttons are locked while images are checked. A drop here adds the files and stays on the step.
+1. Choose images (`#landing`). Files are decoded and the image scale guessed as they are added (`prepare()`). OCR does not run yet. "Continue" goes to step 2. A dropped file that is not an image is named in `#file-alert`.
+2. Settings (`#settings`): image scale per image (fixed text and a Change button when the file states 2x or 3x), all six checks, progress, then "Check images". The controls and step buttons are locked while images are checked. A drop here adds the files and stays on the step.
 3. Results (`#results`): scope and disclaimer, failed images, Summary, the download and "Start again" buttons, then a level 3 heading for each image. A drop here adds nothing and says so.
 
-**Stale results (`ui/steps.js`).** `signature()` covers the file ids, each pixel density and the checks. `main.js` keeps the signature that made the results in `state.checked`. Step 3 opens only while it matches; otherwise the button reads "out of date" and the results and downloads cannot be reached. Changing back makes them current again. A change of density on a result card re-judges at once and updates the signature. A text size choice is not in the signature; it updates at once and is kept through a recheck (`entry.sizeChoices`). `entry.detections` is kept, so a recheck does not read an image's text twice.
+**Stale results (`ui/steps.js`).** `signature()` covers the file ids, each image scale and the checks. `main.js` keeps the signature that made the results in `state.checked`. Step 3 opens only while it matches; otherwise the button reads "out of date" and the results and downloads cannot be reached. Changing back makes them current again. A change of scale on a result card re-judges at once and updates the signature. A text size choice is not in the signature; it updates at once and is kept through a recheck (`entry.sizeChoices`). `entry.detections` is kept, so a recheck does not read an image's text twice.
 
 **History.** `createStepHistory()` keeps one history entry for each step up to the one shown, so the browser's Back goes back one step. Do not add in-page hash links: move focus by script instead, as the skip link and summary links do.
 
@@ -195,7 +195,7 @@ One page, one step shown at a time. Above them are a "Steps" navigation of three
 - They must not import from `ui/`, `adapters/`, or `core/image.js`.
 - Reports follow the screen: logo and app name, "Image Colour Contrast Audit",
   scope and disclaimer, failed images, Summary, Results for each image, What
-  the checks mean. Each image has preview, result line, pixel density, Colour
+  the checks mean. Each image has preview, result line, image scale, Colour
   combinations, then Colour-blindness simulation. Change the screen and both
   exports together.
 - Each colour pair has its own level 5 heading, a one-row table with the
@@ -211,7 +211,7 @@ One page, one step shown at a time. Above them are a "Steps" navigation of three
   `ui/settings.js` and `ui/glossary.js` only (within the project).
 - `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional — it means the export modules can run after rendering without re-drawing anything.
 - The summary table is Image, WCAG AA, WCAG AAA, Advanced checks. Each card shows
-  the preview, result line, pixel density control, "Colour combinations" table and then the
+  the preview, result line, image scale control, "Colour combinations" table and then the
   colour-blindness pictures in a closed `details`. The pair table has five columns:
   colours (row header and expand button), text and size, and the three results.
   The row order is fixed per analysis (`entry.pairOrder`), so a size change never
@@ -235,7 +235,7 @@ One page, one step shown at a time. Above them are a "Steps" navigation of three
 - The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on, or Select all, removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
 
 ### Manual text size
-- Each pair's row has a native select ("Large: 24 px or more", "Small: under 24 px", preselected to the detected size). A status shows, and is linked by `aria-describedby`, only when the user has overridden it. The OCR note (`SIZE_NOTE`) is shown once above each table. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a pixel density change when the pair is still there. Nothing is stored or uploaded.
+- Each pair's row has a native select ("Large: 24 px or more", "Small: under 24 px", preselected to the detected size). A status shows, and is linked by `aria-describedby`, only when the user has overridden it. The OCR note (`SIZE_NOTE`) is shown once above each table. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive an image scale change when the pair is still there. Nothing is stored or uploaded.
 
 ### main.js
 - Orchestration only. No business logic, no WCAG math, no canvas drawing.

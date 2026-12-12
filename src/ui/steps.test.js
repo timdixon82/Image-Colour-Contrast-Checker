@@ -13,7 +13,7 @@ describe('results are current only for the choices that made them', () => {
     expect(reachable(3, view(files(2, 2)))).toBe(true);
   });
   it.each([
-    ['a pixel density changes', view(files(2, 3))],
+    ['an image scale changes', view(files(2, 3))],
     ['a file is removed', view(files(2))],
     ['a file is added', view(files(2, 2, 2))],
     ['a check is switched off', view(files(2, 2), ['wcag-aa'])],

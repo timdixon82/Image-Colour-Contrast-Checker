@@ -21,7 +21,7 @@ import { renderSettings }             from './ui/settings.js';
 import { decodeAndResize, bitmapToImageData } from './core/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
 import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
-import { guessScreenshotScale }       from './core/screenshot-scale.js';
+import { guessScreenshotScale, statedScale }       from './core/screenshot-scale.js';
 import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
   DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
@@ -115,7 +115,7 @@ function uuid() {
   return crypto.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-// Read each image as it is chosen, so its pixel density can be set before any verdict.
+// Read each image as it is chosen, so its image scale can be set before any verdict.
 async function addFiles(files) {
   if (state.busy) { say(DROP_WHILE_BUSY); return; }
   if (state.step === 3) { showAlert(DROP_ON_RESULTS); return; }
@@ -148,6 +148,7 @@ async function prepare(entry) {
   entry.resizeScale           = scale;
   entry.guessedScale          = guessScreenshotScale(header, width, height);
   entry.screenshotScale       = entry.guessedScale;
+  entry.statedScale           = statedScale(header);
   const { canvas } = bitmapToImageData(bitmap);
   bitmap.close?.();
   entry.sourceCanvas = htmlCanvasFrom(canvas);

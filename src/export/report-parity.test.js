@@ -47,7 +47,7 @@ const inOrder = (text, parts) => {
 const ORDER = [
   'Image Colour Contrast Audit', 'This report checks', 'generated automatically',
   '1 image could not be checked', 'Summary', 'Results for each image', 'shot.png',
-  'Pixel density used: 1x', 'Colour combinations', 'on #FFFFFF, large text',
+  'Image scale used: 1x', 'Colour combinations', 'on #FFFFFF, large text',
   'Manual override (detected: small)', 'Depends on your text size', 'Check elsewhere',
   'WebAIM', 'VADchecker', 'What the checks mean'
 ];
