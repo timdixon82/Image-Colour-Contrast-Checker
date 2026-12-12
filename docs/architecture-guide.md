@@ -40,6 +40,7 @@ src/
     progress.js    Queue row progress badges
     report-view.js DOM report renderer (summary table + image cards)
     check-options.js  The "Advanced options" control: which of the six checks run
+    batch-end.js   End of a batch and reset: sections, failed images, focus, announcement
 
   preloader.js     Model download progress (app-level, not shareable)
   main.js          Orchestration only — wires modules together, no logic

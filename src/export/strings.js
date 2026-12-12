@@ -156,13 +156,51 @@ export const namesForPass = (ids) => checkNames(ids) + (ids.length === 1 ? ' onl
 /** The scope text after a Pass on a run with fewer than six checks: "Pass: WCAG AA only". */
 export const passNote = (ids) => namesForPass(ids);
 
+/** The run checks short of a pass, each named: "Fail: WCAG AAA. Needs review: APCA". */
+export const shortfall = (failed, review) =>
+  [failed.length ? `Fail: ${checkNames(failed)}` : '', review.length ? `Needs review: ${checkNames(review)}` : '']
+    .filter(Boolean).join('. ');
+
 /**
- * Result sentence for a reduced run: which checks pass and which need review,
+ * Result sentence for a reduced run: which checks pass, fail and need review,
  * each named. A pass never appears without the checks it covers.
  */
-export const splitWithScope = (passed, notPassed) =>
-  [passed.length ? `Passes: ${namesForPass(passed)}.` : '', notPassed.length ? `Needs review: ${checkNames(notPassed)}.` : '']
+export const splitWithScope = (passed, failed, review) => {
+  const rest = shortfall(failed, review);
+  return [passed.length ? `Passes: ${namesForPass(passed)}.` : '', rest ? `${rest}.` : '']
     .filter(Boolean).join(' ');
+};
+
+const fail = (n) => (n === 1 ? 'fails' : 'fail');
+const images = (n) => `${n} ${n === 1 ? 'image' : 'images'}`;
+
+/** WCAG line counts when some pairs pass AA but fail AAA. `aa` is the AA failures. */
+export const aaaFailBits = (aa, aaaOnly) => (aa
+  ? [`${aa} ${fail(aa)} WCAG AA`, `${aaaOnly} more ${fail(aaaOnly)} WCAG AAA`]
+  : [`${aaaOnly} ${fail(aaaOnly)} WCAG AAA`]);
+
+/** Heading and lines for images that could not be checked. */
+export const failedHeading = (n) => `${images(n)} could not be checked`;
+export const failedItem = (filename, reason) => `${filename}: ${reason}`;
+
+/**
+ * The end-of-batch announcement. `lead` is the check id the verdict is stated
+ * against (null when no WCAG check ran); the counts are images.
+ */
+export function batchAnnouncement({ checked, noText, lead, leadFails, aaaFails, otherFails, review, failed }) {
+  const bits = [checked ? `${images(checked)} checked.` : 'No images checked.'];
+  if (checked > noText) {
+    const what = lead ? checkNames([lead]) : 'the checks that were run';
+    bits.push(leadFails ? `${leadFails} ${fail(leadFails)} ${what}.` : `None fail ${what}.`);
+    if (aaaFails > leadFails) bits.push(`${aaaFails} ${fail(aaaFails)} WCAG AAA.`);
+    if (otherFails) bits.push(`${otherFails} ${fail(otherFails)} other checks that were run.`);
+    if (review) bits.push(`${review} ${review === 1 ? 'needs' : 'need'} review.`);
+  }
+  if (noText) bits.push(`${noText} ${noText === 1 ? 'has' : 'have'} no text to check.`);
+  if (failed) bits.push(`${failed} could not be checked.`);
+  if (checked) bits.push('PDF and Markdown reports are ready to download.');
+  return bits.join(' ');
+}
 
 /** Group summary ending when everything passes: "all pass WCAG AA". */
 export const groupAllPass = (ids) => `all pass ${checkNames(ids)}`;

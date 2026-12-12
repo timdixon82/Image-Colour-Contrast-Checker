@@ -14,6 +14,7 @@ import {
   renderThresholdsFooter,
   summaryItemFromEntry
 } from './ui/report-view.js';
+import { showBatchEnd, showLanding }  from './ui/batch-end.js';
 import { decodeAndResize, bitmapToImageData } from './core/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
 import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
@@ -47,9 +48,16 @@ const summaryEl      = document.getElementById('summary');
 const cardsEl        = document.getElementById('cards');
 const thresholdsEl   = document.getElementById('thresholds');
 const actionBar      = document.getElementById('action-bar');
+const failuresEl     = document.getElementById('failures');
+const appStatusEl    = document.getElementById('app-status');
 const downloadPdfBtn = document.getElementById('download-pdf');
 const downloadMdBtn  = document.getElementById('download-md');
 const resetBtn       = document.getElementById('reset');
+
+const batchEls = {
+  landing, processing, results, actionBar,
+  header: headerEl, failures: failuresEl, status: appStatusEl
+};
 
 // ── App state ─────────────────────────────────────────────────────────────────
 const state = {
@@ -113,7 +121,10 @@ async function handleFiles(files) {
         await processOne(entry);
       } catch (err) {
         console.error(`[${entry.filename}]`, err); // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
-        setRowStage(entry.row, 'failed', err.message);
+        // Failed means not checked: drop any part result so it is never exported.
+        delete entry.report;
+        entry.error = err?.message || String(err);
+        setRowStage(entry.row, 'failed', entry.error);
       }
     }
   } catch (err) {
@@ -222,23 +233,7 @@ function refreshSummary() {
 
 function finishBatch() {
   state.busy = false;
-  const anyResults = state.queue.some((id) => state.entries.get(id)?.report);
-  if (anyResults) {
-    actionBar.hidden  = false;
-    landing.hidden    = true;
-    processing.hidden = true;
-    const appStatus = document.getElementById('app-status');
-    if (appStatus) {
-      const n = state.entries.size;
-      appStatus.textContent = `Analysis complete. ${n} ${n === 1 ? 'image' : 'images'} processed. Download PDF and Markdown reports are ready.`;
-    }
-  } else {
-    // Nothing succeeded — keep the queue (with its error messages) and the
-    // dropzone on screen so the failure is visible and the user can retry.
-    actionBar.hidden  = true;
-    landing.hidden    = false;
-    processing.hidden = false;
-  }
+  showBatchEnd(batchEls, state.queue.map((id) => state.entries.get(id)));
 }
 
 function entriesForExport() {
@@ -275,8 +270,6 @@ downloadMdBtn.addEventListener('click', () => {
 });
 
 resetBtn.addEventListener('click', () => {
-  const chooseFiles = document.getElementById('choose-files');
-  if (chooseFiles) chooseFiles.focus();
   state.queue = [];
   state.entries.clear();
   state.busy           = false;
@@ -287,10 +280,8 @@ resetBtn.addEventListener('click', () => {
   thresholdsEl.innerHTML = '';
   headerEl.innerHTML   = '';
   queueEl.innerHTML    = '';
-  results.hidden    = true;
-  processing.hidden = true;
-  actionBar.hidden  = true;
-  landing.hidden    = false;
+  failuresEl.innerHTML = '';
+  showLanding(batchEls, chooseBtn);
 });
 
 function stamp() {

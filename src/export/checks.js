@@ -11,7 +11,8 @@
 
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
-  sizeFlippedNote, scopeSentence, splitWithScope, checkNames, passNote, groupAllPass
+  sizeFlippedNote, scopeSentence, splitWithScope, shortfall, checkNames, passNote, groupAllPass,
+  aaaFailBits, batchAnnouncement
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -44,36 +45,68 @@ export function resultDetail(report) {
   const pairsWord = `colour combination${n === 1 ? '' : 's'}`;
   if (fail) return `${fail} of ${n} ${pairsWord} ${fail === 1 ? 'fails' : 'fail'} the checks that were run: ${checkNames(ids)}`;
   // The verdict is decided by AA, so a run check can still be short of a pass: name it.
-  const { passed, notPassed } = passSplit(report);
-  return `${splitWithScope(passed, notPassed)} (${n} ${pairsWord})`;
+  const { passed, failed, review } = passSplit(report);
+  return `${splitWithScope(passed, failed, review)} (${n} ${pairsWord})`;
 }
 
-/** The run checks every pair passes cleanly, and the run checks that are short of that. */
+/** One check's status for one pair, as pairChecks() reports it. */
+const checkStatus = (p, id) => pairChecks(p, [id])[0].status;
+
+/**
+ * The run checks every pair passes cleanly, and the run checks short of that:
+ * failed by any pair, or otherwise needing review.
+ */
 function passSplit(report) {
-  const ids    = reportChecks(report);
-  const passed = ids.filter((id) => report.colourPairs.every((p) => checkPassed(p, id)));
-  return { passed, notPassed: ids.filter((id) => !passed.includes(id)) };
-}
-
-/** True when one pair passes one check cleanly (a Review or Fail is not a pass). */
-function checkPassed(p, id) {
-  if (id === 'wcag-aa') return p.pass;
-  if (id === 'wcag-aaa') return p.passAaa;
-  const status = id === 'cvd' ? cvdStatus(p) : p[id === 'apca' ? 'apca' : id].status;
-  return severity(status) === 0;
+  const worst = (id) => Math.max(...report.colourPairs.map((p) => severity(checkStatus(p, id))));
+  const ids   = reportChecks(report);
+  const passed    = ids.filter((id) => worst(id) === 0);
+  const notPassed = ids.filter((id) => !passed.includes(id));
+  return {
+    passed, notPassed,
+    failed: notPassed.filter((id) => worst(id) === 2),
+    review: notPassed.filter((id) => worst(id) === 1)
+  };
 }
 
 /**
  * The verdict word for a pill. On a reduced run a pass names only the checks
- * that passed and any run check short of a pass: "PASS: WCAG AA only. Needs review: WCAG AAA".
+ * that passed and any run check short of a pass: "PASS: WCAG AA only. Fail: WCAG AAA".
  */
 export function verdictWord(report) {
   const word = report.flag ? 'FAIL' : (report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
   if (word !== 'PASS' || !isReduced(report)) return word;
-  const { passed, notPassed } = passSplit(report);
-  const review = notPassed.length ? `Needs review: ${checkNames(notPassed)}` : '';
+  const { passed, notPassed, failed, review } = passSplit(report);
+  // A failed check with nothing passed means the report is flagged, handled above.
   if (!passed.length) return `NEEDS REVIEW: ${checkNames(notPassed)}`;
-  return `PASS: ${passNote(passed)}${review ? `. ${review}` : ''}`;
+  const rest = shortfall(failed, review);
+  return `PASS: ${passNote(passed)}${rest ? `. ${rest}` : ''}`;
+}
+
+/**
+ * The end-of-batch verdict, counted in images.
+ *
+ * @param {import('../core/schema.js').ReportData[]} reports  the checked images
+ * @param {number} failed  images that could not be checked
+ */
+export function batchSummary(reports, failed) {
+  const on       = reportChecks(reports[0]);
+  const withText = reports.filter((r) => r.hasText && r.colourPairs.length);
+  const failing  = (id) => (on.includes(id)
+    ? withText.filter((r) => r.colourPairs.some((p) => checkStatus(p, id) === 'FAIL'))
+    : []);
+  const lead      = ['wcag-aa', 'wcag-aaa'].find((id) => on.includes(id)) ?? null;
+  const leadFails = lead ? failing(lead) : withText.filter((r) => r.flag);
+  return batchAnnouncement({
+    checked:    reports.length,
+    noText:     reports.length - withText.length,
+    lead,
+    leadFails:  leadFails.length,
+    aaaFails:   lead === 'wcag-aa' ? failing('wcag-aaa').length : 0,
+    // A reduced run can flag an image on a check other than the WCAG one named.
+    otherFails: withText.filter((r) => r.flag && !leadFails.includes(r)).length,
+    review:     lead ? 0 : withText.filter((r) => !r.flag && r.colourPairs.some((p) => p.overall === 'WARN')).length,
+    failed
+  });
 }
 
 /** One-line summary of how many combinations fail or need review. */
@@ -90,7 +123,7 @@ export function overallLine(report) {
 
 /**
  * One-line summary for the WCAG checks only (AA and AAA).
- * A pair fails WCAG if it fails AA; it needs review if it passes AA but fails AAA.
+ * With both levels on, AA failures and AAA-only failures are counted apart.
  *
  * @param {import('../core/schema.js').ReportData} report
  * @returns {string}
@@ -106,8 +139,8 @@ export function wcagLine(report) {
   const fails = pairs.filter((p) => (aa ? !p.pass : !p.passAaa)).length;
   const warns = aa && aaa ? pairs.filter((p) => p.pass && !p.passAaa).length : 0;
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
-  if (fails) bits.push(`${fails} fail`);
-  if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
+  if (warns) bits.push(...aaaFailBits(fails, warns));
+  else if (fails) bits.push(`${fails} fail`);
   if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => id.startsWith('wcag'))) : 'all pass');
   return reduced ? `WCAG contrast, ${bits.join(', ')}` : `WCAG contrast — ${bits.join(' · ')}`;
 }

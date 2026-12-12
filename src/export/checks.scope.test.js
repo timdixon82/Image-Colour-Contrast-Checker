@@ -131,8 +131,8 @@ describe('reduced run wording: pass is never overclaimed', () => {
     const report = g727272(['wcag-aa', 'wcag-aaa']);
     expect(report.colourPairs[0].pass).toBe(true);
     expect(report.colourPairs[0].passAaa).toBe(false);
-    expect(verdictWord(report)).toBe('PASS: WCAG AA only. Needs review: WCAG AAA');
-    expect(resultDetail(report)).toBe('Passes: WCAG AA only. Needs review: WCAG AAA. (1 colour combination)');
+    expect(verdictWord(report)).toBe('PASS: WCAG AA only. Fail: WCAG AAA');
+    expect(resultDetail(report)).toBe('Passes: WCAG AA only. Fail: WCAG AAA. (1 colour combination)');
   });
   it('every pair badge in Markdown names its checks on a pass', async () => {
     const report = g727272(['wcag-aa']);
@@ -141,7 +141,7 @@ describe('reduced run wording: pass is never overclaimed', () => {
     expect(md).toContain('[AA PASS: WCAG AA ONLY]');
     expect(md).not.toContain('[AA PASS]');
     const both = buildMarkdown([entryFor(g727272(['wcag-aa', 'wcag-aaa']))], 'now');
-    expect(both).toContain('Passes: WCAG AA only. Needs review: WCAG AAA.');
+    expect(both).toContain('Passes: WCAG AA only. Fail: WCAG AAA.');
     expect(both).toContain('[AA PASS: WCAG AA ONLY]');
     expect(both).toContain('[AAA FAIL]');
     expect(await buildPdf([entryFor(g727272(['wcag-aa', 'wcag-aaa']))], 'now')).toBeTruthy();

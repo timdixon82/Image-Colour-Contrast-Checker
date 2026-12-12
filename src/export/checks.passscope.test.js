@@ -105,21 +105,21 @@ describe('a pass names only the checks that passed', () => {
   const both = ['wcag-aa', 'wcag-aaa'];
   const grey = [114, 114, 114]; // AA pass, AAA fail
 
-  it('verdict word names AA only and says AAA needs review', () => {
+  it('verdict word names AA only and says AAA fails', () => {
     const word = verdictWord(report(grey, both));
-    expect(word).toBe('PASS: WCAG AA only. Needs review: WCAG AAA');
+    expect(word).toBe('PASS: WCAG AA only. Fail: WCAG AAA');
   });
 
   it('Markdown summary, result line and PDF text never claim an AAA pass', async () => {
     const r = report(grey, both);
     const md = buildMarkdown([entryFor(r)], 'now');
-    expect(md).toContain('| **[PASS: WCAG AA only. Needs review: WCAG AAA]** |');
+    expect(md).toContain('| **[PASS: WCAG AA only. Fail: WCAG AAA]** |');
     expect(md).not.toContain('PASS: WCAG AA and WCAG AAA');
     expect(md).not.toContain('Passes: WCAG AA and WCAG AAA');
     pdfText.length = 0;
     await buildPdf([entryFor(r)], 'now');
     const text = pdfText.join('\n');
-    expect(text).toContain('Pass: WCAG AA only. Needs review: WCAG AAA');
+    expect(text).toContain('Pass: WCAG AA only. Fail: WCAG AAA');
     expect(text).not.toMatch(/pass(es)?: WCAG AA and/i);
   });
 
