@@ -1229,15 +1229,6 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .checks-alert:empty, .checks-status:empty { display: none; }
 
 .report-scope { margin: 8px 0; font-weight: 600; }
-.report-partial {
-  margin: 8px 0;
-  padding: 10px 14px;
-  background: var(--warn-bg);
-  color: var(--warn);
-  border-left: 4px solid var(--warn);
-  border-radius: 4px;
-  font-weight: 700;
-}
 
 /* ── Footer ──────────────────────────────────────────────────────────────── */
 

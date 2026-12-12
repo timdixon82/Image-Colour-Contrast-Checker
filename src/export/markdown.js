@@ -8,10 +8,10 @@
 import {
   APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
   vestibularCheckerUrl,
-  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine, sizeLine, partialPillSuffix
+  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine, sizeLine
 } from './strings.js';
 import {
-  pairChecks, wcagLine, advancedLine, pairBadges, statusWord, CHECK_GROUPS,
+  pairChecks, wcagLine, advancedLine, pairBadges, badgeWord, CHECK_GROUPS,
   reportChecks, reportScope, resultDetail, verdictWord
 } from './checks.js';
 
@@ -32,7 +32,7 @@ function mdPill(status) {
   return '[NO TEXT]';
 }
 
-/** Verdict pill for an image: bold-bracketed, never a bare PASS on a partial report. */
+/** Verdict pill for an image: bold-bracketed, never a bare PASS on a reduced run. */
 function mdVerdict(report) {
   const word = verdictWord(report);
   return word === 'NO TEXT' ? '[NO TEXT]' : `**[${word}]**`;
@@ -56,10 +56,6 @@ export function buildMarkdown(entries, timestamp) {
   const scope = reportScope(entries);
   lines.push(`**${scope.sentence}**`);
   lines.push('');
-  if (scope.partial) {
-    lines.push(`> **${scope.partial}**`);
-    lines.push('');
-  }
   lines.push('---');
   lines.push('');
   lines.push(`> **Automated analysis only.** ${DISCLAIMER_TEXT.replace('This report is generated automatically to help speed up accessibility review. ', '')}`);
@@ -136,7 +132,7 @@ export function buildMarkdown(entries, timestamp) {
         const webaim = `https://webaim.org/resources/contrastchecker/?fcolor=${p.fgHex.slice(1)}&bcolor=${p.bgHex.slice(1)}`;
         // Inside <summary>, markdown is not processed by any parser — use plain HTML.
         // <strong> for bold badges, <code> for hex values (backticks are literal here).
-        const badges = pairBadges(p, on).map((b) => `[${b.short} ${statusWord(b.status).toUpperCase()}${b.partial && b.status === 'PASS' ? partialPillSuffix : ''}]`).join(' · ');
+        const badges = pairBadges(p, on).map((b) => `[${b.short} ${badgeWord(b).toUpperCase()}]`).join(' · ');
 
         // Swatch is embedded inline in the summary so the colours are visible
         // without expanding the block. height="14" keeps it flush with the text.

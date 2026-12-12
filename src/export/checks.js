@@ -11,36 +11,33 @@
 
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
-  sizeFlippedNote, scopeSentence, partialLine, passWithScope, splitWithScope, checkNames, partialPillSuffix
+  sizeFlippedNote, scopeSentence, splitWithScope, checkNames, passNote, groupAllPass
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
 export const reportChecks = (report) => report?.checks ?? CHECK_IDS;
 
 /** True when fewer than all six checks were run. */
-export const isPartial = (report) => reportChecks(report).length < CHECK_IDS.length;
+export const isReduced = (report) => reportChecks(report).length < CHECK_IDS.length;
 
 /**
- * The scope statement and, for a partial report, the visible partial line, for
- * the top of every export. Uses the first entry: one batch shares one selection.
+ * The scope statement for the top of every export. Uses the first entry: one
+ * batch shares one selection.
  *
  * @param {import('../core/schema.js').AnalysedEntry[]} entries
- * @returns {{ sentence: string, partial: string|null }}
+ * @returns {{ sentence: string }}
  */
 export function reportScope(entries) {
   const ids = reportChecks(entries[0]?.report);
-  return {
-    sentence: scopeSentence(ids, entries.length > 1),
-    partial:  ids.length < CHECK_IDS.length ? partialLine(ids.length) : null
-  };
+  return { sentence: scopeSentence(ids, entries.length > 1) };
 }
 
 /**
  * The result sentence for an image. A full report keeps the analysis wording;
- * a partial one names the checks that were run and never reads as a full pass.
+ * a reduced one names the checks that were run and never reads as a full pass.
  */
 export function resultDetail(report) {
-  if (!isPartial(report) || !report.hasText) return report.detail;
+  if (!isReduced(report) || !report.hasText) return report.detail;
   const ids  = reportChecks(report);
   const n    = report.colourPairs.length;
   const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
@@ -51,7 +48,7 @@ export function resultDetail(report) {
   const notPassed = ids.filter((id) => !passed.includes(id));
   return notPassed.length
     ? `${splitWithScope(passed, notPassed)} (${n} ${pairsWord})`
-    : `${passWithScope(ids)} (${n} ${pairsWord})`;
+    : `${splitWithScope(passed, [])} (${n} ${pairsWord})`;
 }
 
 /** True when one pair passes one check cleanly (a Review or Fail is not a pass). */
@@ -62,10 +59,10 @@ function checkPassed(p, id) {
   return severity(status) === 0;
 }
 
-/** The verdict word for a pill: PASS becomes "PASS (checks run only)" on a partial report. */
+/** The verdict word for a pill: PASS becomes "PASS: WCAG AA only" on a reduced run. */
 export function verdictWord(report) {
   const word = report.flag ? 'FAIL' : (report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
-  return word === 'PASS' && isPartial(report) ? word + partialPillSuffix : word;
+  return word === 'PASS' && isReduced(report) ? `${word}: ${passNote(reportChecks(report))}` : word;
 }
 
 /** One-line summary of how many combinations fail or need review. */
@@ -76,7 +73,7 @@ export function overallLine(report) {
   const bits  = [`${pairs.length} colour combination${pairs.length === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
   if (warns) bits.push(`${warns} need review`);
-  if (!fails && !warns) bits.push(isPartial(report) ? 'all pass the checks that were run' : 'all pass every check');
+  if (!fails && !warns) bits.push(isReduced(report) ? groupAllPass(reportChecks(report)) : 'all pass every check');
   return bits.join(' · ');
 }
 
@@ -89,6 +86,7 @@ export function overallLine(report) {
  */
 export function wcagLine(report) {
   const on    = reportChecks(report);
+  const reduced = on.length < CHECK_IDS.length;
   const aa    = on.includes('wcag-aa');
   const aaa   = on.includes('wcag-aaa');
   if (!aa && !aaa) return '';
@@ -99,8 +97,8 @@ export function wcagLine(report) {
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
   if (warns) bits.push(`${warns} need review`);
-  if (!fails && !warns) bits.push('all pass');
-  return `WCAG contrast — ${bits.join(' · ')}`;
+  if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => id.startsWith('wcag'))) : 'all pass');
+  return reduced ? `WCAG contrast, ${bits.join(', ')}` : `WCAG contrast — ${bits.join(' · ')}`;
 }
 
 /**
@@ -121,8 +119,9 @@ export function advancedLine(report) {
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
   if (warns) bits.push(`${warns} need review`);
-  if (!fails && !warns) bits.push('all pass');
-  return `Advanced checks — ${bits.join(' · ')}`;
+  const reduced = on.length < CHECK_IDS.length;
+  if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => ADVANCED_IDS.includes(id))) : 'all pass');
+  return reduced ? `Advanced checks, ${bits.join(', ')}` : `Advanced checks — ${bits.join(' · ')}`;
 }
 
 const ADVANCED_IDS = ['apca', 'cvd', 'vestibular', 'cognitive'];
@@ -185,8 +184,21 @@ export function pairBadges(p, on = CHECK_IDS) {
     { id: 'wcag-aaa', label: 'WCAG AAA',       short: 'AAA',      status: p.passAaa ? 'PASS' : 'FAIL' },
     { id: 'advanced', label: 'Advanced Checks', short: 'Advanced', status: advancedStatus(p, on) }
   ].filter((b) => (b.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(b.id)))
-    .map((b) => ({ ...b, partial: on.length < CHECK_IDS.length }));
+    .map((b) => ({ ...b, scope: badgeScope(b.id, on) }));
 }
+
+/**
+ * What a Pass on a badge covers, named; null on a full run. A group badge
+ * names only the checks of that group that are on.
+ */
+export function badgeScope(id, on) {
+  if (on.length >= CHECK_IDS.length) return null;
+  const ids = id === 'advanced' ? on.filter((c) => ADVANCED_IDS.includes(c)) : [id];
+  return passNote(ids);
+}
+
+/** Badge text word: "Pass", or "Pass: WCAG AA only" on a reduced run. */
+export const badgeWord = (b) => statusWord(b.status) + (b.scope && b.status === 'PASS' ? `: ${b.scope}` : '');
 
 /**
  * @param {import('../core/schema.js').ColourPair} p

@@ -11,18 +11,17 @@ import {
   vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, VESTIBULAR_CHECKER_BRAND_LABEL,
   SCREENSHOT_SCALE_OPTIONS, SCREENSHOT_SCALE_GUESS_SUFFIX, SCREENSHOT_SCALE_HELP,
   screenshotScaleLabel, screenshotScaleLine,
-  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, sizeLine, partialPillSuffix
+  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, sizeLine
 }                                                                   from '../export/strings.js';
-import { CHECK_IDS } from '../core/analyse.js';
 import {
   pairChecks, wcagLine, advancedLine,
-  advancedStatus, pairBadges, statusWord, CHECK_GROUPS, reportChecks
+  advancedStatus, pairBadges, statusWord, CHECK_GROUPS, reportChecks, resultDetail, badgeScope, badgeWord
 }                                                                   from '../export/checks.js';
 
 /**
  * @param {HTMLElement} headerEl
  * @param {string} timestamp
- * @param {{ sentence: string, partial: string|null }} scope  from reportScope(); says exactly what was checked
+ * @param {{ sentence: string }} scope  from reportScope(); says exactly what was checked
  */
 export function renderResultsHeader(headerEl, timestamp, scope) {
   headerEl.innerHTML = '';
@@ -48,13 +47,6 @@ export function renderResultsHeader(headerEl, timestamp, scope) {
   scopeP.textContent = scope.sentence;
 
   headerEl.append(h2, time, scopeP);
-  if (scope.partial) {
-    const partial = document.createElement('p');
-    partial.className   = 'report-partial';
-    partial.setAttribute('role', 'note');
-    partial.textContent = scope.partial;
-    headerEl.append(partial);
-  }
   headerEl.append(disc);
 }
 
@@ -298,10 +290,10 @@ function buildResultLine(report) {
   if (report.hasText && report.colourPairs.length) {
     const badges = document.createElement('span');
     badges.className = 'card-verdict';
-    for (const b of imageBadges(report)) badges.append(badge(b.label, b.status, undefined, b.partial));
+    for (const b of imageBadges(report)) badges.append(badge(b.label, b.status, undefined, b.scope));
     line.append(badges);
   } else {
-    line.append(document.createTextNode(`${verdictBadge(report.verdict)} — ${report.detail}`));
+    line.append(document.createTextNode(`${verdictBadge(report.verdict)} — ${resultDetail(report)}`));
   }
   return line;
 }
@@ -311,17 +303,17 @@ function imageBadges(report) {
   const pairs = report.colourPairs;
   const on    = reportChecks(report);
   const adv   = pairs.map((p) => advancedStatus(p, on));
-  const partial = on.length < CHECK_IDS.length;
   return [
-    { id: 'wcag-aa',  label: 'WCAG AA',  short: 'AA',  status: pairs.every((p) => p.pass) ? 'PASS' : 'FAIL' },
-    { id: 'wcag-aaa', label: 'WCAG AAA', short: 'AAA', status: pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL' },
+    { id: 'wcag-aa',  label: 'WCAG AA',  short: 'AA',  status: pairs.every((p) => p.pass) ? 'PASS' : 'FAIL', scope: badgeScope('wcag-aa', on) },
+    { id: 'wcag-aaa', label: 'WCAG AAA', short: 'AAA', status: pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL', scope: badgeScope('wcag-aaa', on) },
     {
       id: 'advanced', label: 'Advanced Checks', short: 'Advanced',
-      status: adv.includes('FAIL') ? 'FAIL' : adv.includes('WARN') ? 'WARN' : 'PASS'
+      status: adv.includes('FAIL') ? 'FAIL' : adv.includes('WARN') ? 'WARN' : 'PASS',
+      scope: badgeScope('advanced', on)
     }
   ].filter((b) => (b.id === 'advanced'
     ? ['apca', 'cvd', 'vestibular', 'cognitive'].some((id) => on.includes(id))
-    : on.includes(b.id))).map((b) => ({ ...b, partial }));
+    : on.includes(b.id)));
 }
 
 /**
@@ -334,12 +326,12 @@ function fillBadgeCells(wcagCell, advCell, badges) {
   if (wcag.length) {
     const wrap = document.createElement('div');
     wrap.className = 'row-badges';
-    wrap.append(...wcag.map((b) => badge(b.short, b.status, b.label, b.partial)));
+    wrap.append(...wcag.map((b) => badge(b.short, b.status, b.label, b.scope)));
     wcagCell.append(wrap);
   } else {
     wcagCell.textContent = '—';
   }
-  if (adv) advCell.append(badge('', adv.status, 'Advanced checks', adv.partial));
+  if (adv) advCell.append(badge('', adv.status, 'Advanced checks', adv.scope));
   else advCell.textContent = '—';
 }
 
@@ -636,9 +628,9 @@ function pill(text, status) {
  * @param {string} status      PASS | WARN | FAIL
  * @param {string} [fullLabel] Longer label for the accessible name
  */
-function badge(label, status, fullLabel, partial = false) {
-  // A bare Pass on a partial report would read as a full pass: say what it covers.
-  const word = statusWord(status) + (partial && status === 'PASS' ? partialPillSuffix : '');
+function badge(label, status, fullLabel, scope = null) {
+  // A bare Pass on a reduced run would read as a full pass: name the checks it covers.
+  const word = badgeWord({ status, scope });
   const span = pill(label ? `${label} ${word}` : word, status);
   span.classList.add('badge');
   span.setAttribute('aria-label', `${fullLabel || label}: ${word}`);

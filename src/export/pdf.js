@@ -36,12 +36,12 @@ import {
   checkInfoUrl,
   screenshotScaleLine,
   sizeLine,
-  partialPillSuffix,
 } from './strings.js';
 
 import {
   pairChecks,
   wcagLine,
+  badgeWord,
   advancedLine,
   pairBadges,
   statusWord,
@@ -128,7 +128,7 @@ function statusStyle(status) {
   return 'warn';
 }
 
-/** 'PASS (checks run only)' styles as PASS. */
+/** 'PASS: WCAG AA only' styles as PASS. */
 const verdictBase = (word) => (word.startsWith('PASS') ? 'PASS' : word);
 
 function pillCell(status, label = statusWord(status)) {
@@ -251,10 +251,9 @@ async function buildDocument(entries, timestamp) {
   ]);
   doc.moveDown(0.5);
 
-  // ── Scope: exactly what was checked, and a partial-report line when fewer than six ──
+  // ── Scope: exactly what was checked,  ──
   const scope = reportScope(entries);
   addParagraph(doc, scope.sentence, { font: 'Medium', fontSize: 10, fillColor: '#2B3138' }); /* Muted Light --fg */
-  if (scope.partial) addParagraph(doc, scope.partial, { font: 'Medium', fontSize: 10, fillColor: '#4E3C18' }); /* Muted Light --warn */
   doc.moveDown(0.5);
 
   // ── Disclaimer ────────────────────────────────────────────────────────────
@@ -430,7 +429,7 @@ async function buildDocument(entries, timestamp) {
           doc.y = swatchY + 18;
         }
         const badges = pairBadges(pair, on)
-          .map((b) => `${b.short} ${statusWord(b.status)}${b.partial && b.status === 'PASS' ? partialPillSuffix : ''}`)
+          .map((b) => `${b.short} ${badgeWord(b)}`)
           .join('    ');
         addParagraph(doc,
           `${badges}    Background ${pair.bgHex}  ·  Foreground ${pair.fgHex}`,

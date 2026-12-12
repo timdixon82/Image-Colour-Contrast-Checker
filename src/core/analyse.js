@@ -66,7 +66,7 @@ function overallVerdict(p, on = CHECK_IDS) {
 
 /**
  * Whether a pair counts as failing the checks that were run. A full run keeps
- * the original rule (fails AA). A partial run never passes a pair while any
+ * the original rule (fails AA). A reduced run never passes a pair while any
  * check that was run fails: it reads the rolled-up verdict.
  */
 export function pairFails(p, on = CHECK_IDS) {
@@ -175,10 +175,10 @@ function summariseReport(colourPairs, on) {
   const maxCr    = Math.max(...colourPairs.map((p) => p.contrast));
   let detail;
   if (on.length < CHECK_IDS.length) {
-    // Partial run: never imply a full pass. export/checks.js adds which checks ran.
+    // Reduced run: no pass claim here. export/checks.js resultDetail() names the checks.
     detail = failures.length
-      ? `${failures.length}/${colourPairs.length} colour combination(s) fail the checks that were run`
-      : `All ${colourPairs.length} colour combination(s) pass the checks that were run`;
+      ? `${failures.length}/${colourPairs.length} colour combination(s) fail`
+      : `${colourPairs.length} colour combination(s), none fail`;
   } else if (failures.length) {
     const worst = failures[0];
     detail = `${failures.length}/${colourPairs.length} colour combination(s) fail WCAG 2.2 AA — `

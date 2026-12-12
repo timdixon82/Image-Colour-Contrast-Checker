@@ -1,5 +1,5 @@
 /**
- * The overall rule for a partial run: a Fail on any check that is on makes the
+ * The overall rule for a reduced run: a Fail on any check that is on makes the
  * pair FAIL, and a run never passes a pair while a run check fails.
  */
 import { describe, it, expect } from 'vitest';
@@ -23,7 +23,7 @@ const breakers = {
 const subsets = [];
 for (let m = 1; m < (1 << CHECK_IDS.length) - 1; m++) subsets.push(CHECK_IDS.filter((_, i) => m & (1 << i)));
 
-describe('partial runs: a failing check that is on fails the pair', () => {
+describe('reduced runs: a failing check that is on fails the pair', () => {
   for (const id of CHECK_IDS) {
     it(`${id} failing, in every selection of fewer than six checks`, () => {
       for (const on of subsets) {

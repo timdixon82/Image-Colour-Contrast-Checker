@@ -150,16 +150,22 @@ export function scopeSentence(ids, many = false) {
   return `This report checks ${what} for ${checkNames(ids)} only.`;
 }
 
-/** The visible line that marks a report with fewer than six checks. */
-export const partialLine = (n) =>
-  `Partial report: ${n} of ${CHECK_OPTIONS.length} checks were run. This is not a full accessibility check.`;
+/** Names for a pass claim: one check reads "WCAG AA only", two or more read "A and B". */
+export const namesForPass = (ids) => checkNames(ids) + (ids.length === 1 ? ' only' : '');
 
-/** Verdict wording that never implies a full pass when checks were skipped. */
-export const passWithScope = (ids) => `Passes the checks that were run: ${checkNames(ids)}`;
-/** Partial run where some run check did not pass: name each group, never claim a pass that did not happen. */
+/** The scope text after a Pass on a run with fewer than six checks: "Pass: WCAG AA only". */
+export const passNote = (ids) => namesForPass(ids);
+
+/**
+ * Result sentence for a reduced run: which checks pass and which need review,
+ * each named. A pass never appears without the checks it covers.
+ */
 export const splitWithScope = (passed, notPassed) =>
-  [passed.length ? `Passes: ${checkNames(passed)}.` : '', `Needs review: ${checkNames(notPassed)}.`].filter(Boolean).join(' ');
-export const partialPillSuffix = ' (checks run only)';
+  [passed.length ? `Passes: ${namesForPass(passed)}.` : '', notPassed.length ? `Needs review: ${checkNames(notPassed)}.` : '']
+    .filter(Boolean).join(' ');
+
+/** Group summary ending when everything passes: "all pass WCAG AA". */
+export const groupAllPass = (ids) => `all pass ${checkNames(ids)}`;
 
 /** The advanced options control shown before analysis. */
 export const ADV_OPTIONS_SUMMARY = 'Advanced options';
