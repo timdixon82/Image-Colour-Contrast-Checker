@@ -7,3 +7,8 @@
 - [2026-12-11 11:01:08] subagent completed
 - [2026-12-11 11:09:26] subagent completed
 - 2026-12-11: Sean added the screenshot scale choice (Q-ICCC1, answer A), version 0.9.0. Per image, best guess from PNG density and image shape. 629 tests, lint and build pass; checked in Chrome. Not merged.
+- [2026-12-11 11:15:47] subagent completed
+- [2026-12-11 11:18:23] subagent completed
+- [2026-12-11 11:18:24] subagent completed
+- [2026-12-11 11:23:09] subagent completed
+- [2026-12-11 13:49:35] subagent completed

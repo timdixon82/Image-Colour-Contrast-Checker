@@ -1,6 +1,6 @@
 # Brief: fix the large text rule, then mid-range colours
 
-Status: active
+Status: done
 
 Tier: 1
 

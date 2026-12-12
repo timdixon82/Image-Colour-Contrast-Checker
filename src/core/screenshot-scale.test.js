@@ -66,12 +66,12 @@ describe('screenshot scale in analysis', () => {
   it('text that is large at 1x is normal size at 2x', () => {
     const width = 200, height = 80;
     const data = new Uint8ClampedArray(width * height * 4).fill(255);
-    for (const left of [20, 40, 60]) {
+    for (const left of [20, 40, 60, 80]) {
       for (let y = 20; y < 60; y++) {
         for (let x = left; x < left + 8; x++) data.set([136, 136, 136], (y * width + x) * 4);
       }
     }
-    const words = [{ text: 'III', score: 1, bbox: { x: 16, y: 18, w: 56, h: 44 } }];
+    const words = [{ text: 'IIII', score: 1, bbox: { x: 16, y: 18, w: 76, h: 44 } }];
     const pair = (screenshotScale) => analyseImage({ width, height, data }, words, screenshotScale).colourPairs[0];
     expect(pair(1)).toMatchObject({ required: 3, pass: true });
     expect(pair(2)).toMatchObject({ required: 4.5, pass: false });

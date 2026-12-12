@@ -47,21 +47,47 @@ describe('when in doubt, text is normal size', () => {
     }
     return glyphHeight({ width, height, data }, 0, 0, width, height);
   };
-  const tall = (x) => [x, 10, 6, 40];
+  // A glyph of height h standing on the baseline (row 49), 6 px wide.
+  const stand = (x, h) => [x, 50 - h, 6, h];
+  const row = (heights) => heights.map((h, i) => stand(10 + i * 20, h));
 
-  it('three tall glyphs are measured', () => {
-    expect(draw([tall(10), tall(40), tall(70)])).toBe(40);
+  it('four glyphs on a baseline are measured by the third tallest', () => {
+    expect(draw(row([40, 36, 30, 20]))).toBe(30);
   });
 
-  it('fewer than three pieces (an icon, a rule) are not enough', () => {
-    expect(draw([tall(10), tall(40)])).toBe(0);
+  it('fewer than four standing pieces (an icon, a rule) are not enough', () => {
+    expect(draw(row([40, 40, 40]))).toBe(0);
   });
 
-  it('one tall icon beside small glyphs does not make them large', () => {
-    expect(draw([tall(10), [40, 30, 4, 12], [60, 30, 4, 12], [80, 30, 4, 12]])).toBe(12);
+  it('two tall strays (accented capitals, an icon) do not make small glyphs large', () => {
+    expect(draw(row([40, 40, 12, 12, 12, 12]))).toBe(12);
+  });
+
+  it('brackets and descenders hanging below the baseline are not measured', () => {
+    const hanging = [100, 120, 140].map((x) => [x, 25, 6, 30]); // taller than the glyphs, end 5 rows lower
+    expect(draw([...row([14, 14, 14, 14]), ...hanging])).toBe(14);
+  });
+
+  it('pieces running the full height of the box are cut shapes, not glyphs', () => {
+    expect(draw([...row([10, 10, 10, 10]), [100, 0, 6, 60], [120, 0, 6, 60], [140, 0, 6, 60]])).toBe(10);
+  });
+
+  it('letters joined by an underline are one wide piece, not glyphs', () => {
+    expect(draw([...row([10, 10, 10, 10]), [10, 45, 80, 5]])).toBe(0);
+  });
+
+  it('a busy mix of one tall and many small pieces is not text', () => {
+    expect(draw(row([30, 30, 30, 4, 4, 4, 4, 4, 4, 4]))).toBe(0);
   });
 
   it('a blank box measures 0', () => {
     expect(draw([])).toBe(0);
+  });
+});
+
+describe('the large text height', () => {
+  it('is 23 screen pixels of glyph height', () => {
+    expect(thresholdsFor(22.9).isLarge).toBe(false);
+    expect(thresholdsFor(23).isLarge).toBe(true);
   });
 });
