@@ -42,6 +42,8 @@
     .opt .t { display: block; }
     .opt .d { display: block; color: var(--fg-muted); font-size: var(--text-sm); }
     .tag { display: inline-block; font-size: var(--text-xs); font-weight: var(--weight-bold); background: var(--neutral-bg); color: var(--neutral); border: 1px solid var(--border); border-radius: 999px; padding: 0 var(--space-2); margin-left: var(--space-2); }
+    .note { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border: 1px dashed var(--border); background: var(--neutral-bg); color: var(--fg); font-size: var(--text-sm); }
+    .scope { font-size: var(--text-lg); font-weight: var(--weight-bold); margin: 0 0 var(--space-3); }
     .err { color: var(--fail); background: var(--fail-bg); border-left: 4px solid var(--fail); padding: var(--space-2) var(--space-3); margin: var(--space-3) 0 0; font-weight: var(--weight-bold); }
     .err[hidden] { display: none; }
     .actions { margin-top: var(--space-4); }
@@ -58,7 +60,6 @@
     .pill { display: inline-block; font-weight: var(--weight-bold); padding: 0 var(--space-2); border-radius: 999px; border: 1px solid currentcolor; }
     .p-pass { color: var(--pass); background: var(--pass-bg); }
     .p-fail { color: var(--fail); background: var(--fail-bg); }
-    .p-skip { color: var(--neutral); background: var(--neutral-bg); border-style: dashed; }
     pre { background: var(--code-bg); color: var(--fg); font-family: var(--font-mono); font-size: var(--text-sm); padding: var(--space-3) var(--space-4); border-radius: var(--radius); overflow-x: auto; white-space: pre-wrap; margin: 0; }
     .skip-link { z-index: 10; }
     @media (prefers-reduced-motion: no-preference) { details.adv { transition: none; } }
@@ -95,14 +96,14 @@
     <details class="adv" id="adv">
       <summary>
         <span>Advanced options</span>
-        <span class="sel-state" id="sel-state">All checks on, everything included</span>
+        <span class="sel-state" id="sel-state">All checks on</span>
       </summary>
       <div class="adv-body">
-        <p class="hint" style="margin-top: var(--space-3)">Optional. If you leave this closed, every check runs and the report shows everything.</p>
+        <p class="hint" style="margin-top: var(--space-3)">Optional. If you leave this closed, every check runs, or the choices you saved last time apply.</p>
 
         <fieldset aria-describedby="checks-hint">
           <legend>Checks to run</legend>
-          <p class="hint" id="checks-hint">Switching a check off skips it. Skipped checks are named in the report.</p>
+          <p class="hint" id="checks-hint">Switching a check off leaves it out of the report. The top of the report says exactly which checks were run.</p>
           <p class="hint"><strong>WCAG compliance</strong></p>
           <label class="opt"><input type="checkbox" name="check" value="wcag-aa" data-label="WCAG AA" checked><span><span class="t">WCAG AA</span><span class="d">Minimum contrast: 4.5 to 1 for small text, 3 to 1 for large text.</span></span></label>
           <label class="opt"><input type="checkbox" name="check" value="wcag-aaa" data-label="WCAG AAA" checked><span><span class="t">WCAG AAA</span><span class="d">Enhanced contrast: 7 to 1 for small text, 4.5 to 1 for large text.</span></span></label>
@@ -115,25 +116,14 @@
         </fieldset>
 
         <fieldset>
-          <legend>Report contents</legend>
-          <p class="hint">Applies to the on-screen report, the PDF and the Markdown file together. Report sections are a proposal to confirm; see the design notes.</p>
-          <label class="opt"><input type="checkbox" name="section" value="summary" data-label="Summary of results" checked><span><span class="t">Summary of results</span><span class="d">The overall result for each image.</span></span></label>
-          <label class="opt"><input type="checkbox" name="section" value="detail" data-label="Detail for each colour combination" checked><span><span class="t">Detail for each colour combination</span><span class="d">The per-check rows for every pair.</span></span></label>
-          <label class="opt"><input type="checkbox" name="section" value="glossary" data-label="Explanation of the checks" checked><span><span class="t">Explanation of the checks</span><span class="d">The "What the checks mean" text.</span></span></label>
-        </fieldset>
-
-        <fieldset>
-          <legend>Which results to show</legend>
-          <label class="opt"><input type="radio" name="which" value="all" checked><span><span class="t">All colour combinations</span><span class="d">Pass, review and fail.</span></span></label>
-          <label class="opt"><input type="radio" name="which" value="fails"><span><span class="t">Only combinations that fail or need review<span class="tag">Needs new report logic</span></span><span class="d">Passing combinations are counted but not listed.</span></span></label>
-        </fieldset>
-
-        <fieldset>
           <legend>Text size</legend>
           <label class="opt"><input type="radio" name="size" value="auto" checked><span><span class="t">Work out from the image</span><span class="d">Today's behaviour. You can still change a single pair afterwards.</span></span></label>
-          <label class="opt"><input type="radio" name="size" value="small"><span><span class="t">Treat all text as small<span class="tag">Needs small engine change</span></span><span class="d">Uses the stricter thresholds for every pair.</span></span></label>
-          <label class="opt"><input type="radio" name="size" value="large"><span><span class="t">Treat all text as large<span class="tag">Needs small engine change</span></span><span class="d">Uses the relaxed thresholds for every pair.</span></span></label>
+          <label class="opt"><input type="radio" name="size" value="small"><span><span class="t">Treat all text as small</span><span class="d">Uses the stricter thresholds for every pair.</span></span></label>
+          <label class="opt"><input type="radio" name="size" value="large"><span><span class="t">Treat all text as large</span><span class="d">Uses the relaxed thresholds for every pair.</span></span></label>
+          <p class="note"><strong>Mockup note, not product text:</strong> the all small and all large choices need a small engine change (a default size in the analysis step).</p>
         </fieldset>
+
+        <p class="hint" id="remember-note" style="margin-top: var(--space-4)">Your choices are remembered on this device. Only these choices are stored, never your images.</p>
 
         <div class="row actions">
           <button type="button" class="btn secondary" id="select-all">Select all and reset</button>
@@ -149,6 +139,7 @@
     <h3>On-screen report</h3>
     <section aria-labelledby="rep-h" class="card">
       <h4 id="rep-h" style="margin: 0 0 var(--space-3); font-size: var(--text-lg)">Report for sample-banner.png</h4>
+      <p class="scope" id="scope"></p>
       <div class="banner full" id="banner">
         <strong id="banner-title">Full report</strong>
         <span id="banner-text">All 6 checks were run and everything is included.</span>
@@ -164,7 +155,8 @@
     </section>
 
     <h3>Markdown file, first lines</h3>
-    <pre id="md" tabindex="0" aria-label="Markdown header preview"></pre>
+    <pre id="md" tabindex="0" role="region" aria-label="Markdown header preview"></pre>
+    <p class="note"><strong>Mockup note, not product text:</strong> a PDF carries the same scope sentence and banner at the top of its first page. The preview is shown in the page for review only.</p>
   </main>
 
   <script>
@@ -185,28 +177,31 @@
     });
 
     function pill(v) {
-      if (v === 'Not run') return '<span class="pill p-skip">Not run</span>';
       return '<span class="pill ' + (v === 'Pass' ? 'p-pass' : 'p-fail') + '">' + v + '</span>';
+    }
+
+    // Scope sentence. 0: prompt. 1: "X only". 2: "X and Y". 3 or more: "X, Y and Z". All six: "all six checks".
+    function scopeSentence(names, total) {
+      var n = names.length, list;
+      if (n === 0) return 'This report checks the image for nothing. Turn on at least one check.';
+      if (n === total) return 'This report checks the image for all six checks.';
+      if (n === 1) list = names[0] + ' only';
+      else list = names.slice(0, -1).join(', ') + ' and ' + names[n - 1];
+      return 'This report checks the image for ' + list + '.';
     }
 
     function update() {
       var on = $$('input[name=check]:checked').map(function (c) { return c.value; });
       var offNames = CHECKS.filter(function (c) { return on.indexOf(c.id) < 0; }).map(function (c) { return c.name; });
-      var offSections = $$('input[name=section]:not(:checked)').map(function (c) { return c.dataset.label; });
-      var which = $('input[name=which]:checked').value;
+      var onNames = CHECKS.filter(function (c) { return on.indexOf(c.id) >= 0; }).map(function (c) { return c.name; });
       var size = $('input[name=size]:checked').value;
       var n = on.length, total = CHECKS.length;
-      var nonDefault = [];
-      if (offNames.length) nonDefault.push('checks');
-      if (offSections.length) nonDefault.push('sections');
-      if (which !== 'all') nonDefault.push('results');
-      if (size !== 'auto') nonDefault.push('text size');
-      var partial = nonDefault.length > 0;
+      var partial = offNames.length > 0 || size !== 'auto';
 
       var state;
       if (n === 0) state = '0 of 6 checks on. Turn on at least one.';
-      else if (!partial) state = 'All checks on, everything included';
-      else state = (n === total ? 'All 6 checks on' : n + ' of 6 checks on') + (nonDefault.length > (offNames.length ? 1 : 0) ? ', other options changed' : '');
+      else if (!partial) state = 'All checks on';
+      else state = (n === total ? 'All 6 checks on' : n + ' of 6 checks on') + (size !== 'auto' ? ', text size set' : '');
       var el = $('#sel-state');
       el.textContent = state;
       el.className = 'sel-state' + (partial || n === 0 ? ' partial' : '');
@@ -215,16 +210,16 @@
       $('#live').textContent = state;
 
       var parts = [];
-      if (offNames.length) parts.push('Not run: ' + offNames.join(', ') + '.');
-      if (offSections.length) parts.push('Left out of this report: ' + offSections.join(', ') + '.');
-      if (which !== 'all') parts.push('Only combinations that fail or need review are listed.');
+      if (offNames.length) parts.push('Left out: ' + offNames.join(', ') + '.');
       if (size !== 'auto') parts.push('All text was treated as ' + size + '.');
+      var scope = scopeSentence(onNames, total);
+      $('#scope').textContent = scope;
 
       var b = $('#banner');
       if (!partial) {
         b.className = 'banner full';
         $('#banner-title').textContent = 'Full report';
-        $('#banner-text').textContent = 'All 6 checks were run and everything is included.';
+        $('#banner-text').textContent = 'All 6 checks were run.';
       } else {
         b.className = 'banner';
         $('#banner-title').textContent = 'Partial report: ' + n + ' of 6 checks were run. This is not a full accessibility check.';
@@ -233,38 +228,29 @@
 
       // Verdict wording never says "passes" without naming the scope.
       var failsNow = 0;
+      var active = CHECKS.filter(function (c) { return on.indexOf(c.id) >= 0; });
       var rows = SAMPLE.map(function (label, i) {
-        var cells = CHECKS.map(function (c) {
-          var v = i === 0 ? c.a : c.b;
-          return on.indexOf(c.id) < 0 ? 'Not run' : v;
-        });
+        var cells = active.map(function (c) { return i === 0 ? c.a : c.b; });
         var bad = cells.some(function (v) { return v === 'Fail'; });
         if (bad) failsNow++;
-        return { label: label, cells: cells, bad: bad };
+        return { label: label, cells: cells };
       });
-      var shown = which === 'all' ? rows : rows.filter(function (r) { return r.bad; });
-      var scope = n === total ? 'every check' : 'the ' + n + ' checks that were run';
-      $('#verdict').innerHTML = '<strong>Result:</strong> 2 colour combinations. ' + failsNow + (failsNow === 1 ? ' fails' : ' fail') +
-        ' at least one of ' + (n === total ? 'the checks' : scope) + '. ' + (n === total ? '' : 'No result is given for checks that were not run.');
-      if (which !== 'all') $('#verdict').innerHTML += ' ' + (2 - shown.length) + ' passing combination(s) not listed.';
+      var scopeWords = n === total ? 'any of the checks' : 'at least one of the checks that were run';
+      $('#verdict').innerHTML = '<strong>Result:</strong> 2 colour combinations. ' + failsNow + (failsNow === 1 ? ' fails ' : ' fail ') + scopeWords + '.' +
+        (n === total ? '' : ' Checks that were left out give no result.');
 
-      var showDetail = !$('input[value=detail]').checked ? false : true;
       var head = '<tr><th scope="col">Colour combination</th>';
-      if (showDetail) CHECKS.forEach(function (c) { if (on.indexOf(c.id) >= 0 || true) head += '<th scope="col">' + c.name + '</th>'; });
-      head += '</tr>';
-      $('#tbl-head').innerHTML = head;
-      $('#tbl-body').innerHTML = shown.map(function (r) {
-        var h = '<tr><th scope="row">' + r.label + '</th>';
-        if (showDetail) h += r.cells.map(function (v) { return '<td>' + pill(v) + '</td>'; }).join('');
-        return h + '</tr>';
+      active.forEach(function (c) { head += '<th scope="col">' + c.name + '</th>'; });
+      $('#tbl-head').innerHTML = head + '</tr>';
+      $('#tbl-body').innerHTML = rows.map(function (r) {
+        return '<tr><th scope="row">' + r.label + '</th>' + r.cells.map(function (v) { return '<td>' + pill(v) + '</td>'; }).join('') + '</tr>';
       }).join('');
 
       var md = '# Image Colour Contrast Audit\n\n_Generated 2026-12-12 10:30_\n_Generated by [Image Colour Contrast Checker](https://image-colour-contrast-checker.timdixon.net)_\n';
+      md += '\n**' + scope + '**\n';
       if (partial) {
         md += '\n> **Partial report: ' + n + ' of 6 checks were run. This is not a full accessibility check.**\n';
         parts.forEach(function (p) { md += '> ' + p + '\n'; });
-      } else {
-        md += '\n> Full report: all 6 checks were run.\n';
       }
       md += '\n---\n\n> **Automated analysis only.** (existing disclaimer continues)';
       $('#md').textContent = md;
@@ -273,8 +259,8 @@
     $$('input').forEach(function (i) { i.addEventListener('change', update); });
     $('#select-all').addEventListener('click', function () {
       $$('input[type=checkbox]').forEach(function (c) { c.checked = true; });
-      $('input[name=which][value=all]').checked = true;
       $('input[name=size][value=auto]').checked = true;
+      // Real build: also clear the remembered choices from this device.
       update();
     });
     $('#analyse').addEventListener('click', function (e) {
