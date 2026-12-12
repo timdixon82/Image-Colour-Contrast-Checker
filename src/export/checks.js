@@ -9,6 +9,8 @@
  * @module export/checks
  */
 
+import { SIZE_FLIPPED_NOTE } from './strings.js';
+
 /** One-line summary of how many combinations fail or need review. */
 export function overallLine(report) {
   const pairs = report.colourPairs;
@@ -133,12 +135,12 @@ export function pairChecks(p) {
     {
       id: 'wcag-aa', group: 'wcag', label: 'WCAG AA',
       value: `${p.contrast.toFixed(2)}:1`, status: p.pass ? 'PASS' : 'FAIL',
-      detail: `needs ${p.required}:1 for this text size`
+      detail: `needs ${p.required}:1 for this text size` + (p.sizeFlipAa ? SIZE_FLIPPED_NOTE : '')
     },
     {
       id: 'wcag-aaa', group: 'wcag', label: 'WCAG AAA',
       value: `${p.contrast.toFixed(2)}:1`, status: p.passAaa ? 'PASS' : 'FAIL',
-      detail: `needs ${p.requiredAaa}:1 for this text size`
+      detail: `needs ${p.requiredAaa}:1 for this text size` + (p.sizeFlipAaa ? SIZE_FLIPPED_NOTE : '')
     },
     {
       id: 'apca', group: 'advanced', label: 'APCA',

@@ -15,9 +15,9 @@ import {
 } from './ui/report-view.js';
 import { decodeAndResize, bitmapToImageData } from './core/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
-import { analyseImage }               from './core/analyse.js';
+import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
 import { guessScreenshotScale }       from './core/screenshot-scale.js';
-import { screenshotScaleChanged }     from './export/strings.js';
+import { screenshotScaleChanged, sizeChanged } from './export/strings.js';
 import { wcagLine }                   from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
@@ -151,7 +151,8 @@ async function processOne(entry) {
       renderResultsHeader(headerEl, state.batchTimestamp);
       renderThresholdsFooter(thresholdsEl);
     }
-    renderImageCard(cardsEl, entry, changeScreenshotScale);
+    entry.sizeChoices = new Map();
+    renderImageCard(cardsEl, entry, changeScreenshotScale, changePairSize);
     refreshSummary();
   } finally {
     URL.revokeObjectURL(blobUrl);
@@ -164,9 +165,23 @@ function changeScreenshotScale(entry, screenshotScale) {
   const imageData = entry.sourceCanvas.getContext('2d').getImageData(0, 0, width, height);
   entry.screenshotScale = screenshotScale;
   entry.report = analyseImage(imageData, entry.detections, entry.resizeScale * screenshotScale);
+  // Keep sizes the user set by hand for pairs that are still there.
+  for (const p of entry.report.colourPairs ?? []) {
+    const choice = entry.sizeChoices.get(sizeKey(p));
+    if (choice) setPairSize(entry.report, p, choice, entry.resizeScale * screenshotScale);
+  }
   refreshSummary();
   document.getElementById('app-status').textContent =
     screenshotScaleChanged(entry.filename, screenshotScale, wcagLine(entry.report));
+}
+
+// Judges one colour pair as large or small text by the user's choice; session only.
+function changePairSize(entry, pair, choice) {
+  setPairSize(entry.report, pair, choice, entry.resizeScale * entry.screenshotScale);
+  entry.sizeChoices.set(sizeKey(pair), choice);
+  refreshSummary();
+  document.getElementById('app-status').textContent =
+    sizeChanged(pair.bgHex, pair.fgHex, choice, wcagLine(entry.report));
 }
 
 function htmlCanvasFrom(maybeOffscreen) {

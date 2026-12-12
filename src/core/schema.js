@@ -71,6 +71,12 @@
  * @property {number}   required    AA threshold used (3 or 4.5)
  * @property {boolean}  passAaa     Meets WCAG 2.2 AAA threshold
  * @property {number}   requiredAaa AAA threshold used (4.5 or 7)
+ * @property {boolean}  detectedLarge  The detected size class: true when judged large text
+ * @property {'detected'|'large'|'small'} sizeChoice  Text size set by the user for this pair
+ *                                  ('detected' = no choice made). `required`, `requiredAaa`,
+ *                                  `pass`, `passAaa` and the checks follow the choice
+ * @property {boolean}  sizeFlipAa   The choice turns a detected-size AA fail into a pass
+ * @property {boolean}  sizeFlipAaa  The choice turns a detected-size AAA fail into a pass
  * @property {string[]} examples    Sample words from this pair
  * @property {BBox[]}   bboxes      All bboxes that belong to this pair
  * @property {{deuteranopia:CvdContrast,protanopia:CvdContrast,tritanopia:CvdContrast}} cvd

@@ -35,6 +35,7 @@ import {
   VESTIBULAR_CHECKER_FULL_LABEL,
   checkInfoUrl,
   screenshotScaleLine,
+  sizeLine,
 } from './strings.js';
 
 import {
@@ -421,6 +422,8 @@ async function buildDocument(entries, timestamp) {
           `${badges}    Background ${pair.bgHex}  ·  Foreground ${pair.fgHex}`,
           { font: 'Regular', fontSize: 10, fillColor: '#2B3138' }
         );
+
+        addParagraph(doc, sizeLine(pair), { font: 'Regular', fontSize: 9, fillColor: '#2B3138' });
 
         // 1.9.2 Examples + links (with working hyperlinks)
         const webaim = `https://webaim.org/resources/contrastchecker/?fcolor=${pair.fgHex.slice(1)}&bcolor=${pair.bgHex.slice(1)}`;

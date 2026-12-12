@@ -38,6 +38,29 @@ export const screenshotScaleLine = (scale) =>
 export const screenshotScaleChanged = (filename, scale, summary) =>
   `Screenshot scale for ${filename} is now ${scale}x. Results updated. ${summary}`;
 
+/** The per-pair text size control, the note beside it, and the lines reports print. */
+export const SIZE_CHOICES = [
+  { value: 'detected', label: 'Use detected size' },
+  { value: 'large',    label: 'Large text' },
+  { value: 'small',    label: 'Small text' }
+];
+export const sizeControlLabel = (bgHex, fgHex) => `Text size for background ${bgHex}, foreground ${fgHex}`;
+export const sizeDetectedNow = (large) => `Detected from the image: ${large ? 'large' : 'small'} text.`;
+export const SIZE_NOTE =
+  'The size comes from OCR (text recognition) on the image and may be wrong. '
+  + 'If you know the real font size, set it here: 24 px or bigger counts as large text '
+  + '(18.66 px or bigger if bold). '
+  + 'Your choice applies to every text item in this colour pair, which may hold several.';
+const sizeWord = (large) => (large ? 'large' : 'small');
+/** The line every report prints for one colour pair. */
+export const sizeLine = (p) => (p.sizeChoice === 'large' || p.sizeChoice === 'small')
+  ? `Text size set by you: ${p.sizeChoice} (detected: ${sizeWord(p.detectedLarge)})`
+  : `Text size: detected from the image (${sizeWord(p.detectedLarge)})`;
+export const SIZE_FLIPPED_NOTE =
+  ' This pass depends on the text size you set; it fails at the detected size.';
+export const sizeChanged = (bgHex, fgHex, choice, summary) =>
+  `Text size for background ${bgHex}, foreground ${fgHex} is now ${choice === 'detected' ? 'the detected size' : choice + ' text'}. Results updated. ${summary}`;
+
 /**
  * Colour-vision deficiencies simulated for every image, in display order.
  * Shared by the web report, PDF and Markdown so the labels stay in sync.

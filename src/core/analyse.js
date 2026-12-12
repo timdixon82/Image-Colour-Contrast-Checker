@@ -45,29 +45,86 @@ function overallVerdict(p) {
  */
 function annotatePairs(pairs, scale) {
   for (const p of pairs) {
-    const cvd = {};
-    let risk = false;
-    for (const type of CVD_DICHROMACIES) {
-      const sim  = cvdPairContrast(p.fgHex, p.bgHex, type);
-      const pass = sim.contrast >= p.required;
-      cvd[type]  = { fgHex: sim.fgHex, bgHex: sim.bgHex, contrast: sim.contrast, pass };
-      if (p.pass && !pass) risk = true;
-    }
-    p.cvd     = cvd;
-    p.cvdRisk = risk;
-
-    p.apca       = apcaResult(p.fgHex, p.bgHex);
-    p.vestibular = vestibularResult(p.fgHex, p.bgHex);
-    const heightPx = p.bboxes.length ? Math.min(...p.bboxes.map((b) => b.h)) / scale : 0;
-    p.cognitive  = cognitiveResult({
-      contrast: p.contrast,
-      passAA:   p.pass,
-      heightPx,
-      apcaLc:   p.apca.lc,
-      maxSat:   p.vestibular.maxSat
-    });
-    p.overall = overallVerdict(p);
+    p.detectedLarge = p.required === thresholdsFor(Infinity).required;
+    p.sizeChoice    = 'detected';
+    p.sizeFlipAa    = false;
+    p.sizeFlipAaa   = false;
+    annotatePair(p, scale);
   }
+}
+
+/** Fill every per-pair check from the pair's current thresholds. */
+function annotatePair(p, scale) {
+  const cvd = {};
+  let risk = false;
+  for (const type of CVD_DICHROMACIES) {
+    const sim  = cvdPairContrast(p.fgHex, p.bgHex, type);
+    const pass = sim.contrast >= p.required;
+    cvd[type]  = { fgHex: sim.fgHex, bgHex: sim.bgHex, contrast: sim.contrast, pass };
+    if (p.pass && !pass) risk = true;
+  }
+  p.cvd     = cvd;
+  p.cvdRisk = risk;
+
+  p.apca       = apcaResult(p.fgHex, p.bgHex);
+  p.vestibular = vestibularResult(p.fgHex, p.bgHex);
+  const heightPx = p.bboxes.length ? Math.min(...p.bboxes.map((b) => b.h)) / scale : 0;
+  p.cognitive  = cognitiveResult({
+    contrast: p.contrast,
+    passAA:   p.pass,
+    heightPx,
+    apcaLc:   p.apca.lc,
+    maxSat:   p.vestibular.maxSat
+  });
+  p.overall = overallVerdict(p);
+}
+
+/**
+ * Set whether one pair is judged as large or small text, by hand. Only the
+ * thresholds change: colours and contrast are untouched. Every check that uses
+ * a threshold is recomputed, then the report's roll-up is refreshed.
+ * `sizeFlipAa` / `sizeFlipAaa` are true when the choice turns a detected-size fail into a pass.
+ *
+ * @param {import('./schema.js').ReportData}  report
+ * @param {import('./schema.js').ColourPair}  pair    one of report.colourPairs
+ * @param {'detected'|'large'|'small'}        choice
+ * @param {number} scale  image pixels per screen pixel (as for analyseImage)
+ */
+export function setPairSize(report, pair, choice, scale = 1) {
+  const large = choice === 'detected' ? pair.detectedLarge : choice === 'large';
+  const t = thresholdsFor(large ? Infinity : 0);
+  const d = thresholdsFor(pair.detectedLarge ? Infinity : 0);
+  pair.sizeChoice  = choice;
+  pair.required    = t.required;
+  pair.requiredAaa = t.requiredAaa;
+  pair.pass        = pair.contrast >= t.required;
+  pair.passAaa     = pair.contrast >= t.requiredAaa;
+  pair.sizeFlipAa  = pair.pass && pair.contrast < d.required;
+  pair.sizeFlipAaa = pair.passAaa && pair.contrast < d.requiredAaa;
+  annotatePair(pair, scale);
+  Object.assign(report, summariseReport(report.colourPairs));
+}
+
+/** Key that identifies a pair across re-analysis, for keeping hand-set sizes. */
+export const sizeKey = (p) => `${p.fgHex}|${p.bgHex}|${p.detectedLarge}`;
+
+/** Verdict, flag and detail sentence for a set of annotated pairs. */
+function summariseReport(colourPairs) {
+  const failures = colourPairs.filter((p) => !p.pass);
+  const verdict  = failures.length ? 'FAIL' : 'PASS';
+  const minCr    = Math.min(...colourPairs.map((p) => p.contrast));
+  const maxCr    = Math.max(...colourPairs.map((p) => p.contrast));
+  let detail;
+  if (failures.length) {
+    const worst = failures[0];
+    detail = `${failures.length}/${colourPairs.length} colour combination(s) fail WCAG 2.2 AA — `
+           + `worst: ${worst.fgHex} on ${worst.bgHex} `
+           + `at ${worst.contrast.toFixed(1)}:1 (required ${worst.required}:1)`;
+  } else {
+    detail = `All ${colourPairs.length} colour combination(s) pass `
+           + `(range ${minCr.toFixed(1)}–${maxCr.toFixed(1)}:1)`;
+  }
+  return { verdict, flag: verdict === 'FAIL', detail };
 }
 
 // ── OCR filter ───────────────────────────────────────────────────────────────
@@ -223,25 +280,9 @@ export function analyseImage(imageData, ocrDetections, scale = 1) {
 
   const colourPairs = buildColourPairs(findings);
   annotatePairs(colourPairs, scale);
-  const failures    = colourPairs.filter((p) => !p.pass);
-  const verdict     = failures.length ? 'FAIL' : 'PASS';
-  const minCr       = colourPairs[0].contrast;
-  const maxCr       = colourPairs[colourPairs.length - 1].contrast;
-
-  let detail;
-  if (failures.length) {
-    const worst = failures[0];
-    detail = `${failures.length}/${colourPairs.length} colour combination(s) fail WCAG 2.2 AA — `
-           + `worst: ${worst.fgHex} on ${worst.bgHex} `
-           + `at ${worst.contrast.toFixed(1)}:1 (required ${worst.required}:1)`;
-  } else {
-    detail = `All ${colourPairs.length} colour combination(s) pass `
-           + `(range ${minCr.toFixed(1)}–${maxCr.toFixed(1)}:1)`;
-  }
 
   return {
     hasText: true, colourPairs,
-    verdict, flag: verdict === 'FAIL',
-    detail
+    ...summariseReport(colourPairs)
   };
 }
