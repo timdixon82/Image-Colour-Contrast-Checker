@@ -109,6 +109,47 @@ describe('partial runs count only the checks that were run', () => {
   });
 });
 
+// #727272 on white: 4.83:1, so AA passes and AAA fails.
+function g727272(checks) {
+  const width = 120, height = 60;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  for (const left of [20, 40, 60]) {
+    for (let y = 20; y < 34; y++) for (let x = left; x < left + 8; x++) data.set([114, 114, 114], (y * width + x) * 4);
+  }
+  return analyseImage({ width, height, data }, [{ text: 'III', score: 1, bbox: { x: 16, y: 18, w: 56, h: 18 } }], 1, checks);
+}
+
+describe('partial run wording: pass is never overclaimed', () => {
+  it('AA pass and AAA fail names what passed and what needs review', () => {
+    const report = g727272(['wcag-aa', 'wcag-aaa']);
+    expect(report.colourPairs[0].pass).toBe(true);
+    expect(report.colourPairs[0].passAaa).toBe(false);
+    expect(verdictWord(report)).toBe('PASS (checks run only)');
+    const detail = resultDetail(report);
+    expect(detail).toBe('Passes: WCAG AA. Needs review: WCAG AAA. (1 colour combination)');
+    expect(detail).not.toMatch(/Passes the checks that were run/);
+  });
+  it('every pair badge in Markdown and PDF text says checks run only on a pass', async () => {
+    const report = g727272(['wcag-aa']);
+    expect(pairBadges(report.colourPairs[0], report.checks)[0].partial).toBe(true);
+    const md = buildMarkdown([entryFor(report)], 'now');
+    expect(md).toContain('[AA PASS (checks run only)]');
+    expect(md).not.toContain('[AA PASS]');
+    const both = buildMarkdown([entryFor(g727272(['wcag-aa', 'wcag-aaa']))], 'now');
+    expect(both).toContain('Passes: WCAG AA. Needs review: WCAG AAA.');
+    expect(both).toContain('[AA PASS (checks run only)]');
+    expect(both).toContain('[AAA FAIL]');
+    expect(await buildPdf([entryFor(g727272(['wcag-aa', 'wcag-aaa']))], 'now')).toBeTruthy();
+  });
+  it('a full run keeps the original wording and plain badges', () => {
+    const report = g727272();
+    expect(resultDetail(report)).toBe(report.detail);
+    const md = buildMarkdown([entryFor(report)], 'now');
+    expect(md).toContain('[AA PASS]');
+    expect(md).not.toContain('checks run only');
+  });
+});
+
 describe('exports', () => {
   it('markdown opens with the scope and a partial line, and leaves out switched-off checks', () => {
     const report = greyReport(['wcag-aa', 'apca']);

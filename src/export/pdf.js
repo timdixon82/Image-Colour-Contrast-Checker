@@ -36,6 +36,7 @@ import {
   checkInfoUrl,
   screenshotScaleLine,
   sizeLine,
+  partialPillSuffix,
 } from './strings.js';
 
 import {
@@ -429,7 +430,7 @@ async function buildDocument(entries, timestamp) {
           doc.y = swatchY + 18;
         }
         const badges = pairBadges(pair, on)
-          .map((b) => `${b.short} ${statusWord(b.status)}`)
+          .map((b) => `${b.short} ${statusWord(b.status)}${b.partial && b.status === 'PASS' ? partialPillSuffix : ''}`)
           .join('    ');
         addParagraph(doc,
           `${badges}    Background ${pair.bgHex}  ·  Foreground ${pair.fgHex}`,

@@ -11,7 +11,7 @@
 
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
-  sizeFlippedNote, scopeSentence, partialLine, passWithScope, checkNames, partialPillSuffix
+  sizeFlippedNote, scopeSentence, partialLine, passWithScope, splitWithScope, checkNames, partialPillSuffix
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -45,9 +45,21 @@ export function resultDetail(report) {
   const n    = report.colourPairs.length;
   const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
   const pairsWord = `colour combination${n === 1 ? '' : 's'}`;
-  return fail
-    ? `${fail} of ${n} ${pairsWord} fail the checks that were run: ${checkNames(ids)}`
+  if (fail) return `${fail} of ${n} ${pairsWord} fail the checks that were run: ${checkNames(ids)}`;
+  // The verdict is decided by AA, so a run check can still be short of a pass: name it.
+  const passed    = ids.filter((id) => report.colourPairs.every((p) => checkPassed(p, id)));
+  const notPassed = ids.filter((id) => !passed.includes(id));
+  return notPassed.length
+    ? `${splitWithScope(passed, notPassed)} (${n} ${pairsWord})`
     : `${passWithScope(ids)} (${n} ${pairsWord})`;
+}
+
+/** True when one pair passes one check cleanly (a Review or Fail is not a pass). */
+function checkPassed(p, id) {
+  if (id === 'wcag-aa') return p.pass;
+  if (id === 'wcag-aaa') return p.passAaa;
+  const status = id === 'cvd' ? cvdStatus(p) : p[id === 'apca' ? 'apca' : id].status;
+  return severity(status) === 0;
 }
 
 /** The verdict word for a pill: PASS becomes "PASS (checks run only)" on a partial report. */

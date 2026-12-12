@@ -8,7 +8,7 @@
 import {
   APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
   vestibularCheckerUrl,
-  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine, sizeLine
+  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine, sizeLine, partialPillSuffix
 } from './strings.js';
 import {
   pairChecks, wcagLine, advancedLine, pairBadges, statusWord, CHECK_GROUPS,
@@ -136,7 +136,7 @@ export function buildMarkdown(entries, timestamp) {
         const webaim = `https://webaim.org/resources/contrastchecker/?fcolor=${p.fgHex.slice(1)}&bcolor=${p.bgHex.slice(1)}`;
         // Inside <summary>, markdown is not processed by any parser — use plain HTML.
         // <strong> for bold badges, <code> for hex values (backticks are literal here).
-        const badges = pairBadges(p, on).map((b) => `[${b.short} ${statusWord(b.status).toUpperCase()}]`).join(' · ');
+        const badges = pairBadges(p, on).map((b) => `[${b.short} ${statusWord(b.status).toUpperCase()}${b.partial && b.status === 'PASS' ? partialPillSuffix : ''}]`).join(' · ');
 
         // Swatch is embedded inline in the summary so the colours are visible
         // without expanding the block. height="14" keeps it flush with the text.

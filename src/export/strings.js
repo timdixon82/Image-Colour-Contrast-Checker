@@ -156,6 +156,9 @@ export const partialLine = (n) =>
 
 /** Verdict wording that never implies a full pass when checks were skipped. */
 export const passWithScope = (ids) => `Passes the checks that were run: ${checkNames(ids)}`;
+/** Partial run where some run check did not pass: name each group, never claim a pass that did not happen. */
+export const splitWithScope = (passed, notPassed) =>
+  [passed.length ? `Passes: ${checkNames(passed)}.` : '', `Needs review: ${checkNames(notPassed)}.`].filter(Boolean).join(' ');
 export const partialPillSuffix = ' (checks run only)';
 
 /** The advanced options control shown before analysis. */
