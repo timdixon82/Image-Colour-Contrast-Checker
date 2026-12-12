@@ -5,6 +5,7 @@ import './styles.css';
 import { version }                    from '../package.json';
 import { preloadModels }              from './preloader.js';
 import { initDropzone }               from './ui/dropzone.js';
+import { initCheckOptions }           from './ui/check-options.js';
 import { createQueueRow, setRowStage } from './ui/progress.js';
 import {
   renderResultsHeader,
@@ -18,7 +19,7 @@ import { decodeAndResize, bitmapToImageData } from './core/image.js';
 import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
 import { guessScreenshotScale }       from './core/screenshot-scale.js';
 import { screenshotScaleChanged, sizeChanged } from './export/strings.js';
-import { wcagLine }                   from './export/checks.js';
+import { wcagLine, overallLine, reportScope } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
 
@@ -56,8 +57,12 @@ const state = {
   queue:          [],
   entries:        new Map(),
   busy:           false,
-  batchTimestamp: null
+  batchTimestamp: null,
+  batchChecks:    null
 };
+
+// ── Advanced options: which checks to run ────────────────────────────────────
+const checkOptions = initCheckOptions(document.getElementById('advanced-options'));
 
 // ── OCR warm-up ───────────────────────────────────────────────────────────────
 // Loads the OCR module and initialises its model session. Idempotent: the
@@ -82,6 +87,8 @@ function uuid() {
 async function handleFiles(files) {
   state.busy           = true;
   state.batchTimestamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  // One selection for the whole batch, so every export says the same thing.
+  if (!state.queue.some((id) => state.entries.get(id)?.report)) state.batchChecks = checkOptions.get();
 
   landing.hidden    = false;
   processing.hidden = false;
@@ -142,13 +149,12 @@ async function processOne(entry) {
     entry.detections = await runOcrOnUrl(blobUrl);
 
     setRowStage(entry.row, 'analysing');
-    entry.report = analyseImage(imageData, entry.detections, scale * entry.screenshotScale);
+    entry.report = analyseImage(imageData, entry.detections, scale * entry.screenshotScale, state.batchChecks);
 
     setRowStage(entry.row, 'done');
 
     if (results.hidden) {
       results.hidden = false;
-      renderResultsHeader(headerEl, state.batchTimestamp);
       renderThresholdsFooter(thresholdsEl);
     }
     entry.sizeChoices = new Map();
@@ -164,7 +170,7 @@ function changeScreenshotScale(entry, screenshotScale) {
   const { width, height } = entry.sourceCanvas;
   const imageData = entry.sourceCanvas.getContext('2d').getImageData(0, 0, width, height);
   entry.screenshotScale = screenshotScale;
-  entry.report = analyseImage(imageData, entry.detections, entry.resizeScale * screenshotScale);
+  entry.report = analyseImage(imageData, entry.detections, entry.resizeScale * screenshotScale, state.batchChecks);
   // Keep sizes the user set by hand for pairs that are still there.
   for (const p of entry.report.colourPairs ?? []) {
     const choice = entry.sizeChoices.get(sizeKey(p));
@@ -172,7 +178,7 @@ function changeScreenshotScale(entry, screenshotScale) {
   }
   refreshSummary();
   document.getElementById('app-status').textContent =
-    screenshotScaleChanged(entry.filename, screenshotScale, wcagLine(entry.report));
+    screenshotScaleChanged(entry.filename, screenshotScale, wcagLine(entry.report) || overallLine(entry.report));
 }
 
 // Judges one colour pair as large or small text by the user's choice; session only.
@@ -183,7 +189,7 @@ function changePairSize(entry, pair, choice) {
   else entry.sizeChoices.set(sizeKey(pair), pair.sizeChoice);
   refreshSummary();
   document.getElementById('app-status').textContent =
-    sizeChanged(pair, wcagLine(entry.report));
+    sizeChanged(pair, wcagLine(entry.report) || overallLine(entry.report));
 }
 
 function htmlCanvasFrom(maybeOffscreen) {
@@ -209,6 +215,9 @@ function refreshSummary() {
     items.push(summaryItemFromEntry(e, e.sourceCanvas));
   }
   renderSummary(summaryEl, items);
+  // The scope statement names exactly the checks that were run, for one or many images.
+  const scope = reportScope(state.queue.map((id) => state.entries.get(id)).filter((e) => e?.report));
+  renderResultsHeader(headerEl, state.batchTimestamp, scope);
 }
 
 function finishBatch() {
@@ -272,6 +281,7 @@ resetBtn.addEventListener('click', () => {
   state.entries.clear();
   state.busy           = false;
   state.batchTimestamp = null;
+  state.batchChecks    = null;
   cardsEl.innerHTML    = '';
   summaryEl.innerHTML  = '';
   thresholdsEl.innerHTML = '';
@@ -349,4 +359,8 @@ preloadModels(({ pct, label, fileIndex, fileCount, done }) => {
   }
 });
 
-initDropzone({ dropzoneEl, inputEl, chooseBtn, onFiles: handleFiles });
+initDropzone({
+  dropzoneEl, inputEl, chooseBtn, onFiles: handleFiles,
+  canStart:  () => checkOptions.get().length > 0,
+  onBlocked: () => checkOptions.blocked()
+});

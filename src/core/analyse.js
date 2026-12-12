@@ -22,16 +22,55 @@ import { apcaResult, vestibularResult, cognitiveResult } from './perceptual.js';
 // unmodified one.
 const CVD_DICHROMACIES = ['deuteranopia', 'protanopia', 'tritanopia'];
 
-/** Roll the individual checks of one pair into a single PASS/WARN/FAIL. */
-function overallVerdict(p) {
-  if (!p.pass || p.apca.status === 'FAIL' || p.vestibular.status === 'HIGH' || p.cognitive.status === 'FAIL')
+/**
+ * The six checks, in display order. The ids match pairChecks() in
+ * export/checks.js (a test guards that). A report only counts the checks listed
+ * in its `checks` field; the default is all six.
+ */
+export const CHECK_IDS = ['wcag-aa', 'wcag-aaa', 'apca', 'cvd', 'vestibular', 'cognitive'];
+
+/** Keeps only known check ids, once each, in display order. Anything else is dropped. */
+export function normaliseChecks(list) {
+  const set = new Set(Array.isArray(list) ? list : []);
+  return CHECK_IDS.filter((id) => set.has(id));
+}
+
+/** Worst-of colour-vision verdict for one pair: a Fail row, a Review row (risk) or a Pass. */
+export function cvdStatus(p) {
+  if (CVD_DICHROMACIES.every((k) => p.cvd[k].pass)) return 'PASS';
+  return p.cvdRisk ? 'WARN' : 'FAIL';
+}
+
+/**
+ * Roll the checks that were run for one pair into a single PASS/WARN/FAIL. This
+ * is the one place that decides it; every consumer reads p.overall or pairFails.
+ * Rule: a Fail on any check that is on makes the pair FAIL. With all six on this
+ * matches the original rule (AAA never decides it). If AA is off but AAA is on,
+ * a failing AAA counts as a FAIL so the verdict is not empty.
+ */
+function overallVerdict(p, on = CHECK_IDS) {
+  const has = (id) => on.includes(id);
+  if ((has('wcag-aa') && !p.pass) || (!has('wcag-aa') && has('wcag-aaa') && !p.passAaa)
+    || (has('apca') && p.apca.status === 'FAIL') || (has('vestibular') && p.vestibular.status === 'HIGH')
+    || (has('cognitive') && p.cognitive.status === 'FAIL') || (has('cvd') && cvdStatus(p) === 'FAIL'))
     return 'FAIL';
   // 'HARSH' is not a FAIL but it is worth a review, so it raises the verdict
   // to WARN here to match the warning severity assigned by advancedStatus in
   // checks.js, keeping the top-level overall field consistent with the detail panel.
-  if (p.apca.status === 'WARN' || p.vestibular.status === 'WARN' || p.cognitive.status === 'WARN' || p.cognitive.status === 'HARSH' || p.cvdRisk)
+  if ((has('apca') && p.apca.status === 'WARN') || (has('vestibular') && p.vestibular.status === 'WARN')
+    || (has('cognitive') && (p.cognitive.status === 'WARN' || p.cognitive.status === 'HARSH'))
+    || (has('cvd') && cvdStatus(p) === 'WARN'))
     return 'WARN';
   return 'PASS';
+}
+
+/**
+ * Whether a pair counts as failing the checks that were run. A full run keeps
+ * the original rule (fails AA). A reduced run never passes a pair while any
+ * check that was run fails: it reads the rolled-up verdict.
+ */
+export function pairFails(p, on = CHECK_IDS) {
+  return on.length >= CHECK_IDS.length ? !p.pass : overallVerdict(p, on) === 'FAIL';
 }
 
 /**
@@ -43,13 +82,13 @@ function overallVerdict(p) {
  * @param {import('./schema.js').ColourPair[]} pairs
  * @param {number} scale  image pixels per screen pixel (see analyseImage)
  */
-function annotatePairs(pairs, scale) {
+function annotatePairs(pairs, scale, on) {
   for (const p of pairs) {
     p.detectedLarge = p.required === thresholdsFor(Infinity).required;
     p.sizeChoice    = 'detected';
     p.sizeFlipAa    = false;
     p.sizeFlipAaa   = false;
-    annotatePair(p, scale);
+    annotatePair(p, scale, on);
   }
 }
 
@@ -79,7 +118,7 @@ function sizeChecks(p, apca, maxSat, heightPx, large) {
  * had returned that size. APCA and vestibular do not depend on size. The
  * `sizeFlip*` flags mark a result that passes only because of the choice.
  */
-function annotatePair(p, scale) {
+function annotatePair(p, scale, on) {
   const large = p.sizeChoice === 'detected' ? p.detectedLarge : p.sizeChoice === 'large';
   const t = thresholdsFor(large ? Infinity : 0);
   p.required    = t.required;
@@ -103,7 +142,7 @@ function annotatePair(p, scale) {
   p.sizeFlipAaa       = p.passAaa && p.contrast < d.requiredAaa;
   p.sizeFlipCvd       = differs && allPass(now) && !allPass(was);
   p.sizeFlipCognitive = differs && was.cognitive.status === 'FAIL' && now.cognitive.status !== 'FAIL';
-  p.overall = overallVerdict(p);
+  p.overall = overallVerdict(p, on);
 }
 
 /**
@@ -120,21 +159,27 @@ function annotatePair(p, scale) {
 export function setPairSize(report, pair, choice, scale = 1) {
   const large = choice === 'detected' ? pair.detectedLarge : choice === 'large';
   pair.sizeChoice = large === pair.detectedLarge ? 'detected' : choice;
-  annotatePair(pair, scale);
-  Object.assign(report, summariseReport(report.colourPairs));
+  const on = report.checks ?? CHECK_IDS;
+  annotatePair(pair, scale, on);
+  Object.assign(report, summariseReport(report.colourPairs, on));
 }
 
 /** Key that identifies a pair across re-analysis, for keeping hand-set sizes. */
 export const sizeKey = (p) => `${p.fgHex}|${p.bgHex}|${p.detectedLarge}`;
 
 /** Verdict, flag and detail sentence for a set of annotated pairs. */
-function summariseReport(colourPairs) {
-  const failures = colourPairs.filter((p) => !p.pass);
+function summariseReport(colourPairs, on) {
+  const failures = colourPairs.filter((p) => pairFails(p, on));
   const verdict  = failures.length ? 'FAIL' : 'PASS';
   const minCr    = Math.min(...colourPairs.map((p) => p.contrast));
   const maxCr    = Math.max(...colourPairs.map((p) => p.contrast));
   let detail;
-  if (failures.length) {
+  if (on.length < CHECK_IDS.length) {
+    // Reduced run: no pass claim here. export/checks.js resultDetail() names the checks.
+    detail = failures.length
+      ? `${failures.length}/${colourPairs.length} colour combination(s) fail`
+      : `${colourPairs.length} colour combination(s), none fail`;
+  } else if (failures.length) {
     const worst = failures[0];
     detail = `${failures.length}/${colourPairs.length} colour combination(s) fail WCAG 2.2 AA — `
            + `worst: ${worst.fgHex} on ${worst.bgHex} `
@@ -253,14 +298,16 @@ export function buildColourPairs(findings, threshold = 25) {
  * @param {import('./schema.js').OcrWord[]}    ocrDetections Raw OCR output from any adapter
  * @param {number}                             [scale=1]     imageData pixels per screen
  *   pixel: the resize factor from the original image, times the screenshot scale.
+ * @param {string[]}                           [checks]      Which of CHECK_IDS to run; default all six.
  * @returns {import('./schema.js').ReportData}
  */
-export function analyseImage(imageData, ocrDetections, scale = 1) {
+export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK_IDS) {
+  const on = normaliseChecks(checks);
   const words = splitWordsAtGaps(imageData, filterOcrDetections(ocrDetections || []));
 
   if (words.length === 0) {
     return {
-      hasText: false, colourPairs: [],
+      hasText: false, colourPairs: [], checks: on,
       verdict: 'NO_TEXT', flag: false,
       detail: 'No text detected by OCR'
     };
@@ -291,17 +338,17 @@ export function analyseImage(imageData, ocrDetections, scale = 1) {
 
   if (findings.length === 0) {
     return {
-      hasText: false, colourPairs: [],
+      hasText: false, colourPairs: [], checks: on,
       verdict: 'NO_TEXT', flag: false,
       detail: 'No text detected by OCR'
     };
   }
 
   const colourPairs = buildColourPairs(findings);
-  annotatePairs(colourPairs, scale);
+  annotatePairs(colourPairs, scale, on);
 
   return {
-    hasText: true, colourPairs,
-    ...summariseReport(colourPairs)
+    hasText: true, colourPairs, checks: on,
+    ...summariseReport(colourPairs, on)
   };
 }

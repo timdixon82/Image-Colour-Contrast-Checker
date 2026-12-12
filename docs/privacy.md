@@ -14,7 +14,10 @@ Nothing. Images are decoded client-side using `createImageBitmap`, processed ent
 
 ### LocalStorage
 
-One value: the colour theme preference (`td-theme`, set to `'light'` or `'dark'`). This is not personal data.
+Up to two small values, neither of which is personal data:
+
+- The colour theme preference (`td-theme`, set to `'light'` or `'dark'`).
+- Your choice of checks to run (`iccc-checks`, a list of check names such as `["wcag-aa","apca"]`). It is only stored when the choice is not all six checks, and it never holds images or results.
 
 ### Analytics
 

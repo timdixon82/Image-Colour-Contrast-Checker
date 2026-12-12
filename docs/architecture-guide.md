@@ -39,6 +39,7 @@ src/
     dropzone.js    Drag-drop and file-picker
     progress.js    Queue row progress badges
     report-view.js DOM report renderer (summary table + image cards)
+    check-options.js  The "Advanced options" control: which of the six checks run
 
   preloader.js     Model download progress (app-level, not shareable)
   main.js          Orchestration only — wires modules together, no logic
@@ -86,8 +87,10 @@ ColourPair      { fgHex, bgHex, contrast, pass, required,
                   The `sizeFlip*` flags mark a result that passes only because
                   of the choice.
 
-ReportData      { hasText, colourPairs[], verdict, flag, detail }
-                — the complete analysis result for one image
+ReportData      { hasText, colourPairs[], verdict, flag, detail, checks[] }
+                — the complete analysis result for one image. `checks` lists the
+                  check ids that were run (CHECK_IDS in core/analyse.js); a report
+                  without it ran all six.
 
 PairAsset       { pair, swatchDataUrl, clipDataUrl? }
                 — canvas assets built during DOM rendering
@@ -174,6 +177,14 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 - `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional — it means the export modules can run after rendering without re-drawing anything.
 - `summaryItemFromEntry()` extracts the data `renderSummary()` needs. Use it in `main.js` rather than building summary items manually.
 
+### Choosing which checks run
+- `CHECK_IDS` and `normaliseChecks()` in `core/analyse.js` name the six checks (`wcag-aa`, `wcag-aaa`, `apca`, `cvd`, `vestibular`, `cognitive`), the same ids `pairChecks()` returns. `analyseImage()` takes the list as its fourth argument (default all six) and stores it on `report.checks`. Every result is still computed for each pair; the list decides what counts and what is shown.
+- With AA on, a pair fails the report verdict when it fails AA, as before. With AA off, any failing check that was run counts (`pairFails()`). `overall` counts only the checks that were run.
+- `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" rows.
+- Every export opens with `reportScope()` (in `export/checks.js`): the scope sentence ("This report checks the image for WCAG AA and APCA only." or "...for all six checks."). On a run with fewer than six checks, no Pass appears without the checks it covers: `verdictWord()` and `badgeWord()` give "Pass: WCAG AA only" or "Pass: WCAG AA and colour vision", `resultDetail()` gives "Passes: X. Needs review: Y.", and `wcagLine()`/`advancedLine()` end "all pass WCAG AA". All the wording is in `export/strings.js` (`CHECK_OPTIONS`, `scopeSentence`, `passNote`, `groupAllPass`, and the control's copy).
+- `ui/check-options.js` builds the control (a closed native `details`, a fieldset of six checkboxes, a polite status line, an alert line, and Select all). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and refuses to start when none is on (`canStart` and `onBlocked` in `ui/dropzone.js`).
+- The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on, or Select all, removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
+
 ### Manual text size
 - Each pair's detail panel has a native select (Large text, Small text, preselected to the detected size) with a status beside it and the OCR note linked by `aria-describedby`. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a screenshot scale change when the pair is still there. Nothing is stored or uploaded.
 
@@ -203,7 +214,7 @@ Every surface, component, and export must support all four themes. Never hardcod
 
 **Header** — theme-adaptive (`var(--bg-card)`); "Contrast Checker" wordmark uses `var(--accent)` in light themes, `var(--warm)` in dark themes. Bottom accent line: `linear-gradient(90deg, var(--warm), var(--accent) 70%, transparent)`.
 
-**Theme persistence** — `localStorage["td-theme"]`; default follows OS `prefers-color-scheme`. The `tdTheme` API (set via inline script before CSS loads) exposes `.set()`, `.get()`, `.toggleMode()`, `.toggleFamily()`.
+**Theme persistence** — `localStorage["td-theme"]` (the check selection uses its own key, `iccc-checks`); default follows OS `prefers-color-scheme`. The `tdTheme` API (set via inline script before CSS loads) exposes `.set()`, `.get()`, `.toggleMode()`, `.toggleFamily()`.
 
 ## Accessibility targets
 

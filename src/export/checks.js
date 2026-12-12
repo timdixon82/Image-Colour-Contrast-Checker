@@ -9,7 +9,72 @@
  * @module export/checks
  */
 
-import { sizeFlippedNote } from './strings.js';
+import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
+import {
+  sizeFlippedNote, scopeSentence, splitWithScope, checkNames, passNote, groupAllPass
+} from './strings.js';
+
+/** The check ids a report ran. A report without the field ran all six. */
+export const reportChecks = (report) => report?.checks ?? CHECK_IDS;
+
+/** True when fewer than all six checks were run. */
+export const isReduced = (report) => reportChecks(report).length < CHECK_IDS.length;
+
+/**
+ * The scope statement for the top of every export. Uses the first entry: one
+ * batch shares one selection.
+ *
+ * @param {import('../core/schema.js').AnalysedEntry[]} entries
+ * @returns {{ sentence: string }}
+ */
+export function reportScope(entries) {
+  const ids = reportChecks(entries[0]?.report);
+  return { sentence: scopeSentence(ids, entries.length > 1) };
+}
+
+/**
+ * The result sentence for an image. A full report keeps the analysis wording;
+ * a reduced one names the checks that were run and never reads as a full pass.
+ */
+export function resultDetail(report) {
+  if (!isReduced(report) || !report.hasText) return report.detail;
+  const ids  = reportChecks(report);
+  const n    = report.colourPairs.length;
+  const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
+  const pairsWord = `colour combination${n === 1 ? '' : 's'}`;
+  if (fail) return `${fail} of ${n} ${pairsWord} ${fail === 1 ? 'fails' : 'fail'} the checks that were run: ${checkNames(ids)}`;
+  // The verdict is decided by AA, so a run check can still be short of a pass: name it.
+  const { passed, notPassed } = passSplit(report);
+  return `${splitWithScope(passed, notPassed)} (${n} ${pairsWord})`;
+}
+
+/** The run checks every pair passes cleanly, and the run checks that are short of that. */
+function passSplit(report) {
+  const ids    = reportChecks(report);
+  const passed = ids.filter((id) => report.colourPairs.every((p) => checkPassed(p, id)));
+  return { passed, notPassed: ids.filter((id) => !passed.includes(id)) };
+}
+
+/** True when one pair passes one check cleanly (a Review or Fail is not a pass). */
+function checkPassed(p, id) {
+  if (id === 'wcag-aa') return p.pass;
+  if (id === 'wcag-aaa') return p.passAaa;
+  const status = id === 'cvd' ? cvdStatus(p) : p[id === 'apca' ? 'apca' : id].status;
+  return severity(status) === 0;
+}
+
+/**
+ * The verdict word for a pill. On a reduced run a pass names only the checks
+ * that passed and any run check short of a pass: "PASS: WCAG AA only. Needs review: WCAG AAA".
+ */
+export function verdictWord(report) {
+  const word = report.flag ? 'FAIL' : (report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
+  if (word !== 'PASS' || !isReduced(report)) return word;
+  const { passed, notPassed } = passSplit(report);
+  const review = notPassed.length ? `Needs review: ${checkNames(notPassed)}` : '';
+  if (!passed.length) return `NEEDS REVIEW: ${checkNames(notPassed)}`;
+  return `PASS: ${passNote(passed)}${review ? `. ${review}` : ''}`;
+}
 
 /** One-line summary of how many combinations fail or need review. */
 export function overallLine(report) {
@@ -18,8 +83,8 @@ export function overallLine(report) {
   const warns = pairs.filter((p) => p.overall === 'WARN').length;
   const bits  = [`${pairs.length} colour combination${pairs.length === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
-  if (warns) bits.push(`${warns} need review`);
-  if (!fails && !warns) bits.push('all pass every check');
+  if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
+  if (!fails && !warns) bits.push(isReduced(report) ? groupAllPass(reportChecks(report)) : 'all pass every check');
   return bits.join(' · ');
 }
 
@@ -31,15 +96,20 @@ export function overallLine(report) {
  * @returns {string}
  */
 export function wcagLine(report) {
+  const on    = reportChecks(report);
+  const reduced = on.length < CHECK_IDS.length;
+  const aa    = on.includes('wcag-aa');
+  const aaa   = on.includes('wcag-aaa');
+  if (!aa && !aaa) return '';
   const pairs = report.colourPairs;
   const n     = pairs.length;
-  const fails = pairs.filter((p) => !p.pass).length;
-  const warns = pairs.filter((p) => p.pass && !p.passAaa).length;
+  const fails = pairs.filter((p) => (aa ? !p.pass : !p.passAaa)).length;
+  const warns = aa && aaa ? pairs.filter((p) => p.pass && !p.passAaa).length : 0;
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
-  if (warns) bits.push(`${warns} need review`);
-  if (!fails && !warns) bits.push('all pass');
-  return `WCAG contrast — ${bits.join(' · ')}`;
+  if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
+  if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => id.startsWith('wcag'))) : 'all pass');
+  return reduced ? `WCAG contrast, ${bits.join(', ')}` : `WCAG contrast — ${bits.join(' · ')}`;
 }
 
 /**
@@ -50,24 +120,24 @@ export function wcagLine(report) {
  * @returns {string}
  */
 export function advancedLine(report) {
+  const on    = reportChecks(report);
+  if (!ADVANCED_IDS.some((id) => on.includes(id))) return '';
   const pairs = report.colourPairs;
   const n     = pairs.length;
-  const statuses = pairs.map(advancedStatus);
+  const statuses = pairs.map((p) => advancedStatus(p, on));
   const fails = statuses.filter((s) => s === 'FAIL').length;
   const warns = statuses.filter((s) => s === 'WARN').length;
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
-  if (warns) bits.push(`${warns} need review`);
-  if (!fails && !warns) bits.push('all pass');
-  return `Advanced checks — ${bits.join(' · ')}`;
+  if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
+  const reduced = on.length < CHECK_IDS.length;
+  if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => ADVANCED_IDS.includes(id))) : 'all pass');
+  return reduced ? `Advanced checks, ${bits.join(', ')}` : `Advanced checks — ${bits.join(' · ')}`;
 }
 
-/** Worst-of colour-vision-deficiency verdict for one pair. */
-export function cvdStatus(p) {
-  const allPass = ['deuteranopia', 'protanopia', 'tritanopia'].every((k) => p.cvd[k].pass);
-  if (allPass) return 'PASS';
-  return p.cvdRisk ? 'WARN' : 'FAIL';
-}
+const ADVANCED_IDS = ['apca', 'cvd', 'vestibular', 'cognitive'];
+
+export { cvdStatus };
 
 /** Severity ordering so a group can roll up to its worst check. */
 function severity(status) {
@@ -84,12 +154,13 @@ function severity(status) {
  * @param {import('../core/schema.js').ColourPair} p
  * @returns {'PASS'|'WARN'|'FAIL'}
  */
-export function advancedStatus(p) {
+export function advancedStatus(p, on = CHECK_IDS) {
+  const has = (id) => on.includes(id);
   const worst = Math.max(
-    severity(p.apca.status),
-    severity(cvdStatus(p)),
-    severity(p.vestibular.status),
-    severity(p.cognitive.status)
+    has('apca') ? severity(p.apca.status) : 0,
+    has('cvd') ? severity(cvdStatus(p)) : 0,
+    has('vestibular') ? severity(p.vestibular.status) : 0,
+    has('cognitive') ? severity(p.cognitive.status) : 0
   );
   return worst === 2 ? 'FAIL' : worst === 1 ? 'WARN' : 'PASS';
 }
@@ -118,19 +189,33 @@ export const CHECK_GROUPS = [
  * @param {import('../core/schema.js').ColourPair} p
  * @returns {Array<{ id:string, label:string, short:string, status:string }>}
  */
-export function pairBadges(p) {
+export function pairBadges(p, on = CHECK_IDS) {
   return [
     { id: 'wcag-aa',  label: 'WCAG AA',        short: 'AA',       status: p.pass ? 'PASS' : 'FAIL' },
     { id: 'wcag-aaa', label: 'WCAG AAA',       short: 'AAA',      status: p.passAaa ? 'PASS' : 'FAIL' },
-    { id: 'advanced', label: 'Advanced Checks', short: 'Advanced', status: advancedStatus(p) }
-  ];
+    { id: 'advanced', label: 'Advanced Checks', short: 'Advanced', status: advancedStatus(p, on) }
+  ].filter((b) => (b.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(b.id)))
+    .map((b) => ({ ...b, scope: badgeScope(b.id, on) }));
 }
+
+/**
+ * What a Pass on a badge covers, named; null on a full run. A group badge
+ * names only the checks of that group that are on.
+ */
+export function badgeScope(id, on) {
+  if (on.length >= CHECK_IDS.length) return null;
+  const ids = id === 'advanced' ? on.filter((c) => ADVANCED_IDS.includes(c)) : [id];
+  return passNote(ids);
+}
+
+/** Badge text word: "Pass", or "Pass: WCAG AA only" on a reduced run. */
+export const badgeWord = (b) => statusWord(b.status) + (b.scope && b.status === 'PASS' ? `: ${b.scope}` : '');
 
 /**
  * @param {import('../core/schema.js').ColourPair} p
  * @returns {Array<{ id:string, group:string, label:string, value:string, status:string, detail:string }>}
  */
-export function pairChecks(p) {
+export function pairChecks(p, on = CHECK_IDS) {
   return [
     {
       id: 'wcag-aa', group: 'wcag', label: 'WCAG AA',
@@ -163,5 +248,5 @@ export function pairChecks(p) {
       id: 'cognitive', group: 'advanced', label: 'Cognitive',
       value: '', status: p.cognitive.status, detail: p.cognitive.message + (p.sizeFlipCognitive ? sizeFlippedNote('AA') : '')
     }
-  ];
+  ].filter((c) => on.includes(c.id));
 }

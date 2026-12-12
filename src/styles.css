@@ -1194,6 +1194,42 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   line-height: 1.4;
 }
 
+/* ── Advanced options: which checks to run ───────────────────────────────── */
+
+.advanced-options { width: 100%; max-width: 520px; }
+.advanced-details {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.advanced-details > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-weight: 700;
+}
+.advanced-body { padding: 0 14px 14px; }
+.advanced-body p { color: var(--fg-muted); font-size: 0.9rem; line-height: 1.5; margin: 0 0 10px; }
+.check-options { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px; padding: 4px 12px 8px; }
+.check-options legend { font-weight: 700; padding: 0 6px; }
+.check-option label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.check-option input { width: 24px; height: 24px; flex: none; margin: 0; accent-color: var(--accent-small); }
+.check-option .check-hint { margin: 0 0 4px 36px; }
+.checks-status { margin: 8px 0 0; font-weight: 600; color: var(--fg); }
+.checks-alert { margin: 4px 0 0; font-weight: 700; color: var(--fail); }
+.checks-alert:empty, .checks-status:empty { display: none; }
+
+.report-scope { margin: 8px 0; font-weight: 600; }
+
 /* ── Footer ──────────────────────────────────────────────────────────────── */
 
 .app-footer {
