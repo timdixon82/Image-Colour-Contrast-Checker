@@ -10,7 +10,8 @@ import {
   THRESHOLDS_FOOTER, DISCLAIMER_TEXT, CVD_TYPES,
   vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, VESTIBULAR_CHECKER_BRAND_LABEL,
   SCREENSHOT_SCALE_OPTIONS, SCREENSHOT_SCALE_GUESS_SUFFIX, SCREENSHOT_SCALE_HELP,
-  screenshotScaleLabel, screenshotScaleLine
+  screenshotScaleLabel, screenshotScaleLine,
+  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, sizeLine
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, wcagLine, advancedLine,
@@ -116,8 +117,10 @@ export function renderSummary(summaryEl, items) {
  * @param {Object} entry  App-internal entry augmented with sourceCanvas
  * @param {(entry: Object, scale: number) => void} onScaleChange  must update
  *   entry.report; the card then redraws its results.
+ * @param {(entry: Object, pair: Object, choice: string) => void} onSizeChange
+ *   must update the pair and entry.report; the card then redraws its results.
  */
-export function renderImageCard(cardsEl, entry, onScaleChange) {
+export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   const { id, filename, sourceCanvas, report } = entry;
 
   const card = document.createElement('article');
@@ -146,6 +149,22 @@ export function renderImageCard(cardsEl, entry, onScaleChange) {
     scaleUsed.textContent = screenshotScaleLine(entry.screenshotScale);
   }
 
+  // Redraws the results after a size choice. Focus returns to the same control
+  // and the rows that were open stay open.
+  const onPairSize = (pairIndex, choice) => {
+    const open = [...results.querySelectorAll('.result-detail')]
+      .map((row, i) => (row.hidden ? -1 : i)).filter((i) => i >= 0);
+    onSizeChange(entry, entry.report.colourPairs[pairIndex], choice);
+    card.className = cardClass(entry.report);
+    const next = buildResultLine(entry.report);
+    resultLine.replaceWith(next);
+    resultLine = next;
+    results.replaceChildren();
+    entry.pairAssets = [];
+    renderContrastResults(results, entry, onPairSize, open);
+    document.getElementById(`size-${entry.id}-${pairIndex}`)?.focus();
+  };
+
   // Result line
   let resultLine = buildResultLine(report);
   if (scaleUsed) {
@@ -159,7 +178,7 @@ export function renderImageCard(cardsEl, entry, onScaleChange) {
       resultLine = next;
       results.replaceChildren();
       entry.pairAssets = [];
-      renderContrastResults(results, entry);
+      renderContrastResults(results, entry, onPairSize);
     }), scaleUsed);
   }
   card.append(resultLine);
@@ -171,7 +190,7 @@ export function renderImageCard(cardsEl, entry, onScaleChange) {
   card.append(results);
   entry.pairAssets = [];
   if (report.hasText && report.colourPairs.length) {
-    renderContrastResults(results, entry);
+    renderContrastResults(results, entry, onPairSize);
   }
 
   cardsEl.append(card);
@@ -210,6 +229,37 @@ function buildScaleControl(entry, onChange) {
   help.textContent = SCREENSHOT_SCALE_HELP;
 
   wrap.append(label, select, help);
+  return wrap;
+}
+
+/** The labelled native select that sets one colour pair's text size. */
+function buildSizeControl(p, id, onChange) {
+  const wrap = document.createElement('div');
+  wrap.className = 'size-control';
+
+  const label = document.createElement('label');
+  label.htmlFor     = id;
+  label.textContent = sizeControlLabel(p.bgHex, p.fgHex);
+
+  const select = document.createElement('select');
+  select.id        = id;
+  select.className = 'theme-select size-select';
+  select.setAttribute('aria-describedby', `${id}-status ${id}-help`);
+  for (const o of SIZE_CHOICES) select.add(new Option(o.label, o.value));
+  select.value = p.sizeChoice === 'detected' ? (p.detectedLarge ? 'large' : 'small') : p.sizeChoice;
+  select.addEventListener('change', () => onChange(select.value));
+
+  const help = document.createElement('p');
+  help.id          = `${id}-help`;
+  help.className   = 'size-help';
+  help.textContent = SIZE_NOTE;
+
+  const status = document.createElement('span');
+  status.id          = `${id}-status`;
+  status.className   = 'size-status';
+  status.textContent = sizeStatus(p);
+
+  wrap.append(label, select, status, help);
   return wrap;
 }
 
@@ -320,8 +370,10 @@ function renderCbSim(card, entry) {
  *
  * @param {HTMLElement} card
  * @param {Object} entry
+ * @param {(pairIndex: number, choice: string) => void} onPairSize
+ * @param {number[]} [openRows]  pair indexes whose detail starts open
  */
-function renderContrastResults(card, entry) {
+function renderContrastResults(card, entry, onPairSize, openRows = []) {
   const { id, sourceCanvas, report } = entry;
   const pairs = report.colourPairs;
 
@@ -419,6 +471,10 @@ function renderContrastResults(card, entry) {
     const textCell = document.createElement('td');
     textCell.className   = 'examples';
     textCell.textContent = p.examples.map((e) => `"${e}"`).join(', ');
+    const sizeNote = document.createElement('div');
+    sizeNote.className   = 'size-line';
+    sizeNote.textContent = sizeLine(p);
+    textCell.append(sizeNote);
 
     hdr.append(toggleCell, swatchCell, wcagCell, advCell, bgCell, fgCell, checkCell, textCell);
 
@@ -427,10 +483,12 @@ function renderContrastResults(card, entry) {
     const det = document.createElement('tr');
     det.className = 'result-detail';
     det.id = detailId;
-    det.hidden = true;
+    det.hidden = !openRows.includes(i);
+    toggle.setAttribute('aria-expanded', String(!det.hidden));
+    toggle.querySelector('.caret').textContent = det.hidden ? '▸' : '▾';
     const detCell = document.createElement('td');
     detCell.colSpan = 8;
-    detCell.append(buildDetailPanel(p, clip.canvas));
+    detCell.append(buildDetailPanel(p, clip.canvas, `size-${id}-${i}`, (choice) => onPairSize(i, choice)));
     det.append(detCell);
 
     toggle.addEventListener('click', () => {
@@ -454,11 +512,14 @@ function renderContrastResults(card, entry) {
  *
  * @param {Object} p             ColourPair (see core/schema.js)
  * @param {HTMLCanvasElement} clipCanvas
+ * @param {string} sizeId   id for the text size control
+ * @param {(choice: string) => void} onSize
  * @returns {HTMLElement}
  */
-function buildDetailPanel(p, clipCanvas) {
+function buildDetailPanel(p, clipCanvas, sizeId, onSize) {
   const panel = document.createElement('div');
   panel.className = 'detail-panel';
+  panel.append(buildSizeControl(p, sizeId, onSize));
 
   const scroll = document.createElement('div');
   scroll.className = 'table-scroll';

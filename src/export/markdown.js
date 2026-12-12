@@ -8,7 +8,7 @@
 import {
   APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
   vestibularCheckerUrl,
-  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine
+  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine, sizeLine
 } from './strings.js';
 import { pairChecks, wcagLine, advancedLine, pairBadges, statusWord, CHECK_GROUPS } from './checks.js';
 
@@ -127,6 +127,8 @@ export function buildMarkdown(entries, timestamp) {
           : '';
         lines.push('<details open>');
         lines.push(`<summary>${swatchTag}<strong>${badges}</strong> — <code>${p.bgHex}</code> background / <code>${p.fgHex}</code> foreground${words ? ` — ${words}` : ''}</summary>`);
+        lines.push('');
+        lines.push(sizeLine(p));
         lines.push('');
         lines.push(`[Check this pair on WebAIM](${webaim})`);
         lines.push('');

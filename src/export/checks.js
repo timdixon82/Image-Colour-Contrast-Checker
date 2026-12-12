@@ -9,6 +9,8 @@
  * @module export/checks
  */
 
+import { sizeFlippedNote } from './strings.js';
+
 /** One-line summary of how many combinations fail or need review. */
 export function overallLine(report) {
   const pairs = report.colourPairs;
@@ -133,12 +135,12 @@ export function pairChecks(p) {
     {
       id: 'wcag-aa', group: 'wcag', label: 'WCAG AA',
       value: `${p.contrast.toFixed(2)}:1`, status: p.pass ? 'PASS' : 'FAIL',
-      detail: `needs ${p.required}:1 for this text size`
+      detail: `needs ${p.required}:1 for this text size` + (p.sizeFlipAa ? sizeFlippedNote('AA') : '')
     },
     {
       id: 'wcag-aaa', group: 'wcag', label: 'WCAG AAA',
       value: `${p.contrast.toFixed(2)}:1`, status: p.passAaa ? 'PASS' : 'FAIL',
-      detail: `needs ${p.requiredAaa}:1 for this text size`
+      detail: `needs ${p.requiredAaa}:1 for this text size` + (p.sizeFlipAaa ? sizeFlippedNote('AAA') : '')
     },
     {
       id: 'apca', group: 'advanced', label: 'APCA',
@@ -150,6 +152,7 @@ export function pairChecks(p) {
       detail: `Deuteranopia ${p.cvd.deuteranopia.contrast.toFixed(2)}:1 · `
             + `Protanopia ${p.cvd.protanopia.contrast.toFixed(2)}:1 · `
             + `Tritanopia ${p.cvd.tritanopia.contrast.toFixed(2)}:1`
+            + (p.sizeFlipCvd ? sizeFlippedNote('AA') : '')
     },
     {
       id: 'vestibular', group: 'advanced', label: 'Vestibular',
@@ -158,7 +161,7 @@ export function pairChecks(p) {
     },
     {
       id: 'cognitive', group: 'advanced', label: 'Cognitive',
-      value: '', status: p.cognitive.status, detail: p.cognitive.message
+      value: '', status: p.cognitive.status, detail: p.cognitive.message + (p.sizeFlipCognitive ? sizeFlippedNote('AA') : '')
     }
   ];
 }

@@ -38,6 +38,32 @@ export const screenshotScaleLine = (scale) =>
 export const screenshotScaleChanged = (filename, scale, summary) =>
   `Screenshot scale for ${filename} is now ${scale}x. Results updated. ${summary}`;
 
+/** The per-pair text size control, the note beside it, and the lines reports print. */
+export const SIZE_CHOICES = [
+  { value: 'large',    label: 'Large text' },
+  { value: 'small',    label: 'Small text' }
+];
+export const sizeControlLabel = (bgHex, fgHex) => `Text size for background ${bgHex}, foreground ${fgHex}`;
+export const SIZE_NOTE =
+  'The size comes from OCR (text recognition) on the image and may be wrong. '
+  + 'The detector leans strict, so text it calls small may really be large. '
+  + 'If you know the real font size, set it here: 24 px or bigger counts as large text '
+  + '(18.66 px or bigger if bold). '
+  + 'Your choice applies to every text item in this colour pair, which may hold several.';
+const sizeWord = (large) => (large ? 'large' : 'small');
+const effectiveLarge = (p) => (p.sizeChoice === 'large' || p.sizeChoice === 'small') ? p.sizeChoice === 'large' : p.detectedLarge;
+/** The status shown beside the size control and printed in every report. */
+export const sizeStatus = (p) => (p.sizeChoice === 'large' || p.sizeChoice === 'small')
+  ? `Manual override (detected: ${sizeWord(p.detectedLarge)})`
+  : 'Detected from the image';
+/** The line every report prints for one colour pair. */
+export const sizeLine = (p) => `Text size: ${sizeWord(effectiveLarge(p))}. ${sizeStatus(p)}`;
+/** Label for a result that passes only because of the size set by hand; level is 'AA' or 'AAA'. */
+export const sizeFlippedNote = (level) =>
+  ` This ${level} pass depends on the text size you set; it fails at the detected size.`;
+export const sizeChanged = (p, summary) =>
+  `Text size for background ${p.bgHex}, foreground ${p.fgHex} is now ${sizeWord(effectiveLarge(p))} text. ${sizeStatus(p)}. Results updated. ${summary}`;
+
 /**
  * Colour-vision deficiencies simulated for every image, in display order.
  * Shared by the web report, PDF and Markdown so the labels stay in sync.

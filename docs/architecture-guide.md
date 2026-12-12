@@ -68,11 +68,23 @@ CognitiveResult { status, message }                  — derived cognitive verdi
 ColourPair      { fgHex, bgHex, contrast, pass, required,
                   passAaa, requiredAaa, examples[], bboxes[],
                   cvd{deuteranopia,protanopia,tritanopia}, cvdRisk,
-                  apca, vestibular, cognitive, overall }
+                  apca, vestibular, cognitive, overall,
+                  detectedLarge, sizeChoice, sizeFlipAa, sizeFlipAaa,
+                  sizeFlipCvd, sizeFlipCognitive }
                 — a unique fg/bg combination merged across the whole image;
                   large and normal text are never merged. Size comes from
                   glyphHeight() and thresholdsFor() in core/contrast.js.
                   `overall` (PASS|WARN|FAIL) rolls up every check.
+                  `sizeChoice` (detected|large|small) is the size the user set
+                  by hand for the whole pair; it is 'detected' when there is
+                  no override, and choosing the detected size clears it.
+                  `detectedLarge` keeps what the rule found. Set it with
+                  `setPairSize()` in core/analyse.js: every size-dependent
+                  result (AA, AAA, colour vision, cognitive, overall) is
+                  recomputed from the effective size, as if the detector had
+                  returned it; APCA and vestibular do not depend on size.
+                  The `sizeFlip*` flags mark a result that passes only because
+                  of the choice.
 
 ReportData      { hasText, colourPairs[], verdict, flag, detail }
                 — the complete analysis result for one image
@@ -145,7 +157,10 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
   mean" section of `index.html`.
 - `overallLine(report)` builds the one-line "N combinations · X fail …" summary.
 - The web report, PDF and Markdown all consume these — never rebuild the
-  check list in a renderer.
+  check list in a renderer. A pass that depends on a hand-set text size gets
+  `sizeFlippedNote(level)` in its detail here (AA, AAA, CVD and Cognitive rows), so every format shows it.
+- `sizeLine(pair)` in `strings.js` is the one line every format prints for a
+  pair's text size (`Text size: large. Manual override (detected: small)` or `... Detected from the image`).
 
 ### export/ (pdf.js, markdown.js)
 - Both accept `AnalysedEntry[]` as defined in `schema.js`.
@@ -158,6 +173,9 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
   only (within the project).
 - `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional — it means the export modules can run after rendering without re-drawing anything.
 - `summaryItemFromEntry()` extracts the data `renderSummary()` needs. Use it in `main.js` rather than building summary items manually.
+
+### Manual text size
+- Each pair's detail panel has a native select (Large text, Small text, preselected to the detected size) with a status beside it and the OCR note linked by `aria-describedby`. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a screenshot scale change when the pair is still there. Nothing is stored or uploaded.
 
 ### main.js
 - Orchestration only. No business logic, no WCAG math, no canvas drawing.
