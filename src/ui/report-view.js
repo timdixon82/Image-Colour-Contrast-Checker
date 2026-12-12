@@ -9,15 +9,16 @@ import { makeSwatch, makeClip, makePreview, makeThumb, makeCbSim } from '../rend
 import {
   THRESHOLDS_FOOTER, DISCLAIMER_TEXT, CVD_TYPES,
   vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL, checkerLinkName,
+  RESULT_LABEL, CHECK_COLUMNS, cbSimAlt, previewAlt,
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, SUMMARY_COLUMNS, PAIR_COLUMNS,
-  RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT, DEPENDS_ON_SIZE, textColourLabel, backgroundLabel, pairButtonName,
+  NO_TEXT, DEPENDS_ON_SIZE, textColourLabel, backgroundLabel, pairButtonName,
   textItems, CLIP_CAPTION, CHECK_ELSEWHERE, CB_SIM_HEADING, CB_SIM_NOTE, cbSimSummary,
   DENSITY_HELP,
   SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, isOverridden, effectiveLarge
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, wcagLine, advancedLine,
-  pairBadges, imageBadges, statusWord, CHECK_GROUPS, reportChecks, badgeWord, rowTone, pairOrder, dependsOnSize, resultGroups
+  imageBadges, statusWord, CHECK_GROUPS, reportChecks, badgeWord, rowTone, orderedPairs, resultCells, dependsOnSize
 }                                                                   from '../export/checks.js';
 import { densityControl } from './settings.js';
 
@@ -92,12 +93,7 @@ export function renderSummary(summaryEl, items) {
     nameCell.append(anchor);
     tr.append(nameCell);
 
-    for (const id of RESULT_COLUMN_IDS) {
-      const b = item.badges?.find((badgeFor) => badgeFor.id === id);
-      // Never a dash: say whether the check was off or there was no text for it.
-      const empty = !item.hasText && resultGroups(item.checks).some((g) => g.id === id) ? NO_TEXT : NOT_RUN;
-      tr.append(resultCell(b, b && item.depends[id], empty));
-    }
+    for (const cell of item.cells) tr.append(resultCell(cell));
     tbody.append(tr);
   }
 
@@ -145,7 +141,7 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   const preview = makePreview(sourceCanvas, 600);
   preview.canvas.className = 'image-card-preview';
   preview.canvas.setAttribute('role', 'img');
-  preview.canvas.setAttribute('aria-label', `Preview of ${filename}`);
+  preview.canvas.setAttribute('aria-label', previewAlt(filename));
   card.append(preview.canvas);
   entry.previewDataUrl = preview.dataUrl;
 
@@ -234,13 +230,13 @@ function dependsNote() {
 }
 
 /** One result under its column heading: the word, plus a size warning if it applies. */
-function resultCell(b, depends, empty = NOT_RUN) {
+function resultCell({ text, status, depends }) {
   const td = document.createElement('td');
-  if (!b) {
-    td.textContent = empty;
+  if (!status) {
+    td.textContent = text;
     return td;
   }
-  td.append(pill(badgeWord(b), b.status));
+  td.append(pill(text, status));
   if (depends) td.append(dependsNote());
   return td;
 }
@@ -286,7 +282,7 @@ function buildResultLine(report) {
   line.className = 'image-card-result';
 
   const strong = document.createElement('strong');
-  strong.textContent = 'Result:';
+  strong.textContent = RESULT_LABEL;
   line.append(strong, document.createTextNode(' '));
 
   if (report.hasText && report.colourPairs.length) {
@@ -341,7 +337,7 @@ function renderCbSim(card, entry) {
 
     sim.canvas.className = 'cb-sim-canvas';
     sim.canvas.setAttribute('role', 'img');
-    sim.canvas.setAttribute('aria-label', `${filename} simulated for ${t.label} (${t.note})`);
+    sim.canvas.setAttribute('aria-label', cbSimAlt(filename, t));
 
     const caption = document.createElement('figcaption');
     caption.className = 'cb-sim-caption';
@@ -400,7 +396,7 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
   const { scroll, tbody } = buildTable('results-table', PAIR_COLUMNS);
 
   // The order is fixed when the image is analysed, so a size change never moves a row.
-  if (!entry.pairOrder?.every((p) => pairs.includes(p))) entry.pairOrder = pairOrder(report);
+  entry.pairOrder = orderedPairs(entry);
 
   for (const p of entry.pairOrder) {
     const i      = pairs.indexOf(p);
@@ -453,11 +449,7 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
       buildSizeControl(p, `size-${id}-${i}`, twin, (choice) => onPairSize(i, choice)));
 
     hdr.append(colourCell, textCell);
-    const badges = pairBadges(p, on);
-    for (const column of RESULT_COLUMN_IDS) {
-      const b = badges.find((badgeFor) => badgeFor.id === column);
-      hdr.append(resultCell(b, b && dependsOnSize([p], column, on)));
-    }
+    for (const cell of resultCells(report, p)) hdr.append(resultCell(cell));
 
     // ── Expandable detail row ──
     clip.canvas.setAttribute('aria-hidden', 'true');
@@ -504,12 +496,7 @@ function buildDetailPanel(p, clipCanvas, on) {
   table.className = 'check-table';
   table.innerHTML = `
     <thead>
-      <tr>
-        <th scope="col">Check</th>
-        <th scope="col">Value</th>
-        <th scope="col">Status</th>
-        <th scope="col">What it means</th>
-      </tr>
+      <tr>${CHECK_COLUMNS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>
     </thead>
     <tbody></tbody>
   `;
@@ -698,18 +685,12 @@ initChecksNav();
  * @returns {Object}
  */
 export function summaryItemFromEntry(entry, sourceCanvas) {
-  const report  = entry.report;
-  const hasText = report.hasText && report.colourPairs.length > 0;
-  const on      = reportChecks(report);
   const thumbCanvas = sourceCanvas ? makeThumb(sourceCanvas, 40).canvas : null;
   if (thumbCanvas) thumbCanvas.setAttribute('aria-hidden', 'true');
   return {
     id:       entry.id,
     filename: entry.filename,
     thumb:    thumbCanvas,
-    hasText,
-    checks:   on,
-    badges:   hasText ? imageBadges(report) : null,
-    depends:  Object.fromEntries(RESULT_COLUMN_IDS.map((g) => [g, hasText && dependsOnSize(report.colourPairs, g, on)]))
+    cells:    resultCells(entry.report)
   };
 }

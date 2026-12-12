@@ -67,7 +67,7 @@ const blobStream = _blobStreamModule.default ?? _blobStreamModule;
  * @param {string|Buffer|Uint8Array} src
  * @returns {string|Buffer|Uint8Array}
  */
-function normaliseImageSrc(src) {
+export function normaliseImageSrc(src) {
   if (typeof src !== 'string' || !src.startsWith('data:')) return src;
   const commaIdx = src.indexOf(',');
   if (commaIdx === -1) return src;
@@ -363,18 +363,19 @@ function _withLinkContents(doc, text, fn) {
  * @param {number}  [options.fontSize]  Font size in points.
  * @param {string}  [options.color]     Fill colour (hex or CSS name).
  * @param {boolean} [options.continued=false] Whether text continues on the same line after this link.
+ * @param {string}  [options.alt]       Spoken name, when it should say more than the visible text.
  * @returns {void}
  */
 export function addLink(doc, parentStruct, text, url, options = {}) {
-  const { font, fontSize, color, continued = false } = options;
+  const { font, fontSize, color, continued = false, alt = text } = options;
 
-  const linkEl = doc.struct('Link', { alt: text });
+  const linkEl = doc.struct('Link', { alt });
   parentStruct.add(linkEl);
   linkEl.add(() => {
     if (font)     doc.font(font);
     if (fontSize) doc.fontSize(fontSize);
     if (color)    doc.fillColor(color);
-    _withLinkContents(doc, text, () => {
+    _withLinkContents(doc, alt, () => {
       doc.text(text, { continued, link: url, underline: true, oblique: false });
     });
   });

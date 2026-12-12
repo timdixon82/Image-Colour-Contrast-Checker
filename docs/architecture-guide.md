@@ -32,8 +32,9 @@ src/
   export/          Report generators — accept AnalysedEntry[], produce files
     strings.js     All user-facing copy: footers, disclaimers, URLs
     checks.js      Shapes a ColourPair into the six display checks (shared)
-    pdf.js         PDF via pdfmake
+    pdf.js         Tagged PDF/UA-1 via PDFKit (lib/pdf-ua)
     markdown.js    Markdown with embedded base64 images
+    logo.js        The app logo shapes for reports (same as favicon.svg)
 
   ui/              App-specific DOM components
     dropzone.js    Drag-drop and file-picker
@@ -177,14 +178,27 @@ One page, one step shown at a time (`ui/batch-end.js`). Focus goes to the step's
 - The web report, PDF and Markdown all consume these — never rebuild the
   check list in a renderer. A pass that depends on a hand-set text size gets
   `sizeFlippedNote(level)` in its detail here (AA, AAA, CVD and Cognitive rows), so every format shows it.
-- `sizeLine(pair)` in `strings.js` is the line both exports print for a
-  pair's text size (`Text size: large. Manual override (detected: small)` or `... Detected from the image`).
+- `resultCells(report, pair?)` gives the three result cells of a table row and
+  `orderedPairs(entry)` the row order. Screen and exports both use them.
+- `sizeLine(pair)` in `strings.js` is the text size wording in both exports
+  (`Large: 24 px or more. Manual override (detected: small)`).
 
 ### export/ (pdf.js, markdown.js)
-- Both accept `AnalysedEntry[]` as defined in `schema.js`.
+- Both accept `AnalysedEntry[]` as defined in `schema.js`, plus the list of
+  images that could not be checked (`{ filename, error }`).
 - They must not import from `ui/`, `adapters/`, or `core/image.js`.
-- One expandable block per colour combination; in the report the detail is
-  always shown (PDF) or in a `<details>` element (Markdown).
+- Reports follow the screen: logo and app name, "Image Colour Contrast Audit",
+  scope and disclaimer, failed images, Summary, Results for each image, What
+  the checks mean. Each image has preview, result line, pixel density, Colour
+  combinations, then Colour-blindness simulation. Change the screen and both
+  exports together.
+- Each colour pair has its own level 5 heading, a one-row table with the
+  screen's five columns, the checks table, the two checker links and the crop.
+  Nothing is collapsed.
+- Reports only: one `resultDetail()` sentence under each result line.
+- File names, error messages and OCR words are untrusted: escape them in
+  Markdown (`esc()`). In the PDF, keep headings with their content using
+  `ensureSpace()`, and never let PDFKit break a page inside a Figure.
 
 ### ui/report-view.js
 - Imports from `render/canvas.js`, `export/strings.js` and `export/checks.js`
@@ -202,8 +216,8 @@ One page, one step shown at a time (`ui/batch-end.js`). Focus goes to the step's
 ### Choosing which checks run
 - `CHECK_IDS` and `normaliseChecks()` in `core/analyse.js` name the six checks (`wcag-aa`, `wcag-aaa`, `apca`, `cvd`, `vestibular`, `cognitive`), the same ids `pairChecks()` returns. `analyseImage()` takes the list as its fourth argument (default all six) and stores it on `report.checks`. Every result is still computed for each pair; the list decides what counts and what is shown.
 - With AA on, a pair fails the report verdict when it fails AA, as before. With AA off, any failing check that was run counts (`pairFails()`). `overall` counts only the checks that were run.
-- `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" rows.
-- Image-level results (WCAG AA, WCAG AAA, Advanced checks) come from `imageBadges()` in `export/checks.js`, used by the screen and both exports. Export summary tables have one column for each group that was run.
+- `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" check rows.
+- Image-level results (WCAG AA, WCAG AAA, Advanced checks) come from `imageBadges()` in `export/checks.js`, used by the screen and both exports. Summary and pair tables always have all three result columns; a switched-off group reads "Not run".
 - Every export opens with `reportScope()` (in `export/checks.js`): the scope sentence ("This report checks the image for WCAG AA and APCA only." or "...for all six checks."). On a run with fewer than six checks, no Pass appears without the checks it covers: `badgeWord()` gives "Pass: WCAG AA only" or "Pass: WCAG AA and colour vision", `resultDetail()` gives "Passes: X. Needs review: Y.", and `wcagLine()`/`advancedLine()` end "all pass WCAG AA". All the wording is in `export/strings.js` (`CHECK_OPTIONS`, `scopeSentence`, `passNote`, `groupAllPass`, and the control's copy).
 - `ui/check-options.js` builds the control (a closed native `details`, a fieldset of six checkboxes, a polite status line, an alert line, and Select all). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and "Check images" refuses to start when none is on.
 - The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on, or Select all, removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.

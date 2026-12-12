@@ -114,16 +114,16 @@ describe('a pass names only the checks that passed', () => {
   it('Markdown summary, result line and PDF text never claim an AAA pass', async () => {
     const r = report(grey, both);
     const md = buildMarkdown([entryFor(r)], 'now');
-    expect(md).toContain('| Image | WCAG AA | WCAG AAA |\n');
-    expect(md).toContain('| **[PASS: WCAG AA only]** | **[FAIL]** |');
-    expect(md).toContain('**Result:** WCAG AA **[PASS: WCAG AA only]** · WCAG AAA **[FAIL]**');
+    expect(md).toContain('| Image | WCAG AA | WCAG AAA | Advanced checks |');
+    expect(md).toContain('| **Pass: WCAG AA only** | **Fail** | Not run |');
+    expect(md).toContain('**Result:** WCAG AA: **Pass: WCAG AA only** · WCAG AAA: **Fail**');
     expect(md).not.toContain('PASS: WCAG AA and WCAG AAA');
     expect(md).not.toContain('Passes: WCAG AA and WCAG AAA');
     pdfText.length = 0;
     await buildPdf([entryFor(r)], 'now');
     const text = pdfText.join('\n');
-    expect(text).toContain('WCAG AA Pass: WCAG AA only');
-    expect(text).toContain('WCAG AAA Fail');
+    expect(text).toContain('WCAG AA: Pass: WCAG AA only');
+    expect(text).toContain('WCAG AAA: Fail');
     expect(text).not.toMatch(/pass(es)?: WCAG AA and/i);
   });
 

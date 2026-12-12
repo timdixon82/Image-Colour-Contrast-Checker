@@ -12,7 +12,7 @@
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
   sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
-  aaaFailBits, batchAnnouncement, shortfall
+  aaaFailBits, batchAnnouncement, shortfall, RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -90,6 +90,40 @@ export function pairOrder(report) {
     return rowTone(p, on) === 'pass' ? 2 : 1;
   };
   return [...report.colourPairs].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * The pairs in the order shown. The screen fixes it when the image is first
+ * drawn, so exports follow the same order after a size is changed.
+ *
+ * @param {{ report: Object, pairOrder?: Object[] }} entry
+ */
+export function orderedPairs(entry) {
+  const pairs = entry.report.colourPairs;
+  const kept  = entry.pairOrder;
+  return kept?.length === pairs.length && kept.every((p) => pairs.includes(p)) ? kept : pairOrder(entry.report);
+}
+
+/**
+ * The three result cells of a table row, in column order, shared by the screen
+ * and both exports. Without a pair they are the whole image's results.
+ *
+ * @param {import('../core/schema.js').ReportData} report
+ * @param {import('../core/schema.js').ColourPair} [pair]
+ * @returns {Array<{ text:string, status:string|null, depends:boolean }>}
+ */
+export function resultCells(report, pair) {
+  const on      = reportChecks(report);
+  const pairs   = pair ? [pair] : report.colourPairs;
+  const badges  = pair ? pairBadges(pair, on) : imageBadges(report);
+  const hasText = Boolean(pair) || (report.hasText && pairs.length > 0);
+  return RESULT_COLUMN_IDS.map((id) => {
+    const b = badges.find((x) => x.id === id);
+    if (b) return { text: badgeWord(b), status: b.status, depends: dependsOnSize(pairs, id, on) };
+    // Never a dash: say whether the check was off or there was no text for it.
+    const noText = !hasText && resultGroups(on).some((g) => g.id === id);
+    return { text: noText ? NO_TEXT : NOT_RUN, status: null, depends: false };
+  });
 }
 
 /**
@@ -249,7 +283,7 @@ export function resultGroups(on) {
   return [
     { id: 'wcag-aa',  label: 'WCAG AA',         short: 'AA' },
     { id: 'wcag-aaa', label: 'WCAG AAA',        short: 'AAA' },
-    { id: 'advanced', label: 'Advanced Checks', short: 'Advanced' }
+    { id: 'advanced', label: 'Advanced checks', short: 'Advanced' }
   ].filter((g) => (g.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(g.id)));
 }
 

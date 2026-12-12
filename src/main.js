@@ -290,6 +290,9 @@ function entriesForExport() {
     .filter((e) => e && e.report && e.sourceCanvas);
 }
 
+/** Images that could not be checked, listed in both reports. */
+const failedForExport = () => allEntries().filter((e) => e.error);
+
 // ── Exports ───────────────────────────────────────────────────────────────────
 downloadPdfBtn.addEventListener('click', async () => {
   if (downloadPdfBtn.getAttribute('aria-disabled') === 'true') return;
@@ -300,7 +303,7 @@ downloadPdfBtn.addEventListener('click', async () => {
   downloadPdfBtn.style.pointerEvents = 'none';
   if (appStatus) appStatus.textContent = 'Generating PDF report…';
   try {
-    await downloadPdf(entries, state.batchTimestamp, `contrast-audit-${stamp()}.pdf`);
+    await downloadPdf(entries, state.batchTimestamp, `contrast-audit-${stamp()}.pdf`, failedForExport());
     if (appStatus) appStatus.textContent = 'PDF report ready — downloading.';
   } catch (e) {
     if (appStatus) appStatus.textContent = '';
@@ -314,7 +317,7 @@ downloadPdfBtn.addEventListener('click', async () => {
 downloadMdBtn.addEventListener('click', () => {
   const entries = entriesForExport();
   if (!entries.length) return;
-  downloadMarkdown(buildMarkdown(entries, state.batchTimestamp), `contrast-audit-${stamp()}.md`);
+  downloadMarkdown(buildMarkdown(entries, state.batchTimestamp, failedForExport()), `contrast-audit-${stamp()}.md`);
 });
 
 resetBtn.addEventListener('click', () => {

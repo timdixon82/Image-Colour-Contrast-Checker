@@ -7,179 +7,149 @@
 
 import {
   APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
-  vestibularCheckerUrl, webaimCheckerUrl,
-  VESTIBULAR_CHECKER_BRAND_LABEL, densityLine, sizeLine
+  vestibularCheckerUrl, webaimCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, WEBAIM_LABEL,
+  checkerLinkName, CHECK_ELSEWHERE, densityLine, sizeLine,
+  REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
+  SUMMARY_COLUMNS, PAIR_COLUMNS, CHECK_COLUMNS, RESULT_LABEL, NO_TEXT, DEPENDS_ON_SIZE,
+  REPORT_SIZE_NOTE, CLIP_CAPTION, CB_SIM_HEADING, CB_SIM_NOTE, cbSimAlt, clipAlt, previewAlt,
+  textColourLabel, backgroundLabel, pairHeading, textItems, failedHeading, failedItem
 } from './strings.js';
 import {
-  pairChecks, wcagLine, advancedLine, pairBadges, badgeWord, CHECK_GROUPS,
-  reportChecks, reportScope, resultDetail, resultGroups, imageBadges, statusWord
+  pairChecks, wcagLine, advancedLine, badgeWord, statusWord, CHECK_GROUPS,
+  reportChecks, reportScope, imageBadges, resultDetail, resultCells, orderedPairs, dependsOnSize
 } from './checks.js';
+import { logoDataUrl } from './logo.js';
 
 function anchor(filename) {
   return filename.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-/**
- * Markdown pill: bold-bracketed label per Simon's design spec.
- * Screen readers on VS Code / Obsidian / GitHub announce "bold PASS" etc.,
- * which is unambiguous. Raw-text fallback reads as **[PASS]**, which still
- * carries the verdict clearly.
+/*
+ * File names, error messages and words read from an image are untrusted: stop
+ * them breaking a table or becoming HTML.
  */
-function mdPill(status) {
-  if (status === 'PASS' || status === 'SAFE') return '**[PASS]**';
-  if (status === 'FAIL' || status === 'HIGH') return '**[FAIL]**';
-  if (status === 'WARN' || status === 'HARSH') return '**[REVIEW]**';
-  return '[NO TEXT]';
+const esc = (s) => String(s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/\|/g, '&#124;').replace(/[\r\n]+/g, ' ');
+
+/** One Markdown table: a header row, then the rows. */
+const table = (columns, rows) => [
+  `| ${columns.join(' | ')} |`,
+  `|${columns.map(() => '---|').join('')}`,
+  ...rows.map((cells) => `| ${cells.join(' | ')} |`)
+];
+
+/** A result cell in the screen's words. */
+const mdCell = (c) => (c.status ? `**${c.text}**` : c.text) + (c.depends ? `<br>${DEPENDS_ON_SIZE}` : '');
+
+/** The image's result line: each group named, as the screen's badges are. */
+function resultLine(report) {
+  const badges = imageBadges(report);
+  if (!badges.length) return `**${RESULT_LABEL}** ${NO_TEXT}`;
+  const on = reportChecks(report);
+  return `**${RESULT_LABEL}** ${badges.map((b) => `${b.label}: **${badgeWord(b)}**`
+    + (dependsOnSize(report.colourPairs, b.id, on) ? ` (${DEPENDS_ON_SIZE})` : '')).join(' · ')}`;
 }
 
-/** Verdict pill for one image-level result: never a bare PASS on a reduced run. */
-const mdResult = (b) => `**[${statusWord(b.status).toUpperCase()}${b.scope && b.status === 'PASS' ? `: ${b.scope}` : ''}]**`;
+/** A link whose spoken name says which colour pair it checks, as on screen. */
+const checkerLink = (tool, href, p) =>
+  `<a href="${href.replace(/&/g, '&amp;')}" aria-label="${checkerLinkName(tool, p, false)}">${tool}</a>`;
+
+/** One colour pair: its heading, its row from the screen's table, then all the detail. */
+function pairSection(report, p, asset) {
+  const on    = reportChecks(report);
+  const twin  = report.colourPairs.some((q) => q !== p && q.fgHex === p.fgHex && q.bgHex === p.bgHex);
+  const words = p.examples.map((e) => `"${esc(e)}"`).join(', ');
+  const swatch = asset?.swatchDataUrl ? `<img src="${asset.swatchDataUrl}" alt="" height="14"><br>` : '';
+
+  const lines = [`##### ${pairHeading(p, twin)}`, ''];
+  lines.push(...table(PAIR_COLUMNS, [[
+    `${swatch}${textColourLabel(p.fgHex)}<br>${backgroundLabel(p.bgHex)}`,
+    [words, textItems(p.bboxes.length), sizeLine(p)].filter(Boolean).join('<br>'),
+    ...resultCells(report, p).map(mdCell)
+  ]]), '');
+
+  const checks = pairChecks(p, on);
+  const rows = [];
+  for (const grp of CHECK_GROUPS) {
+    const inGroup = checks.filter((check) => check.group === grp.id);
+    if (!inGroup.length) continue;
+    rows.push([`**${grp.label}**`, '', '', '']);
+    for (const c of inGroup) {
+      rows.push([`[${c.label}](${checkInfoUrl(c.id)})`, c.value || '—', `**${statusWord(c.status)}**`, c.detail]);
+    }
+  }
+  lines.push(...table(CHECK_COLUMNS, rows), '');
+
+  lines.push(CHECK_ELSEWHERE, '');
+  lines.push(`- ${checkerLink(WEBAIM_LABEL, webaimCheckerUrl(p.fgHex, p.bgHex), p)}`);
+  lines.push(`- ${checkerLink(VESTIBULAR_CHECKER_BRAND_LABEL, vestibularCheckerUrl(p.fgHex, p.bgHex), p)}`, '');
+
+  if (asset?.clipDataUrl) lines.push(CLIP_CAPTION, '', `![${clipAlt(p)}](${asset.clipDataUrl})`, '');
+  return lines;
+}
+
+/** One image, in the order the screen shows it. */
+function imageSection(entry) {
+  const { filename, report, previewDataUrl, pairAssets = [], cbSimAssets = [] } = entry;
+  const lines = [`### ${esc(filename)}`, ''];
+  if (previewDataUrl) lines.push(`![${esc(previewAlt(filename))}](${previewDataUrl})`, '');
+  lines.push(resultLine(report), '');
+  // Reports only: one sentence naming what failed or passed.
+  if (report.hasText) lines.push(resultDetail(report), '');
+  if (report.hasText) lines.push(densityLine(entry.screenshotScale), '');
+
+  if (report.hasText && report.colourPairs.length) {
+    lines.push(`#### ${PAIRS_HEADING}`, '');
+    for (const line of [wcagLine(report), advancedLine(report)]) if (line) lines.push(line, '');
+    lines.push(REPORT_SIZE_NOTE, '');
+    const assetByPair = new Map(pairAssets.map((a) => [a.pair, a]));
+    for (const p of orderedPairs(entry)) lines.push(...pairSection(report, p, assetByPair.get(p)));
+  }
+
+  if (cbSimAssets.length) {
+    lines.push(`#### ${CB_SIM_HEADING}`, '', CB_SIM_NOTE, '');
+    for (const a of cbSimAssets) {
+      lines.push(`![${esc(cbSimAlt(filename, a))}](${a.dataUrl})`, '', `${a.label}: ${a.note}`, '');
+    }
+  }
+  return lines;
+}
 
 /**
  * Build the full Markdown string for a batch of analysed entries.
  *
  * @param {import('../core/schema.js').AnalysedEntry[]} entries
  * @param {string} timestamp
+ * @param {Array<{ filename: string, error: string }>} [failed]  images that could not be checked
  * @returns {string}
  */
-export function buildMarkdown(entries, timestamp) {
-  const lines = [];
+export function buildMarkdown(entries, timestamp, failed = []) {
+  const lines = [
+    `# ![](${logoDataUrl()}) ${APP_NAME}`, '',
+    `## ${REPORT_TITLE}`, '',
+    timestamp, '',
+    `Generated by [${APP_NAME}](${SITE_URL})`, '',
+    `**${reportScope(entries).sentence}**`, '',
+    `> ${DISCLAIMER_TEXT}`, ''
+  ];
 
-  lines.push('# Image Colour Contrast Audit');
-  lines.push('');
-  lines.push(`_Generated ${timestamp}_`);
-  lines.push(`_Generated by [${APP_NAME}](${SITE_URL})_`);
-  lines.push('');
-  const scope = reportScope(entries);
-  lines.push(`**${scope.sentence}**`);
-  lines.push('');
-  lines.push('---');
-  lines.push('');
-  lines.push(`> **Automated analysis only.** ${DISCLAIMER_TEXT.replace('This report is generated automatically to help speed up accessibility review. ', '')}`);
-  lines.push('');
-  lines.push('---');
-  lines.push('');
-
-  // ── Summary ───────────────────────────────────────────────────────────────
-  lines.push('## Summary');
-  lines.push('');
-  const groups = resultGroups(reportChecks(entries[0]?.report));
-  lines.push(`| Image | ${groups.map((g) => g.label).join(' | ')} |`);
-  lines.push(`|-------|${groups.map(() => '---|').join('')}`);
-  for (const e of entries) {
-    const badges = imageBadges(e.report);
-    const cells  = groups.map((g, i) => (badges.length ? mdResult(badges[i]) : '[NO TEXT]'));
-    lines.push(`| [${e.filename}](#${anchor(e.filename)}) | ${cells.join(' | ')} |`);
+  if (failed.length) {
+    lines.push(`## ${failedHeading(failed.length)}`, '');
+    for (const f of failed) lines.push(`- ${esc(failedItem(f.filename, f.error))}`);
+    lines.push('');
   }
-  lines.push('');
-  lines.push('---');
-  lines.push('');
-  lines.push('## Accessibility Detail');
-  lines.push('');
 
-  // ── Per-image detail ──────────────────────────────────────────────────────
-  entries.forEach((entry) => {
-    const { filename, report, previewDataUrl, pairAssets = [], cbSimAssets = [] } = entry;
+  lines.push(`## ${SUMMARY_HEADING}`, '');
+  lines.push(...table(SUMMARY_COLUMNS, entries.map((e) => [
+    `[${esc(e.filename)}](#${anchor(e.filename)})`,
+    ...resultCells(e.report).map(mdCell)
+  ])), '');
 
-    // Heading — no number prefix, matches PDF h2 and web UI h3
-    lines.push(`### ${filename}`);
-    lines.push('');
+  lines.push(`## ${IMAGES_HEADING}`, '');
+  for (const entry of entries) lines.push(...imageSection(entry));
 
-    // Preview — before result line, matching UI and PDF order
-    if (previewDataUrl) {
-      lines.push(`![Preview of ${filename}](${previewDataUrl})`);
-      lines.push('');
-    }
-
-    // Result line
-    const results = imageBadges(report).map((b) => `${b.label} ${mdResult(b)}`).join(' · ');
-    lines.push(`**Result:** ${results || '[NO TEXT]'} — ${resultDetail(report)}`);
-    lines.push('');
-    if (report.hasText) {
-      lines.push(densityLine(entry.screenshotScale));
-      lines.push('');
-    }
-
-    // Colour-blindness simulation — before contrast results, matching UI and PDF order
-    if (cbSimAssets.length) {
-      lines.push('**Colour-blindness simulation**');
-      lines.push('');
-      lines.push('_How this image may appear to viewers with the most common colour-vision deficiencies._');
-      lines.push('');
-      for (const a of cbSimAssets) {
-        lines.push(`![${a.label} — ${a.note}](${a.dataUrl})`);
-        lines.push('');
-        lines.push(`_${a.label} — ${a.note}_`);
-        lines.push('');
-      }
-    }
-
-    if (report.hasText && report.colourPairs.length) {
-      lines.push('**Contrast results**');
-      lines.push('');
-      for (const line of [wcagLine(report), advancedLine(report)]) {
-        if (!line) continue;
-        lines.push(`_${line}_`);
-        lines.push('');
-      }
-      const on = reportChecks(report);
-
-      const assetByPair = new Map(pairAssets.map((a) => [a.pair, a]));
-      for (const p of report.colourPairs) {
-        const asset  = assetByPair.get(p);
-        const words  = p.examples.map((e) => `"${e}"`).join(', ');
-        const webaim = webaimCheckerUrl(p.fgHex, p.bgHex);
-        // Inside <summary>, markdown is not processed by any parser — use plain HTML.
-        // <strong> for bold badges, <code> for hex values (backticks are literal here).
-        const badges = pairBadges(p, on).map((b) => `[${b.short} ${badgeWord(b).toUpperCase()}]`).join(' · ');
-
-        // Swatch is embedded inline in the summary so the colours are visible
-        // without expanding the block. height="14" keeps it flush with the text.
-        const swatchTag = asset?.swatchDataUrl
-          ? `<img src="${asset.swatchDataUrl}" alt="${p.bgHex} on ${p.fgHex}" height="14"> `
-          : '';
-        lines.push('<details open>');
-        lines.push(`<summary>${swatchTag}<strong>${badges}</strong> — <code>${p.bgHex}</code> background / <code>${p.fgHex}</code> foreground${words ? ` — ${words}` : ''}</summary>`);
-        lines.push('');
-        lines.push(sizeLine(p));
-        lines.push('');
-        lines.push(`[Check this pair on WebAIM](${webaim})`);
-        lines.push('');
-        lines.push(`[${VESTIBULAR_CHECKER_BRAND_LABEL}](${vestibularCheckerUrl(p.fgHex, p.bgHex)})`);
-        lines.push('');
-        lines.push('| Check | Value | Status | What it means |');
-        lines.push('|-------|-------|--------|---------------|');
-        const checks = pairChecks(p, on);
-        for (const grp of CHECK_GROUPS) {
-          const inGroup = checks.filter((check) => check.group === grp.id);
-          if (!inGroup.length) continue;
-          lines.push(`| **${grp.label}** | | | |`);
-          for (const c of inGroup) {
-            lines.push(`| [${c.label}](${checkInfoUrl(c.id)}) | ${c.value || '—'} | ${mdPill(c.status)} | ${c.detail} |`);
-          }
-        }
-        lines.push('');
-        if (asset?.clipDataUrl) {
-          lines.push('Where this combination appears in the image:');
-          lines.push('');
-          lines.push(`![Cropped image region](${asset.clipDataUrl})`);
-          lines.push('');
-        }
-        lines.push('</details>');
-        lines.push('');
-      }
-    }
-
-    lines.push('');
-  });
-
-  // ── Footer ────────────────────────────────────────────────────────────────
-  lines.push('---');
-  lines.push('');
-  lines.push(`> ${THRESHOLDS_FOOTER}`);
-  lines.push(`> Generated by [${APP_NAME}](${SITE_URL})`);
-  lines.push('');
-
+  lines.push(`## ${CHECKS_HEADING}`, '', THRESHOLDS_FOOTER, '');
   return lines.join('\n');
 }
 

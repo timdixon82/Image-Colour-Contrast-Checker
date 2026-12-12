@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, sizeLine, SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES,
+import { vestibularCheckerUrl, sizeLine, SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES,
   pairButtonName, sizeControlLabel, checkerLinkName, webaimCheckerUrl,
   notImages, chosenFiles, densityLine, DENSITY_HELP } from './strings.js';
 import { pairChecks } from './checks.js';
@@ -20,16 +20,12 @@ describe('vestibularCheckerUrl', () => {
     expect(vestibularCheckerUrl(undefined, null)).toBe(bare);
     expect(vestibularCheckerUrl('#ffffff&x=1', '#122222')).toBe(bare);
   });
-  it('keeps the new-window announcement in the full label', () => {
-    expect(VESTIBULAR_CHECKER_FULL_LABEL).toContain('VADchecker');
-    expect(VESTIBULAR_CHECKER_FULL_LABEL).toContain('(opens in new window)');
-  });
 });
 
 describe('text size wording', () => {
   it('sizeLine names the choice and the detected size', () => {
-    expect(sizeLine({ sizeChoice: 'detected', detectedLarge: true })).toBe('Text size: large. Detected from the image');
-    expect(sizeLine({ sizeChoice: 'small', detectedLarge: true })).toBe('Text size: small. Manual override (detected: large)');
+    expect(sizeLine({ sizeChoice: 'detected', detectedLarge: true })).toBe('Large: 24 px or more');
+    expect(sizeLine({ sizeChoice: 'small', detectedLarge: true })).toBe('Small: under 24 px. Manual override (detected: large)');
     expect(SIZE_CHOICES.map((c) => c.value)).toEqual(['large', 'small']);
   });
   it('choices are in pixels and the note keeps the warnings', () => {

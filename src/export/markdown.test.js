@@ -34,14 +34,14 @@ describe('Markdown report text size line', () => {
     }
   });
 
-  it('says the size was detected when no choice was made', () => {
+  it('shows the size choice alone when no override was made', () => {
     expect(buildMarkdown([pairEntry('detected')], 'now'))
-      .toContain('Text size: small. Detected from the image');
+      .toContain('Small: under 24 px');
   });
 
   it('says the size was set by the user and labels the dependent pass', () => {
     const md = buildMarkdown([pairEntry('large')], 'now');
-    expect(md).toContain('Text size: large. Manual override (detected: small)');
+    expect(md).toContain('Large: 24 px or more. Manual override (detected: small)');
     expect(md).toContain('depends on the text size you set');
   });
 });

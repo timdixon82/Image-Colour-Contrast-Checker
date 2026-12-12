@@ -6,10 +6,10 @@
  * module-level comment).
  *
  * Public API is unchanged:
- *   downloadPdf(entries, timestamp, filename) — browser download
+ *   downloadPdf(entries, timestamp, filename, failed) — browser download
  *
  * Additional export for tests:
- *   buildPdf(entries, timestamp) — returns Promise<Buffer>
+ *   buildPdf(entries, timestamp, failed) — returns Promise<Buffer>
  *
  * @module export/pdf
  */
@@ -21,38 +21,28 @@ import {
   addFigure,
   addLink,
   addTable,
+  normaliseImageSrc,
   artifact,
   toBlob,
   toBuffer,
 } from '../lib/pdf-ua/index.js';
 
 import {
-  APP_NAME,
-  SITE_URL,
-  THRESHOLDS_FOOTER,
-  DISCLAIMER_TEXT,
-  vestibularCheckerUrl,
-  webaimCheckerUrl,
-  VESTIBULAR_CHECKER_FULL_LABEL,
-  checkInfoUrl,
-  densityLine,
-  sizeLine,
+  APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
+  vestibularCheckerUrl, webaimCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, WEBAIM_LABEL,
+  checkerLinkName, CHECK_ELSEWHERE, densityLine, sizeLine,
+  REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
+  SUMMARY_COLUMNS, PAIR_COLUMNS, CHECK_COLUMNS, RESULT_LABEL, NO_TEXT, DEPENDS_ON_SIZE,
+  REPORT_SIZE_NOTE, CLIP_CAPTION, CB_SIM_HEADING, CB_SIM_NOTE, cbSimAlt, clipAlt, previewAlt,
+  textColourLabel, backgroundLabel, pairHeading, textItems, failedHeading, failedItem,
 } from './strings.js';
 
 import {
-  pairChecks,
-  wcagLine,
-  badgeWord,
-  advancedLine,
-  pairBadges,
-  statusWord,
-  CHECK_GROUPS,
-  reportChecks,
-  reportScope,
-  resultDetail,
-  resultGroups,
-  imageBadges,
+  pairChecks, wcagLine, advancedLine, badgeWord, statusWord, CHECK_GROUPS,
+  reportChecks, reportScope, imageBadges, resultDetail, resultCells, orderedPairs, dependsOnSize,
 } from './checks.js';
+
+import { LOGO_RECTS, LOGO_SIZE } from './logo.js';
 
 // ── Palette (Muted Light, print-safe) ────────────────────────────────────────
 // Every text/background pair below is checked at >= 7:1 (WCAG 2.2 AAA) by
@@ -122,6 +112,8 @@ async function loadFonts() {
 // Available page width for A4 with 40 pt left/right margins
 const PAGE_W = 515;
 const RESULT_COL_W = 90;
+// Colours, text and size, then the three results: adds up to PAGE_W.
+const PAIR_COL_W = [105, 170, 80, 80, 80];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -190,354 +182,365 @@ function writeParagraph(doc, spans) {
   p.end();
 }
 
+/** Words and colours for one result cell, in the screen's words. */
+function resultText(cell) {
+  return cell.depends ? `${cell.text}\n${DEPENDS_ON_SIZE}` : cell.text;
+}
+
 /**
- * The summary table: one column for each result group that was run (one batch
- * shares one selection), in the screen's words.
+ * The summary table: the screen's columns and words.
  *
  * @param {import('../core/schema.js').AnalysedEntry[]} entries
  */
 export function summaryTable(entries) {
-  const groups = resultGroups(reportChecks(entries[0]?.report));
   const head = (text) => ({ type: 'TH', scope: 'column', text, font: { src: 'Medium' }, backgroundColor: '#E7EAED' }); /* Muted Light --neutral-bg */
   return {
-    columnStyles: [{ width: PAGE_W - RESULT_COL_W * groups.length }, ...groups.map(() => ({ width: RESULT_COL_W }))],
+    columnStyles: [{ width: PAGE_W - RESULT_COL_W * 3 }, { width: RESULT_COL_W }, { width: RESULT_COL_W }, { width: RESULT_COL_W }],
     data: [
-      [head('Image'), ...groups.map((g) => head(g.label))],
-      ...entries.map((e) => {
-        const badges = imageBadges(e.report);
-        const cells  = groups.map((g, i) => (badges.length
-          ? pillCell(badges[i].status, badgeWord(badges[i]))
-          : pillCell('NO_TEXT', 'No text')));
-        return [{ text: e.filename }, ...cells];
-      }),
+      SUMMARY_COLUMNS.map(head),
+      ...entries.map((e) => [
+        { text: e.filename },
+        ...resultCells(e.report).map((c) => pillCell(c.status ?? 'NO_TEXT', resultText(c))),
+      ]),
     ],
   };
 }
 
+// ── Layout helpers ───────────────────────────────────────────────────────────
+
+/** Starts a new page unless `height` points are left, so a heading stays with what follows it. */
+function ensureSpace(doc, height) {
+  if (doc.y + height > doc.page.height - doc.page.margins.bottom) doc.addPage();
+}
+
+/** The height an image takes when fitted into a box. */
+function fittedHeight(doc, src, [maxW, maxH]) {
+  const img = doc.openImage(normaliseImageSrc(src));
+  return img.height * Math.min(maxW / img.width, maxH / img.height);
+}
+
+/**
+ * A heading, any lines of text and an image, kept on one page. PDFKit must
+ * never break the page inside the Figure itself.
+ */
+function figureBlock(doc, { heading, lines = [], src, alt, box }) {
+  const height = fittedHeight(doc, src, box);
+  ensureSpace(doc, height + (heading ? 30 : 0) + lines.length * 16);
+  if (heading) addHeading(doc, heading.level, heading.text, { font: 'Medium', fontSize: heading.size });
+  for (const line of lines) addParagraph(doc, line, { font: 'Regular', fontSize: 10, fillColor: '#2B3138' });
+  const top = doc.y;
+  addFigure(doc, src, alt, { fit: box });
+  doc.x = doc.page.margins.left;
+  doc.y = top + height + 8;
+}
+
+/** A section heading at the left margin. */
+function heading(doc, level, text, fontSize) {
+  doc.x = doc.page.margins.left;
+  doc.fillColor('#2B3138'); /* Muted Light --fg */
+  addHeading(doc, level, text, { font: 'Medium', fontSize });
+  doc.moveDown(0.3);
+}
+
+const body = (doc, text, options = {}) =>
+  addParagraph(doc, text, { font: 'Regular', fontSize: 10, fillColor: '#2B3138', ...options });
+
+/** The band with the app logo (decorative: the name is beside it) and the app name. */
+function drawHeader(doc) {
+  const HEADER_H = 56;
+  const LOGO = 36;
+  const top  = doc.y;
+  const left = doc.page.margins.left;
+  artifact(doc, (d) => {
+    d.rect(left, top, PAGE_W, HEADER_H).fill('#234A73'); /* Muted Light --accent */
+    d.save().translate(left + 10, top + 10).scale(LOGO / LOGO_SIZE);
+    for (const r of LOGO_RECTS) d.roundedRect(r.x, r.y, r.w, r.h, r.r).fill(r.fill);
+    d.restore();
+  });
+  const h1 = doc.struct('H1');
+  doc.addStructure(h1);
+  h1.add(() => {
+    doc.font('Medium').fontSize(18).fillColor('#FFFFFF') /* --accent-text on #234A73 header */
+       .text(APP_NAME, left + LOGO + 22, top + 17, { link: null, underline: false, oblique: false, width: PAGE_W - LOGO - 34 });
+  });
+  h1.end();
+  doc.x = left;
+  doc.y = top + HEADER_H + 14;
+}
+
+function generatedBy(doc) {
+  writeParagraph(doc, [
+    { text: 'Generated by ', fontSize: 9, color: '#444B55', font: 'Regular' },
+    { text: APP_NAME,        fontSize: 9, color: '#234A73', link: SITE_URL }, /* Muted Light --accent */
+  ]);
+}
+
+function drawDisclaimer(doc) {
+  const PAD   = 10;
+  const textW = PAGE_W - PAD * 2;
+  doc.font('Regular').fontSize(9);
+  const height = doc.heightOfString(DISCLAIMER_TEXT, { width: textW }) + PAD * 2;
+  const top  = doc.y;
+  const left = doc.page.margins.left;
+  artifact(doc, (d) => {
+    d.roundedRect(left, top, PAGE_W, height, 4).fill('#EDE6D2'); /* Muted Light --warn-bg */
+  });
+  const p = doc.struct('P');
+  doc.addStructure(p);
+  p.add(() => {
+    doc.font('Regular').fontSize(9).fillColor('#2B3138') /* Muted Light --fg */
+       .text(DISCLAIMER_TEXT, left + PAD, top + PAD, { link: null, underline: false, oblique: false, width: textW });
+  });
+  p.end();
+  doc.x = left;
+  doc.y = top + height + 12;
+}
+
+/** The image's result line: each group named, as the screen's badges are. */
+function drawResultLine(doc, report) {
+  const colours = { pass: '#1E5631', fail: '#822727', warn: '#4E3C18', neutral: '#444B55' }; /* Muted Light palette */
+  const on = reportChecks(report);
+  const verdicts = imageBadges(report).map((b) => ({
+    text: `${b.label}: ${badgeWord(b)}` + (dependsOnSize(report.colourPairs, b.id, on) ? ` (${DEPENDS_ON_SIZE})` : ''),
+    status: b.status,
+  }));
+  if (!verdicts.length) verdicts.push({ text: NO_TEXT, status: 'NO_TEXT' });
+  writeParagraph(doc, [
+    { text: `${RESULT_LABEL} `, font: 'Medium', fontSize: 10, color: '#2B3138' },
+    ...verdicts.flatMap((v, i) => [
+      ...(i ? [{ text: ' · ', font: 'Regular', fontSize: 10, color: '#2B3138' }] : []),
+      { text: v.text, font: 'Medium', fontSize: 10, color: colours[statusStyle(v.status)] },
+    ]),
+  ]);
+}
+
+/** A tagged list. */
+function drawList(doc, items) {
+  const list = doc.struct('L');
+  doc.addStructure(list);
+  for (const item of items) {
+    const li = doc.struct('LI');
+    list.add(li);
+    const lbody = doc.struct('LBody');
+    li.add(lbody);
+    lbody.add(() => {
+      doc.font('Regular').fontSize(10).fillColor('#2B3138')
+         .text(`• ${item}`, doc.page.margins.left, doc.y, { link: null, underline: false, oblique: false, width: PAGE_W });
+    });
+    lbody.end();
+    li.end();
+  }
+  list.end();
+}
+
+/** A column header cell for addTable. */
+const th = (content) => ({
+  type: 'TH', scope: 'column', content, font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED', /* Muted Light --neutral-bg */
+});
+
+/** One colour pair: its heading, its row from the screen's table, then all the detail. */
+function drawPair(doc, report, pair, asset) {
+  const on   = reportChecks(report);
+  const twin = report.colourPairs.some((q) => q !== pair && q.fgHex === pair.fgHex && q.bgHex === pair.bgHex);
+
+  doc.moveDown(0.5);
+  ensureSpace(doc, 150);
+  heading(doc, 5, pairHeading(pair, twin), 11);
+  if (asset?.swatchDataUrl) {
+    const top = doc.y;
+    artifact(doc, (d) => d.image(asset.swatchDataUrl, doc.page.margins.left, top, { width: 48, height: 14 }));
+    doc.y = top + 18;
+  }
+
+  const words = pair.examples.map((e) => `"${e}"`).join(', ');
+  addTable(doc, {
+    columnStyles: PAIR_COL_W.map((width) => ({ width })),
+    rows: [
+      PAIR_COLUMNS.map(th),
+      [
+        { type: 'TH', scope: 'row', fontSize: 9,
+          content: `${textColourLabel(pair.fgHex)}\n${backgroundLabel(pair.bgHex)}` },
+        { fontSize: 9, content: [words, textItems(pair.bboxes.length), sizeLine(pair)].filter(Boolean).join('\n') },
+        ...resultCells(report, pair).map((c) => {
+          const pill = pillCell(c.status ?? 'NO_TEXT', resultText(c));
+          return { content: pill.text, backgroundColor: pill.backgroundColor, color: pill.color, fontSize: 9 };
+        }),
+      ],
+    ],
+  });
+  doc.moveDown(0.5);
+
+  const checks = pairChecks(pair, on);
+  const rows = [CHECK_COLUMNS.map(th)];
+  for (const grp of CHECK_GROUPS) {
+    if (!checks.some((ch) => ch.group === grp.id)) continue;
+    rows.push([
+      { type: 'TH', scope: 'row', content: grp.label,
+        font: 'Medium', fontSize: 8,
+        backgroundColor: '#D2D8DE', color: '#2B3138' }, /* Muted Light --border / --fg */
+      { content: '' }, { content: '' }, { content: '' },
+    ]);
+    for (const c of checks.filter((ch) => ch.group === grp.id)) {
+      const pill = pillCell(c.status);
+      rows.push([
+        { content: [{ text: c.label, link: checkInfoUrl(c.id), color: '#234A73', underline: true }] }, /* Muted Light --accent */
+        { content: c.value || '—' },
+        { content: pill.text, backgroundColor: pill.backgroundColor, color: pill.color, fontSize: 8 },
+        { content: c.detail, oblique: true },
+      ]);
+    }
+  }
+  addTable(doc, { rows, columnStyles: [{ width: 110 }, { width: 80 }, { width: 80 }, { width: 245 }] });
+
+  doc.moveDown(0.5);
+  ensureSpace(doc, 45);
+  body(doc, CHECK_ELSEWHERE, { font: 'Medium', fontSize: 9 });
+  for (const [tool, url] of [
+    [WEBAIM_LABEL, webaimCheckerUrl(pair.fgHex, pair.bgHex)],
+    [VESTIBULAR_CHECKER_BRAND_LABEL, vestibularCheckerUrl(pair.fgHex, pair.bgHex)],
+  ]) {
+    const p = doc.struct('P');
+    doc.addStructure(p);
+    addLink(doc, p, tool, url, {
+      font: 'Regular', fontSize: 9, color: '#234A73', /* Muted Light --accent */
+      alt: checkerLinkName(tool, pair, false),
+    });
+    p.end();
+  }
+
+  if (asset?.clipDataUrl) {
+    doc.moveDown(0.3);
+    figureBlock(doc, { lines: [CLIP_CAPTION], src: asset.clipDataUrl, alt: clipAlt(pair), box: [360, 320] });
+  }
+}
+
+/** The four colour-blindness pictures, two to a row. */
+function drawSimulations(doc, entry) {
+  const COL_GAP = 15;
+  const COL_W   = Math.floor((PAGE_W - COL_GAP) / 2);
+  const BOX     = [COL_W - 5, COL_W - 5];
+  const LABEL_H = 20;
+  const assets  = entry.cbSimAssets;
+  const rowH    = fittedHeight(doc, assets[0].dataUrl, BOX) + 4 + LABEL_H;
+
+  doc.moveDown(0.5);
+  ensureSpace(doc, rowH + 60);
+  heading(doc, 4, CB_SIM_HEADING, 12);
+  body(doc, CB_SIM_NOTE);
+  doc.moveDown(0.3);
+
+  for (let row = 0; row < assets.length; row += 2) {
+    ensureSpace(doc, rowH);
+    const rowTop = doc.y;
+    const pair   = assets.slice(row, row + 2);
+    const x      = (col) => doc.page.margins.left + col * (COL_W + COL_GAP);
+    pair.forEach((asset, col) => {
+      addFigure(doc, asset.dataUrl, cbSimAlt(entry.filename, asset), { fit: BOX, x: x(col), y: rowTop });
+    });
+    pair.forEach((asset, col) => {
+      const label = doc.struct('P');
+      doc.addStructure(label);
+      label.add(() => {
+        doc.font('Regular').fontSize(8).fillColor('#444B55') /* Muted Light --fg-muted */
+           .text(`${asset.label}: ${asset.note}`, x(col), rowTop + rowH - LABEL_H, {
+             continued: false, link: null, underline: false, oblique: true, width: COL_W,
+           });
+      });
+      label.end();
+    });
+    doc.x = doc.page.margins.left;
+    doc.y = rowTop + rowH + 8;
+  }
+}
+
+/** One image, in the order the screen shows it. */
+function drawImage(doc, entry, first) {
+  const { report, filename } = entry;
+  const preview = entry.previewDataUrl;
+  const box = [PAGE_W, 360];
+  if (first) {
+    ensureSpace(doc, 70 + (preview ? fittedHeight(doc, preview, box) : 0));
+    heading(doc, 2, IMAGES_HEADING, 14);
+  } else {
+    doc.addPage();
+  }
+
+  if (preview) {
+    figureBlock(doc, { heading: { level: 3, text: filename, size: 13 }, src: preview, alt: previewAlt(filename), box });
+  } else {
+    heading(doc, 3, filename, 13);
+  }
+
+  drawResultLine(doc, report);
+  // Reports only: one sentence naming what failed or passed.
+  if (report.hasText) body(doc, resultDetail(report));
+  if (report.hasText) body(doc, densityLine(entry.screenshotScale));
+
+  if (report.hasText && report.colourPairs.length) {
+    doc.moveDown(0.5);
+    ensureSpace(doc, 230);
+    heading(doc, 4, PAIRS_HEADING, 12);
+    for (const line of [wcagLine(report), advancedLine(report)]) if (line) body(doc, line);
+    body(doc, REPORT_SIZE_NOTE, { fillColor: '#444B55' }); /* Muted Light --fg-muted */
+    const assetMap = new Map((entry.pairAssets || []).map((a) => [a.pair, a]));
+    for (const pair of orderedPairs(entry)) drawPair(doc, report, pair, assetMap.get(pair));
+  }
+
+  if (entry.cbSimAssets?.length) drawSimulations(doc, entry);
+}
+
 // ── Document builder ─────────────────────────────────────────────────────────
 
-async function buildDocument(entries, timestamp) {
+async function buildDocument(entries, timestamp, failed) {
   const fonts = await loadFonts();
   const doc   = createDocument({
-    title: 'Audit Report',
+    title: REPORT_TITLE,
     fonts,
     lang:    'en',
     size:    'A4',
     margins: { top: 50, bottom: 50, left: 40, right: 40 },
   });
 
-  // ── Branded header ────────────────────────────────────────────────────────
-  const HEADER_H     = 88;
-  const HEADER_PAD_L = 12;
-  const HEADER_TEXT_W = PAGE_W - HEADER_PAD_L * 2;  // 491pt (12pt left + 12pt right inner pad)
-
-  const headerTop = doc.y;
-  artifact(doc, (d) => {
-    d.rect(doc.page.margins.left, headerTop, PAGE_W, HEADER_H).fill('#234A73'); /* Muted Light --accent */
-  });
-  doc.y = headerTop + 12;  // top padding inside header
-
-  const h1 = doc.struct('H1');
-  doc.addStructure(h1);
-  h1.add(() => {
-    const x = doc.page.margins.left + HEADER_PAD_L;
-    doc.font('Medium').fontSize(18)
-       .fillColor('#FFFFFF') /* --accent-text on #234A73 header */
-       .text('Image Colour ', x, doc.y, { continued: true, link: null, underline: false, oblique: false, width: HEADER_TEXT_W })
-       .fillColor('#FFFFFF') /* keep white: --warm (#703D1F) does not contrast on #234A73 */
-       .text('Contrast Checker', { continued: false, link: null, underline: false, oblique: false });
-  });
-  h1.end();
-
-  // Tagline: write with explicit x to maintain inner padding (addParagraph resets to margin)
-  const taglineStruct = doc.struct('P');
-  doc.addStructure(taglineStruct);
-  taglineStruct.add(() => {
-    const x = doc.page.margins.left + HEADER_PAD_L;
-    doc.font('Regular').fontSize(8.75).fillColor('#FFFFFF') /* white on #234A73 header */
-       .text(
-         'Drop in images for WCAG 2.2 AA / AAA compliance and advanced perceptual checks. '
-         + 'Runs entirely in your browser — nothing is uploaded.',
-         x, doc.y,
-         { continued: false, link: null, underline: false, oblique: false, width: HEADER_TEXT_W }
-       );
-  });
-  taglineStruct.end();
-
-  doc.y = headerTop + HEADER_H + 12;
-
-  // ── Report title + timestamp ──────────────────────────────────────────────
-  doc.fillColor('#2B3138'); /* Muted Light --fg */
-  addHeading(doc, 2, 'Audit Report',            { font: 'Medium', fontSize: 14 });
-  addParagraph(doc, `Generated ${timestamp}`,   { fontSize: 9, fillColor: '#444B55' });
-  writeParagraph(doc, [
-    { text: 'Generated by ',  fontSize: 9, color: '#444B55' },
-    { text: APP_NAME,         fontSize: 9, color: '#234A73', link: SITE_URL }, /* Muted Light --accent */
-  ]);
+  drawHeader(doc);
+  heading(doc, 2, REPORT_TITLE, 14);
+  body(doc, timestamp, { fontSize: 9, fillColor: '#444B55' });
+  generatedBy(doc);
   doc.moveDown(0.5);
-
-  // ── Scope: exactly what was checked,  ──
-  const scope = reportScope(entries);
-  addParagraph(doc, scope.sentence, { font: 'Medium', fontSize: 10, fillColor: '#2B3138' }); /* Muted Light --fg */
+  body(doc, reportScope(entries).sentence, { font: 'Medium' });
   doc.moveDown(0.5);
+  drawDisclaimer(doc);
 
-  // ── Disclaimer ────────────────────────────────────────────────────────────
-  const DISCL_H      = 56;
-  const DISCL_PAD_L  = 10;
-  const DISCL_TEXT_W = PAGE_W - DISCL_PAD_L * 2;  // 495pt
+  if (failed.length) {
+    heading(doc, 2, failedHeading(failed.length), 14);
+    drawList(doc, failed.map((f) => failedItem(f.filename, f.error)));
+    doc.moveDown();
+  }
 
-  const disclTop = doc.y;
-  artifact(doc, (d) => {
-    d.roundedRect(doc.page.margins.left, disclTop, PAGE_W, DISCL_H, 4).fill('#EDE6D2'); /* Muted Light --warn-bg */
-  });
-  doc.y = disclTop + 10;  // top padding inside block
-
-  const shortDisclaimer = DISCLAIMER_TEXT.replace(
-    'This report is generated automatically to help speed up accessibility review. ', ''
-  );
-  // "Automated analysis only" bold + regular continuation, with inner horizontal padding
-  const disclStruct = doc.struct('P');
-  doc.addStructure(disclStruct);
-  disclStruct.add(() => {
-    const x = doc.page.margins.left + DISCL_PAD_L;
-    doc.font('Medium').fontSize(9).fillColor('#2B3138') /* Muted Light --fg */
-       .text('Automated analysis only', x, doc.y, {
-         continued: true, link: null, underline: false, oblique: false, width: DISCL_TEXT_W,
-       });
-    doc.font('Regular')
-       .text(` — ${shortDisclaimer}`, {
-         continued: false, link: null, underline: false, oblique: false,
-       });
-  });
-  disclStruct.end();
-  doc.y = disclTop + DISCL_H + 12;
-
-  // ── Summary table ─────────────────────────────────────────────────────────
-  doc.fillColor('#2B3138'); /* Muted Light --fg */
-  addHeading(doc, 2, 'Summary', { font: 'Medium', fontSize: 14 });
-  doc.moveDown(0.3);
+  ensureSpace(doc, 90);
+  heading(doc, 2, SUMMARY_HEADING, 14);
   doc.table({
     structParent: doc,
     defaultStyle: { fontSize: 10 },
     ...summaryTable(entries),
   });
+  doc.x = doc.page.margins.left;
   doc.moveDown();
 
-  // ── Per-image sections ────────────────────────────────────────────────────
-  entries.forEach((entry, idx) => {
-    if (idx > 0) doc.addPage();
-    doc.fillColor('#2B3138'); /* Muted Light --fg */
+  entries.forEach((entry, i) => drawImage(doc, entry, i === 0));
 
-    // Heading + preview
-    addHeading(doc, 2, entry.filename, { font: 'Medium', fontSize: 14 });
-    doc.moveDown(0.3);
-    if (entry.previewDataUrl) {
-      addFigure(doc, entry.previewDataUrl, `Preview of ${entry.filename}`, { fit: [PAGE_W, 480] });
-    }
-
-    // Result line — bold "Result:", one coloured verdict per group, plain detail
-    const badges   = imageBadges(entry.report);
-    const verdicts = badges.length
-      ? badges.map((bd) => ({ text: `${bd.label} ${badgeWord(bd)}`, status: bd.status }))
-      : [{ text: 'No text', status: 'NO_TEXT' }];
-    const vsColor  = { pass: '#1E5631', fail: '#822727', warn: '#4E3C18', neutral: '#444B55' }; /* Muted Light palette */
-    doc.fillColor('#2B3138');
-    writeParagraph(doc, [
-      { text: 'Result: ', font: 'Medium', fontSize: 10, color: '#2B3138' },
-      ...verdicts.flatMap((v, i) => [
-        ...(i ? [{ text: ' · ', font: 'Regular', fontSize: 10, color: '#2B3138' }] : []),
-        { text: v.text, font: 'Medium', fontSize: 10, color: vsColor[statusStyle(v.status)] },
-      ]),
-      { text: ` — ${resultDetail(entry.report)}`, font: 'Regular', fontSize: 10, color: '#2B3138' },
-    ]);
-
-    if (entry.report.hasText) {
-      addParagraph(doc, densityLine(entry.screenshotScale), { fontSize: 10, fillColor: '#2B3138' });
-    }
-
-    // CVD simulations — 2-column grid matching the reference layout
-    if (entry.cbSimAssets && entry.cbSimAssets.length) {
-      doc.fillColor('#2B3138');
-      addHeading(doc, 3, 'Colour-blindness simulation', { font: 'Medium', fontSize: 12 });
-      doc.moveDown(0.3);
-
-      const CVD_COLS    = 2;
-      const CVD_GAP     = 15;
-      const CVD_COL_W   = Math.floor((PAGE_W - CVD_GAP) / CVD_COLS);  // ~250pt per column
-      const CVD_IMG     = CVD_COL_W - 5;   // 245pt: max image dimension per cell
-      const CVD_LBL_H   = 20;              // height reserved for label text below image
-      const CVD_ROW_GAP = 12;              // gap between grid rows
-
-      for (let row = 0; row < Math.ceil(entry.cbSimAssets.length / CVD_COLS); row++) {
-        // Bug 1 fix: guard against row overflowing the page bottom.
-        // CVD images are placed at absolute y positions — PDFKit will clip
-        // them silently when rowTop + rowHeight exceeds the page bottom.
-        // Add a page break before the row if it would not fit.
-        const rowContentH = CVD_IMG + CVD_LBL_H;
-        const pageBottom  = doc.page.height - doc.page.margins.bottom;
-        if (doc.y + rowContentH > pageBottom) {
-          doc.addPage();
-          doc.y = doc.page.margins.top;
-        }
-        const rowTop = doc.y;
-
-        // Images row
-        for (let col = 0; col < CVD_COLS; col++) {
-          const idx   = row * CVD_COLS + col;
-          const asset = entry.cbSimAssets[idx];
-          if (!asset) continue;
-
-          const imgX = doc.page.margins.left + col * (CVD_COL_W + CVD_GAP);
-          // addFigure passes all options to doc.image(), so x/y/fit work fine
-          addFigure(doc, asset.dataUrl,
-            `${asset.label} colour vision simulation — ${asset.note}`,
-            { fit: [CVD_IMG, CVD_IMG], x: imgX, y: rowTop }
-          );
-        }
-
-        // Labels row — rendered at fixed y below the image row
-        const labelY = rowTop + CVD_IMG + 4;
-        for (let col = 0; col < CVD_COLS; col++) {
-          const idx   = row * CVD_COLS + col;
-          const asset = entry.cbSimAssets[idx];
-          if (!asset) continue;
-
-          const lblX      = doc.page.margins.left + col * (CVD_COL_W + CVD_GAP);
-          const lblStruct = doc.struct('P');
-          doc.addStructure(lblStruct);
-          lblStruct.add(() => {
-            doc.font('Regular').fontSize(8).fillColor('#444B55') /* Muted Light --fg-muted */
-               .text(`${asset.label} — ${asset.note}`, lblX, labelY, {
-                 continued: false, link: null, underline: false, oblique: true, width: CVD_COL_W,
-               });
-          });
-          lblStruct.end();
-        }
-
-        doc.y  = labelY + CVD_LBL_H + CVD_ROW_GAP;
-        doc._x = doc.page.margins.left;  // reset cursor after absolute-positioned grid labels
-      }
-      // Bug 2 fix: explicitly reset x to the left margin after the CVD grid.
-      // Absolute-positioned image rendering can leave doc.x stranded at the
-      // right-column position (e.g. 305pt) when a page overflow occurs mid-loop.
-      doc.x = doc.page.margins.left;
-      doc.moveDown(0.5);
-    }
-
-    // Contrast results + per-pair blocks
-    if (entry.report.hasText && entry.report.colourPairs && entry.report.colourPairs.length) {
-      doc.fillColor('#2B3138');
-      addHeading(doc, 3, 'Contrast results', { font: 'Medium', fontSize: 12 });
-      doc.moveDown(0.3);
-      for (const line of [wcagLine(entry.report), advancedLine(entry.report)]) {
-        if (line) addParagraph(doc, line, { fontSize: 10, fillColor: '#444B55', oblique: true }); /* Muted Light --fg-muted */
-      }
-      const on = reportChecks(entry.report);
-
-      const assetMap = new Map((entry.pairAssets || []).map((a) => [a.pair, a]));
-
-      for (const pair of entry.report.colourPairs) {
-        const asset = assetMap.get(pair);
-        doc.moveDown(0.5);
-        doc.fillColor('#2B3138');
-
-        // 1.9.1 Swatch (decorative) + badge strip + hex pair label
-        if (asset?.swatchDataUrl) {
-          const swatchY = doc.y;
-          artifact(doc, (d) => {
-            d.image(asset.swatchDataUrl, doc.page.margins.left, swatchY, { width: 48, height: 14 });
-          });
-          doc.y = swatchY + 18;
-        }
-        const badges = pairBadges(pair, on)
-          .map((b) => `${b.short} ${badgeWord(b)}`)
-          .join('    ');
-        addParagraph(doc,
-          `${badges}    Background ${pair.bgHex}  ·  Foreground ${pair.fgHex}`,
-          { font: 'Regular', fontSize: 10, fillColor: '#2B3138' }
-        );
-
-        addParagraph(doc, sizeLine(pair), { font: 'Regular', fontSize: 9, fillColor: '#2B3138' });
-
-        // 1.9.2 Examples + links (with working hyperlinks)
-        const webaim = webaimCheckerUrl(pair.fgHex, pair.bgHex);
-        const exampleSpans = pair.examples && pair.examples.length
-          ? [{ text: pair.examples.map((e) => `"${e}"`).join(', ') + '   ', fontSize: 9, color: '#444B55', oblique: true }]
-          : [];
-        writeParagraph(doc, [
-          ...exampleSpans,
-          { text: `Check ${pair.fgHex}/${pair.bgHex} on WebAIM Contrast Checker`, fontSize: 9, color: '#234A73', link: webaim }, /* Muted Light --accent */
-          { text: '   ',                             fontSize: 9, color: '#444B55' },
-          { text: VESTIBULAR_CHECKER_FULL_LABEL,     fontSize: 9, color: '#234A73', link: vestibularCheckerUrl(pair.fgHex, pair.bgHex) },
-        ]);
-
-        // 1.9.3 Checks table — Check column cells carry hyperlinks (requires addTable)
-        const checks     = pairChecks(pair, on);
-        const tableData  = [[
-          { type: 'TH', scope: 'column', content: 'Check',         font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED' }, /* Muted Light --neutral-bg */
-          { type: 'TH', scope: 'column', content: 'Value',         font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED' },
-          { type: 'TH', scope: 'column', content: 'Status',        font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED' },
-          { type: 'TH', scope: 'column', content: 'What it means', font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED' },
-        ]];
-
-        for (const grp of CHECK_GROUPS) {
-          if (!checks.some((ch) => ch.group === grp.id)) continue;
-          tableData.push([
-            { type: 'TH', scope: 'row', content: grp.label,
-              font: 'Medium', fontSize: 8,
-              backgroundColor: '#D2D8DE', color: '#2B3138' }, /* Muted Light --border / --fg */
-            { content: '' }, { content: '' }, { content: '' },
-          ]);
-          for (const c of checks.filter((ch) => ch.group === grp.id)) {
-            const pill = pillCell(c.status);
-            tableData.push([
-              { content: [{ text: c.label, link: checkInfoUrl(c.id), color: '#234A73', underline: true }] }, /* Muted Light --accent */
-              { content: c.value || '—' },
-              { content: pill.text, backgroundColor: pill.backgroundColor, color: pill.color, fontSize: 8 },
-              { content: c.detail, oblique: true },
-            ]);
-          }
-        }
-
-        doc.moveDown(0.3);
-        addTable(doc, {
-          rows: tableData,
-          columnStyles: [
-            { width: 110 }, { width: 80 }, { width: 80 }, { width: 225 },
-          ],
-        });
-
-        // 1.9.4 Clip image (conditional)
-        if (asset?.clipDataUrl) {
-          addParagraph(doc, 'Where this combination appears:', {
-            fontSize: 9, fillColor: '#444B55', oblique: true, /* Muted Light --fg-muted */
-          });
-          addFigure(doc, asset.clipDataUrl,
-            `Cropped region showing where ${pair.bgHex} background with `
-            + `${pair.fgHex} foreground text appears in the image`,
-            { width: 360 }
-          );
-        }
-      }
-    }
-  });
-
-  // ── Footer ────────────────────────────────────────────────────────────────
   doc.moveDown();
-  doc.fillColor('#2B3138');
-  addParagraph(doc, THRESHOLDS_FOOTER, { fontSize: 9, fillColor: '#444B55', oblique: true }); /* Muted Light --fg-muted */
-  writeParagraph(doc, [
-    { text: 'Generated by ', fontSize: 9, color: '#444B55' },
-    { text: APP_NAME,        fontSize: 9, color: '#234A73', link: SITE_URL }, /* Muted Light --accent */
-  ]);
+  ensureSpace(doc, 80);
+  heading(doc, 2, CHECKS_HEADING, 14);
+  body(doc, THRESHOLDS_FOOTER, { fontSize: 9, fillColor: '#444B55' }); /* Muted Light --fg-muted */
+  generatedBy(doc);
 
   return doc;
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
 
-export async function downloadPdf(entries, timestamp, filename) {
-  const blob = await toBlob(await buildDocument(entries, timestamp));
+export async function downloadPdf(entries, timestamp, filename, failed = []) {
+  const blob = await toBlob(await buildDocument(entries, timestamp, failed));
   const url  = URL.createObjectURL(blob);
   const a    = document.createElement('a');
   a.href     = url;
@@ -546,6 +549,6 @@ export async function downloadPdf(entries, timestamp, filename) {
   URL.revokeObjectURL(url);
 }
 
-export async function buildPdf(entries, timestamp) {
-  return toBuffer(await buildDocument(entries, timestamp));
+export async function buildPdf(entries, timestamp, failed = []) {
+  return toBuffer(await buildDocument(entries, timestamp, failed));
 }
