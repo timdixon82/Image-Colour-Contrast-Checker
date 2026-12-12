@@ -11,7 +11,7 @@
 
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
-  sizeFlippedNote, scopeSentence, splitWithScope, checkNames, passNote, groupAllPass,
+  sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
   aaaFailBits, batchAnnouncement, shortfall
 } from './strings.js';
 
@@ -67,6 +67,46 @@ function passSplit(report) {
     failed: ids.filter((id) => worst(id) === 2),
     review: ids.filter((id) => worst(id) === 1)
   };
+}
+
+/**
+ * The mark beside a pair: 'fail' when a run check fails the pair, 'warn' when
+ * any run check is short of a pass, and 'pass' only when every one is clean.
+ */
+export function rowTone(p, on = CHECK_IDS) {
+  if (p.overall === 'FAIL') return 'fail';
+  return pairChecks(p, on).every((c) => severity(c.status) === 0) ? 'pass' : 'warn';
+}
+
+/**
+ * Screen order: fails WCAG AA first (AAA when AA is off), then other
+ * shortfalls, then passes. Worst contrast stays first within each.
+ */
+export function pairOrder(report) {
+  const on   = reportChecks(report);
+  const lead = ['wcag-aa', 'wcag-aaa'].find((id) => on.includes(id));
+  const rank = (p) => {
+    if (lead ? checkStatus(p, lead) === 'FAIL' : p.overall === 'FAIL') return 0;
+    return rowTone(p, on) === 'pass' ? 2 : 1;
+  };
+  return [...report.colourPairs].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * Whether a result shown for these pairs (one pair, or a whole image) relies on
+ * a text size set by hand. Uses the same flags as the detail panel's warning.
+ *
+ * @param {import('../core/schema.js').ColourPair[]} pairs
+ * @param {'wcag-aa'|'wcag-aaa'|'advanced'} group
+ */
+export function dependsOnSize(pairs, group, on = CHECK_IDS) {
+  if (!on.includes(group) && group !== 'advanced') return false;
+  if (group === 'advanced') {
+    return pairs.every((p) => advancedStatus(p, on) !== 'FAIL')
+      && pairs.some((p) => (on.includes('cvd') && p.sizeFlipCvd) || (on.includes('cognitive') && p.sizeFlipCognitive));
+  }
+  const [pass, flip] = group === 'wcag-aa' ? ['pass', 'sizeFlipAa'] : ['passAaa', 'sizeFlipAaa'];
+  return pairs.every((p) => p[pass]) && pairs.some((p) => p[flip]);
 }
 
 /**

@@ -43,9 +43,10 @@ export function makeSwatch(fgHex, bgHex) {
  * @param {HTMLCanvasElement} sourceCanvas
  * @param {import('../core/schema.js').BBox[]} bboxes
  * @param {number} [padding]
+ * @param {boolean} [outline] draw the red boxes
  * @returns {{ canvas: HTMLCanvasElement, dataUrl: string }}
  */
-export function makeClip(sourceCanvas, bboxes, padding = CLIP_PADDING) {
+export function makeClip(sourceCanvas, bboxes, padding = CLIP_PADDING, outline = true) {
   if (!bboxes || bboxes.length === 0) {
     const c = newCanvas(10, 10);
     return { canvas: c, dataUrl: c.toDataURL('image/png') };
@@ -70,7 +71,7 @@ export function makeClip(sourceCanvas, bboxes, padding = CLIP_PADDING) {
   ctx.drawImage(sourceCanvas, x1, y1, w, h, 0, 0, w, h);
   ctx.lineWidth   = 2;
   ctx.strokeStyle = 'rgb(220,38,38)';
-  for (const b of bboxes) ctx.strokeRect(b.x - x1, b.y - y1, b.w, b.h);
+  if (outline) for (const b of bboxes) ctx.strokeRect(b.x - x1, b.y - y1, b.w, b.h);
   return { canvas, dataUrl: canvas.toDataURL('image/png') };
 }
 
