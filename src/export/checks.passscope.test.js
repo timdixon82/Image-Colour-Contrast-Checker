@@ -22,7 +22,7 @@ vi.mock('../lib/pdf-ua/index.js', async (orig) => {
 import { analyseImage, CHECK_IDS } from '../core/analyse.js';
 import { CHECK_OPTIONS } from './strings.js';
 import {
-  pairBadges, badgeWord, wcagLine, advancedLine, resultDetail, verdictWord, overallLine
+  pairBadges, badgeWord, wcagLine, advancedLine, resultDetail, imageBadges, overallLine
 } from './checks.js';
 import { buildMarkdown } from './markdown.js';
 import { buildPdf } from './pdf.js';
@@ -76,7 +76,7 @@ describe.each(Object.entries(SELECTIONS))('no bare Pass: %s', (_label, ids) => {
     for (const rgb of COLOURS) {
       const r = report(rgb, ids);
       const screen = [
-        verdictWord(r), resultDetail(r), overallLine(r), wcagLine(r), advancedLine(r),
+        ...imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`), resultDetail(r), overallLine(r), wcagLine(r), advancedLine(r),
         ...r.colourPairs.flatMap((p) => pairBadges(p, ids).map((b) => `${b.label} ${badgeWord(b)}`))
       ].filter(Boolean);
       expect(barePasses(screen, ids), 'screen').toEqual([]);
@@ -105,26 +105,30 @@ describe('a pass names only the checks that passed', () => {
   const both = ['wcag-aa', 'wcag-aaa'];
   const grey = [114, 114, 114]; // AA pass, AAA fail
 
-  it('verdict word names AA only and says AAA fails', () => {
-    const word = verdictWord(report(grey, both));
-    expect(word).toBe('PASS: WCAG AA only. Fail: WCAG AAA');
+  const words = (r) => imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`);
+
+  it('image results pass AA and fail AAA', () => {
+    expect(words(report(grey, both))).toEqual(['WCAG AA Pass: WCAG AA only', 'WCAG AAA Fail']);
   });
 
   it('Markdown summary, result line and PDF text never claim an AAA pass', async () => {
     const r = report(grey, both);
     const md = buildMarkdown([entryFor(r)], 'now');
-    expect(md).toContain('| **[PASS: WCAG AA only. Fail: WCAG AAA]** |');
+    expect(md).toContain('| Image | WCAG AA | WCAG AAA |\n');
+    expect(md).toContain('| **[PASS: WCAG AA only]** | **[FAIL]** |');
+    expect(md).toContain('**Result:** WCAG AA **[PASS: WCAG AA only]** · WCAG AAA **[FAIL]**');
     expect(md).not.toContain('PASS: WCAG AA and WCAG AAA');
     expect(md).not.toContain('Passes: WCAG AA and WCAG AAA');
     pdfText.length = 0;
     await buildPdf([entryFor(r)], 'now');
     const text = pdfText.join('\n');
-    expect(text).toContain('Pass: WCAG AA only. Fail: WCAG AAA');
+    expect(text).toContain('WCAG AA Pass: WCAG AA only');
+    expect(text).toContain('WCAG AAA Fail');
     expect(text).not.toMatch(/pass(es)?: WCAG AA and/i);
   });
 
-  it('still names both when both pass', () => {
-    expect(verdictWord(report([0, 0, 0], both))).toBe('PASS: WCAG AA and WCAG AAA');
+  it('still names each when both pass', () => {
+    expect(words(report([0, 0, 0], both))).toEqual(['WCAG AA Pass: WCAG AA only', 'WCAG AAA Pass: WCAG AAA only']);
   });
 
   it('uses singular agreement for one combination', () => {

@@ -185,7 +185,7 @@ function summariseReport(colourPairs, on) {
            + `worst: ${worst.fgHex} on ${worst.bgHex} `
            + `at ${worst.contrast.toFixed(1)}:1 (required ${worst.required}:1)`;
   } else {
-    detail = `All ${colourPairs.length} colour combination(s) pass `
+    detail = `All ${colourPairs.length} colour combination(s) pass WCAG 2.2 AA `
            + `(range ${minCr.toFixed(1)}–${maxCr.toFixed(1)}:1)`;
   }
   return { verdict, flag: verdict === 'FAIL', detail };

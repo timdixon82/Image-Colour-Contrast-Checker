@@ -12,7 +12,7 @@ import {
 } from './strings.js';
 import {
   pairChecks, wcagLine, advancedLine, pairBadges, badgeWord, CHECK_GROUPS,
-  reportChecks, reportScope, resultDetail, verdictWord
+  reportChecks, reportScope, resultDetail, resultGroups, imageBadges, statusWord
 } from './checks.js';
 
 function anchor(filename) {
@@ -32,11 +32,8 @@ function mdPill(status) {
   return '[NO TEXT]';
 }
 
-/** Verdict pill for an image: bold-bracketed, never a bare PASS on a reduced run. */
-function mdVerdict(report) {
-  const word = verdictWord(report);
-  return word === 'NO TEXT' ? '[NO TEXT]' : `**[${word}]**`;
-}
+/** Verdict pill for one image-level result: never a bare PASS on a reduced run. */
+const mdResult = (b) => `**[${statusWord(b.status).toUpperCase()}${b.scope && b.status === 'PASS' ? `: ${b.scope}` : ''}]**`;
 
 /**
  * Build the full Markdown string for a batch of analysed entries.
@@ -66,11 +63,13 @@ export function buildMarkdown(entries, timestamp) {
   // ── Summary ───────────────────────────────────────────────────────────────
   lines.push('## Summary');
   lines.push('');
-  lines.push('| Image | Result |');
-  lines.push('|-------|--------|');
+  const groups = resultGroups(reportChecks(entries[0]?.report));
+  lines.push(`| Image | ${groups.map((g) => g.label).join(' | ')} |`);
+  lines.push(`|-------|${groups.map(() => '---|').join('')}`);
   for (const e of entries) {
-    const resultPill = mdVerdict(e.report);
-    lines.push(`| [${e.filename}](#${anchor(e.filename)}) | ${resultPill} |`);
+    const badges = imageBadges(e.report);
+    const cells  = groups.map((g, i) => (badges.length ? mdResult(badges[i]) : '[NO TEXT]'));
+    lines.push(`| [${e.filename}](#${anchor(e.filename)}) | ${cells.join(' | ')} |`);
   }
   lines.push('');
   lines.push('---');
@@ -93,8 +92,8 @@ export function buildMarkdown(entries, timestamp) {
     }
 
     // Result line
-    const resultPill = mdVerdict(report);
-    lines.push(`**Result:** ${resultPill} — ${resultDetail(report)}`);
+    const results = imageBadges(report).map((b) => `${b.label} ${mdResult(b)}`).join(' · ');
+    lines.push(`**Result:** ${results || '[NO TEXT]'} — ${resultDetail(report)}`);
     lines.push('');
     if (report.hasText) {
       lines.push(screenshotScaleLine(entry.screenshotScale));

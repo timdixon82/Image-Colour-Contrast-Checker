@@ -15,7 +15,7 @@ import {
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, wcagLine, advancedLine,
-  advancedStatus, pairBadges, statusWord, CHECK_GROUPS, reportChecks, resultDetail, badgeScope, badgeWord
+  pairBadges, imageBadges, statusWord, CHECK_GROUPS, reportChecks, resultDetail, badgeWord
 }                                                                   from '../export/checks.js';
 
 /**
@@ -296,24 +296,6 @@ function buildResultLine(report) {
     line.append(document.createTextNode(`${verdictBadge(report.verdict)} — ${resultDetail(report)}`));
   }
   return line;
-}
-
-/** Image-level roll-up: every pair must pass for the badge to pass. Only checks that were run. */
-function imageBadges(report) {
-  const pairs = report.colourPairs;
-  const on    = reportChecks(report);
-  const adv   = pairs.map((p) => advancedStatus(p, on));
-  return [
-    { id: 'wcag-aa',  label: 'WCAG AA',  short: 'AA',  status: pairs.every((p) => p.pass) ? 'PASS' : 'FAIL', scope: badgeScope('wcag-aa', on) },
-    { id: 'wcag-aaa', label: 'WCAG AAA', short: 'AAA', status: pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL', scope: badgeScope('wcag-aaa', on) },
-    {
-      id: 'advanced', label: 'Advanced Checks', short: 'Advanced',
-      status: adv.includes('FAIL') ? 'FAIL' : adv.includes('WARN') ? 'WARN' : 'PASS',
-      scope: badgeScope('advanced', on)
-    }
-  ].filter((b) => (b.id === 'advanced'
-    ? ['apca', 'cvd', 'vestibular', 'cognitive'].some((id) => on.includes(id))
-    : on.includes(b.id)));
 }
 
 /**

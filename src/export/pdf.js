@@ -49,7 +49,8 @@ import {
   reportChecks,
   reportScope,
   resultDetail,
-  verdictWord,
+  resultGroups,
+  imageBadges,
 } from './checks.js';
 
 // ── Palette (Muted Light, print-safe) ────────────────────────────────────────
@@ -119,17 +120,16 @@ async function loadFonts() {
 
 // Available page width for A4 with 40 pt left/right margins
 const PAGE_W = 515;
+const RESULT_COL_W = 90;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function statusStyle(status) {
+  if (status === 'NO_TEXT') return 'neutral';
   if (status === 'PASS' || status === 'SAFE') return 'pass';
   if (status === 'FAIL' || status === 'HIGH') return 'fail';
   return 'warn';
 }
-
-/** 'PASS: WCAG AA only' styles as PASS. */
-const verdictBase = (word) => (word.startsWith('PASS') ? 'PASS' : word);
 
 function pillCell(status, label = statusWord(status)) {
   // Muted Light palette — print-safe; all five checkers SAFE/PASS.
@@ -187,6 +187,30 @@ function writeParagraph(doc, spans) {
   });
 
   p.end();
+}
+
+/**
+ * The summary table: one column for each result group that was run (one batch
+ * shares one selection), in the screen's words.
+ *
+ * @param {import('../core/schema.js').AnalysedEntry[]} entries
+ */
+export function summaryTable(entries) {
+  const groups = resultGroups(reportChecks(entries[0]?.report));
+  const head = (text) => ({ type: 'TH', scope: 'column', text, font: { src: 'Medium' }, backgroundColor: '#E7EAED' }); /* Muted Light --neutral-bg */
+  return {
+    columnStyles: [{ width: PAGE_W - RESULT_COL_W * groups.length }, ...groups.map(() => ({ width: RESULT_COL_W }))],
+    data: [
+      [head('Image'), ...groups.map((g) => head(g.label))],
+      ...entries.map((e) => {
+        const badges = imageBadges(e.report);
+        const cells  = groups.map((g, i) => (badges.length
+          ? pillCell(badges[i].status, badgeWord(badges[i]))
+          : pillCell('NO_TEXT', 'No text')));
+        return [{ text: e.filename }, ...cells];
+      }),
+    ],
+  };
 }
 
 // ── Document builder ─────────────────────────────────────────────────────────
@@ -293,18 +317,8 @@ async function buildDocument(entries, timestamp) {
   doc.moveDown(0.3);
   doc.table({
     structParent: doc,
-    columnStyles: [{ width: PAGE_W - 100 }, { width: 100 }],
     defaultStyle: { fontSize: 10 },
-    data: [
-      [
-        { type: 'TH', scope: 'column', text: 'Image',  font: { src: 'Medium' }, backgroundColor: '#E7EAED' }, /* Muted Light --neutral-bg */
-        { type: 'TH', scope: 'column', text: 'Result', font: { src: 'Medium' }, backgroundColor: '#E7EAED' },
-      ],
-      ...entries.map((e) => {
-        const vw = verdictWord(e.report);
-        return [{ text: e.filename }, pillCell(verdictBase(vw), verdictBase(vw) === 'PASS' ? vw.replace('PASS', 'Pass') : undefined)];
-      }),
-    ],
+    ...summaryTable(entries),
   });
   doc.moveDown();
 
@@ -320,13 +334,19 @@ async function buildDocument(entries, timestamp) {
       addFigure(doc, entry.previewDataUrl, `Preview of ${entry.filename}`, { fit: [PAGE_W, 480] });
     }
 
-    // Result line — bold "Result:", coloured verdict word, plain detail
-    const vs = verdictWord(entry.report);
-    const vsColor = { pass: '#1E5631', fail: '#822727', warn: '#4E3C18' }[statusStyle(verdictBase(vs))] || '#444B55'; /* Muted Light palette */
+    // Result line — bold "Result:", one coloured verdict per group, plain detail
+    const badges   = imageBadges(entry.report);
+    const verdicts = badges.length
+      ? badges.map((bd) => ({ text: `${bd.label} ${badgeWord(bd)}`, status: bd.status }))
+      : [{ text: 'No text', status: 'NO_TEXT' }];
+    const vsColor  = { pass: '#1E5631', fail: '#822727', warn: '#4E3C18', neutral: '#444B55' }; /* Muted Light palette */
     doc.fillColor('#2B3138');
     writeParagraph(doc, [
-      { text: 'Result: ',              font: 'Medium',  fontSize: 10, color: '#2B3138' },
-      { text: vs,                      font: 'Medium',  fontSize: 8,  color: vsColor },
+      { text: 'Result: ', font: 'Medium', fontSize: 10, color: '#2B3138' },
+      ...verdicts.flatMap((v, i) => [
+        ...(i ? [{ text: ' · ', font: 'Regular', fontSize: 10, color: '#2B3138' }] : []),
+        { text: v.text, font: 'Medium', fontSize: 10, color: vsColor[statusStyle(v.status)] },
+      ]),
       { text: ` — ${resultDetail(entry.report)}`, font: 'Regular', fontSize: 10, color: '#2B3138' },
     ]);
 

@@ -11,7 +11,7 @@
 
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
-  sizeFlippedNote, scopeSentence, splitWithScope, shortfall, checkNames, passNote, groupAllPass,
+  sizeFlippedNote, scopeSentence, splitWithScope, checkNames, passNote, groupAllPass,
   aaaFailBits, batchAnnouncement
 } from './strings.js';
 
@@ -59,27 +59,11 @@ const checkStatus = (p, id) => pairChecks(p, [id])[0].status;
 function passSplit(report) {
   const worst = (id) => Math.max(...report.colourPairs.map((p) => severity(checkStatus(p, id))));
   const ids   = reportChecks(report);
-  const passed    = ids.filter((id) => worst(id) === 0);
-  const notPassed = ids.filter((id) => !passed.includes(id));
   return {
-    passed, notPassed,
-    failed: notPassed.filter((id) => worst(id) === 2),
-    review: notPassed.filter((id) => worst(id) === 1)
+    passed: ids.filter((id) => worst(id) === 0),
+    failed: ids.filter((id) => worst(id) === 2),
+    review: ids.filter((id) => worst(id) === 1)
   };
-}
-
-/**
- * The verdict word for a pill. On a reduced run a pass names only the checks
- * that passed and any run check short of a pass: "PASS: WCAG AA only. Fail: WCAG AAA".
- */
-export function verdictWord(report) {
-  const word = report.flag ? 'FAIL' : (report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
-  if (word !== 'PASS' || !isReduced(report)) return word;
-  const { passed, notPassed, failed, review } = passSplit(report);
-  // A failed check with nothing passed means the report is flagged, handled above.
-  if (!passed.length) return `NEEDS REVIEW: ${checkNames(notPassed)}`;
-  const rest = shortfall(failed, review);
-  return `PASS: ${passNote(passed)}${rest ? `. ${rest}` : ''}`;
 }
 
 /**
@@ -215,6 +199,18 @@ export const CHECK_GROUPS = [
   { id: 'advanced', label: 'Advanced checks' }
 ];
 
+/** The result groups that were run: WCAG AA, WCAG AAA and the Advanced checks. */
+export function resultGroups(on) {
+  return [
+    { id: 'wcag-aa',  label: 'WCAG AA',         short: 'AA' },
+    { id: 'wcag-aaa', label: 'WCAG AAA',        short: 'AAA' },
+    { id: 'advanced', label: 'Advanced Checks', short: 'Advanced' }
+  ].filter((g) => (g.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(g.id)));
+}
+
+const withStatus = (status, on) =>
+  resultGroups(on).map((g) => ({ ...g, status: status[g.id], scope: badgeScope(g.id, on) }));
+
 /**
  * The three roll-up badges shown on a collapsed result row: the two formal
  * WCAG levels plus the combined Advanced-checks verdict.
@@ -223,12 +219,29 @@ export const CHECK_GROUPS = [
  * @returns {Array<{ id:string, label:string, short:string, status:string }>}
  */
 export function pairBadges(p, on = CHECK_IDS) {
-  return [
-    { id: 'wcag-aa',  label: 'WCAG AA',        short: 'AA',       status: p.pass ? 'PASS' : 'FAIL' },
-    { id: 'wcag-aaa', label: 'WCAG AAA',       short: 'AAA',      status: p.passAaa ? 'PASS' : 'FAIL' },
-    { id: 'advanced', label: 'Advanced Checks', short: 'Advanced', status: advancedStatus(p, on) }
-  ].filter((b) => (b.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(b.id)))
-    .map((b) => ({ ...b, scope: badgeScope(b.id, on) }));
+  return withStatus({
+    'wcag-aa':  p.pass ? 'PASS' : 'FAIL',
+    'wcag-aaa': p.passAaa ? 'PASS' : 'FAIL',
+    advanced:   advancedStatus(p, on)
+  }, on);
+}
+
+/**
+ * The image-level results, shown on screen and in both exports: every pair must
+ * pass for a group to pass. Empty when the image has no text to check.
+ *
+ * @param {import('../core/schema.js').ReportData} report
+ */
+export function imageBadges(report) {
+  const pairs = report.colourPairs;
+  if (!report.hasText || !pairs.length) return [];
+  const on  = reportChecks(report);
+  const adv = pairs.map((p) => advancedStatus(p, on));
+  return withStatus({
+    'wcag-aa':  pairs.every((p) => p.pass) ? 'PASS' : 'FAIL',
+    'wcag-aaa': pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL',
+    advanced:   adv.includes('FAIL') ? 'FAIL' : adv.includes('WARN') ? 'WARN' : 'PASS'
+  }, on);
 }
 
 /**

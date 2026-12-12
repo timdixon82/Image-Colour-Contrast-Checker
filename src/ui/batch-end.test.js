@@ -5,7 +5,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { analyseImage } from '../core/analyse.js';
-import { batchSummary, pairBadges, badgeWord, wcagLine, verdictWord, resultDetail } from '../export/checks.js';
+import { batchSummary, pairBadges, badgeWord, wcagLine, imageBadges, resultDetail } from '../export/checks.js';
 import { buildMarkdown } from '../export/markdown.js';
 import { showBatchEnd, showLanding } from './batch-end.js';
 
@@ -127,7 +127,7 @@ describe('screen and exports say "Fail" for an AAA failure', () => {
       expect(wcagLine(r)).toContain('1 fails WCAG AAA');
       const md = buildMarkdown([{ filename: 'a.png', screenshotScale: 1, pairAssets: [], report: r }], 'now');
       expect(md).toContain('1 fails WCAG AAA');
-      expect(`${md} ${verdictWord(r)} ${resultDetail(r)}`).not.toMatch(/need(s)? review: WCAG|WCAG contrast.*review/i);
+      expect(`${md} ${imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`).join(' ')} ${resultDetail(r)}`).not.toMatch(/need(s)? review: WCAG|WCAG contrast.*review/i);
     });
   }
   it('counts AA and AAA-only failures apart', () => {
