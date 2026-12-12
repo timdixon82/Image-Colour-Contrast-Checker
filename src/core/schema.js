@@ -102,6 +102,7 @@
  * @property {Verdict}      verdict
  * @property {boolean}      flag         True when verdict is FAIL
  * @property {string}       detail       Human-readable summary sentence
+ * @property {string[]}     [checks]     Ids of the checks that were run (see CHECK_IDS in analyse.js); absent means all six
  */
 
 /**

@@ -45,6 +45,10 @@ import {
   pairBadges,
   statusWord,
   CHECK_GROUPS,
+  reportChecks,
+  reportScope,
+  resultDetail,
+  verdictWord,
 } from './checks.js';
 
 // ── Palette (Muted Light, print-safe) ────────────────────────────────────────
@@ -123,7 +127,10 @@ function statusStyle(status) {
   return 'warn';
 }
 
-function pillCell(status) {
+/** 'PASS (checks run only)' styles as PASS. */
+const verdictBase = (word) => (word.startsWith('PASS') ? 'PASS' : word);
+
+function pillCell(status, label = statusWord(status)) {
   // Muted Light palette — print-safe; all five checkers SAFE/PASS.
   const colours = {
     pass:    { backgroundColor: '#DDEEE2', color: '#1E5631' },
@@ -132,7 +139,7 @@ function pillCell(status) {
     neutral: { backgroundColor: '#E7EAED', color: '#444B55' },
   };
   const c = colours[statusStyle(status)] || colours.neutral;
-  return { text: statusWord(status), ...c, font: { size: 8 }, padding: [6, 2, 6, 2] };
+  return { text: label, ...c, font: { size: 8 }, padding: [6, 2, 6, 2] };
 }
 
 /**
@@ -243,6 +250,12 @@ async function buildDocument(entries, timestamp) {
   ]);
   doc.moveDown(0.5);
 
+  // ── Scope: exactly what was checked, and a partial-report line when fewer than six ──
+  const scope = reportScope(entries);
+  addParagraph(doc, scope.sentence, { font: 'Medium', fontSize: 10, fillColor: '#2B3138' }); /* Muted Light --fg */
+  if (scope.partial) addParagraph(doc, scope.partial, { font: 'Medium', fontSize: 10, fillColor: '#4E3C18' }); /* Muted Light --warn */
+  doc.moveDown(0.5);
+
   // ── Disclaimer ────────────────────────────────────────────────────────────
   const DISCL_H      = 56;
   const DISCL_PAD_L  = 10;
@@ -288,8 +301,8 @@ async function buildDocument(entries, timestamp) {
         { type: 'TH', scope: 'column', text: 'Result', font: { src: 'Medium' }, backgroundColor: '#E7EAED' },
       ],
       ...entries.map((e) => {
-        const vs = e.report.flag ? 'FAIL' : (e.report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
-        return [{ text: e.filename }, pillCell(vs)];
+        const vw = verdictWord(e.report);
+        return [{ text: e.filename }, pillCell(verdictBase(vw), verdictBase(vw) === 'PASS' ? vw.replace('PASS', 'Pass') : undefined)];
       }),
     ],
   });
@@ -308,15 +321,13 @@ async function buildDocument(entries, timestamp) {
     }
 
     // Result line — bold "Result:", coloured verdict word, plain detail
-    const vs = entry.report.flag
-      ? 'FAIL'
-      : (entry.report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
-    const vsColor = { pass: '#1E5631', fail: '#822727', warn: '#4E3C18' }[statusStyle(vs)] || '#444B55'; /* Muted Light palette */
+    const vs = verdictWord(entry.report);
+    const vsColor = { pass: '#1E5631', fail: '#822727', warn: '#4E3C18' }[statusStyle(verdictBase(vs))] || '#444B55'; /* Muted Light palette */
     doc.fillColor('#2B3138');
     writeParagraph(doc, [
       { text: 'Result: ',              font: 'Medium',  fontSize: 10, color: '#2B3138' },
       { text: vs,                      font: 'Medium',  fontSize: 8,  color: vsColor },
-      { text: ` — ${entry.report.detail}`, font: 'Regular', fontSize: 10, color: '#2B3138' },
+      { text: ` — ${resultDetail(entry.report)}`, font: 'Regular', fontSize: 10, color: '#2B3138' },
     ]);
 
     if (entry.report.hasText) {
@@ -397,8 +408,10 @@ async function buildDocument(entries, timestamp) {
       doc.fillColor('#2B3138');
       addHeading(doc, 3, 'Contrast results', { font: 'Medium', fontSize: 12 });
       doc.moveDown(0.3);
-      addParagraph(doc, wcagLine(entry.report),     { fontSize: 10, fillColor: '#444B55', oblique: true }); /* Muted Light --fg-muted */
-      addParagraph(doc, advancedLine(entry.report), { fontSize: 10, fillColor: '#444B55', oblique: true });
+      for (const line of [wcagLine(entry.report), advancedLine(entry.report)]) {
+        if (line) addParagraph(doc, line, { fontSize: 10, fillColor: '#444B55', oblique: true }); /* Muted Light --fg-muted */
+      }
+      const on = reportChecks(entry.report);
 
       const assetMap = new Map((entry.pairAssets || []).map((a) => [a.pair, a]));
 
@@ -415,7 +428,7 @@ async function buildDocument(entries, timestamp) {
           });
           doc.y = swatchY + 18;
         }
-        const badges = pairBadges(pair)
+        const badges = pairBadges(pair, on)
           .map((b) => `${b.short} ${statusWord(b.status)}`)
           .join('    ');
         addParagraph(doc,
@@ -438,7 +451,7 @@ async function buildDocument(entries, timestamp) {
         ]);
 
         // 1.9.3 Checks table — Check column cells carry hyperlinks (requires addTable)
-        const checks     = pairChecks(pair);
+        const checks     = pairChecks(pair, on);
         const tableData  = [[
           { type: 'TH', scope: 'column', content: 'Check',         font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED' }, /* Muted Light --neutral-bg */
           { type: 'TH', scope: 'column', content: 'Value',         font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED' },
@@ -447,6 +460,7 @@ async function buildDocument(entries, timestamp) {
         ]];
 
         for (const grp of CHECK_GROUPS) {
+          if (!checks.some((ch) => ch.group === grp.id)) continue;
           tableData.push([
             { type: 'TH', scope: 'row', content: grp.label,
               font: 'Medium', fontSize: 8,

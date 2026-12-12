@@ -9,7 +9,52 @@
  * @module export/checks
  */
 
-import { sizeFlippedNote } from './strings.js';
+import { CHECK_IDS, pairFails } from '../core/analyse.js';
+import {
+  sizeFlippedNote, scopeSentence, partialLine, passWithScope, checkNames, partialPillSuffix
+} from './strings.js';
+
+/** The check ids a report ran. A report without the field ran all six. */
+export const reportChecks = (report) => report?.checks ?? CHECK_IDS;
+
+/** True when fewer than all six checks were run. */
+export const isPartial = (report) => reportChecks(report).length < CHECK_IDS.length;
+
+/**
+ * The scope statement and, for a partial report, the visible partial line, for
+ * the top of every export. Uses the first entry: one batch shares one selection.
+ *
+ * @param {import('../core/schema.js').AnalysedEntry[]} entries
+ * @returns {{ sentence: string, partial: string|null }}
+ */
+export function reportScope(entries) {
+  const ids = reportChecks(entries[0]?.report);
+  return {
+    sentence: scopeSentence(ids, entries.length > 1),
+    partial:  ids.length < CHECK_IDS.length ? partialLine(ids.length) : null
+  };
+}
+
+/**
+ * The result sentence for an image. A full report keeps the analysis wording;
+ * a partial one names the checks that were run and never reads as a full pass.
+ */
+export function resultDetail(report) {
+  if (!isPartial(report) || !report.hasText) return report.detail;
+  const ids  = reportChecks(report);
+  const n    = report.colourPairs.length;
+  const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
+  const pairsWord = `colour combination${n === 1 ? '' : 's'}`;
+  return fail
+    ? `${fail} of ${n} ${pairsWord} fail the checks that were run: ${checkNames(ids)}`
+    : `${passWithScope(ids)} (${n} ${pairsWord})`;
+}
+
+/** The verdict word for a pill: PASS becomes "PASS (checks run only)" on a partial report. */
+export function verdictWord(report) {
+  const word = report.flag ? 'FAIL' : (report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
+  return word === 'PASS' && isPartial(report) ? word + partialPillSuffix : word;
+}
 
 /** One-line summary of how many combinations fail or need review. */
 export function overallLine(report) {
@@ -19,7 +64,7 @@ export function overallLine(report) {
   const bits  = [`${pairs.length} colour combination${pairs.length === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
   if (warns) bits.push(`${warns} need review`);
-  if (!fails && !warns) bits.push('all pass every check');
+  if (!fails && !warns) bits.push(isPartial(report) ? 'all pass the checks that were run' : 'all pass every check');
   return bits.join(' · ');
 }
 
@@ -31,10 +76,14 @@ export function overallLine(report) {
  * @returns {string}
  */
 export function wcagLine(report) {
+  const on    = reportChecks(report);
+  const aa    = on.includes('wcag-aa');
+  const aaa   = on.includes('wcag-aaa');
+  if (!aa && !aaa) return '';
   const pairs = report.colourPairs;
   const n     = pairs.length;
-  const fails = pairs.filter((p) => !p.pass).length;
-  const warns = pairs.filter((p) => p.pass && !p.passAaa).length;
+  const fails = pairs.filter((p) => (aa ? !p.pass : !p.passAaa)).length;
+  const warns = aa && aaa ? pairs.filter((p) => p.pass && !p.passAaa).length : 0;
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
   if (warns) bits.push(`${warns} need review`);
@@ -50,9 +99,11 @@ export function wcagLine(report) {
  * @returns {string}
  */
 export function advancedLine(report) {
+  const on    = reportChecks(report);
+  if (!ADVANCED_IDS.some((id) => on.includes(id))) return '';
   const pairs = report.colourPairs;
   const n     = pairs.length;
-  const statuses = pairs.map(advancedStatus);
+  const statuses = pairs.map((p) => advancedStatus(p, on));
   const fails = statuses.filter((s) => s === 'FAIL').length;
   const warns = statuses.filter((s) => s === 'WARN').length;
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
@@ -61,6 +112,8 @@ export function advancedLine(report) {
   if (!fails && !warns) bits.push('all pass');
   return `Advanced checks — ${bits.join(' · ')}`;
 }
+
+const ADVANCED_IDS = ['apca', 'cvd', 'vestibular', 'cognitive'];
 
 /** Worst-of colour-vision-deficiency verdict for one pair. */
 export function cvdStatus(p) {
@@ -84,12 +137,13 @@ function severity(status) {
  * @param {import('../core/schema.js').ColourPair} p
  * @returns {'PASS'|'WARN'|'FAIL'}
  */
-export function advancedStatus(p) {
+export function advancedStatus(p, on = CHECK_IDS) {
+  const has = (id) => on.includes(id);
   const worst = Math.max(
-    severity(p.apca.status),
-    severity(cvdStatus(p)),
-    severity(p.vestibular.status),
-    severity(p.cognitive.status)
+    has('apca') ? severity(p.apca.status) : 0,
+    has('cvd') ? severity(cvdStatus(p)) : 0,
+    has('vestibular') ? severity(p.vestibular.status) : 0,
+    has('cognitive') ? severity(p.cognitive.status) : 0
   );
   return worst === 2 ? 'FAIL' : worst === 1 ? 'WARN' : 'PASS';
 }
@@ -118,19 +172,19 @@ export const CHECK_GROUPS = [
  * @param {import('../core/schema.js').ColourPair} p
  * @returns {Array<{ id:string, label:string, short:string, status:string }>}
  */
-export function pairBadges(p) {
+export function pairBadges(p, on = CHECK_IDS) {
   return [
     { id: 'wcag-aa',  label: 'WCAG AA',        short: 'AA',       status: p.pass ? 'PASS' : 'FAIL' },
     { id: 'wcag-aaa', label: 'WCAG AAA',       short: 'AAA',      status: p.passAaa ? 'PASS' : 'FAIL' },
-    { id: 'advanced', label: 'Advanced Checks', short: 'Advanced', status: advancedStatus(p) }
-  ];
+    { id: 'advanced', label: 'Advanced Checks', short: 'Advanced', status: advancedStatus(p, on) }
+  ].filter((b) => (b.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(b.id)));
 }
 
 /**
  * @param {import('../core/schema.js').ColourPair} p
  * @returns {Array<{ id:string, group:string, label:string, value:string, status:string, detail:string }>}
  */
-export function pairChecks(p) {
+export function pairChecks(p, on = CHECK_IDS) {
   return [
     {
       id: 'wcag-aa', group: 'wcag', label: 'WCAG AA',
@@ -163,5 +217,5 @@ export function pairChecks(p) {
       id: 'cognitive', group: 'advanced', label: 'Cognitive',
       value: '', status: p.cognitive.status, detail: p.cognitive.message + (p.sizeFlipCognitive ? sizeFlippedNote('AA') : '')
     }
-  ];
+  ].filter((c) => on.includes(c.id));
 }

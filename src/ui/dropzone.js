@@ -8,7 +8,9 @@ function isImageFile(f) {
   return /^image\//i.test(f.type) || IMAGE_EXT.test(f.name || '');
 }
 
-export function initDropzone({ dropzoneEl, inputEl, chooseBtn, onFiles }) {
+export function initDropzone({ dropzoneEl, inputEl, chooseBtn, onFiles: startWith, canStart = () => true, onBlocked = () => {} }) {
+  // canStart gates analysis (for example when no check is switched on); onBlocked tells the visitor why.
+  const onFiles = (files) => (canStart() ? startWith(files) : onBlocked());
   // The dropzone is held disabled until the OCR models have downloaded.
   const isDisabled = () => dropzoneEl.getAttribute('aria-disabled') === 'true';
 
@@ -17,16 +19,16 @@ export function initDropzone({ dropzoneEl, inputEl, chooseBtn, onFiles }) {
     if (files.length) onFiles(files);
   }
 
-  chooseBtn.addEventListener('click', () => inputEl.click());
+  chooseBtn.addEventListener('click', () => (canStart() ? inputEl.click() : onBlocked()));
   dropzoneEl.addEventListener('click', (e) => {
     if (isDisabled() || e.target.closest('button')) return;
-    inputEl.click();
+    if (canStart()) inputEl.click(); else onBlocked();
   });
   dropzoneEl.addEventListener('keydown', (e) => {
     if (isDisabled()) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      inputEl.click();
+      if (canStart()) inputEl.click(); else onBlocked();
     }
   });
 

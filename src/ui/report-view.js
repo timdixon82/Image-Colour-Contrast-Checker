@@ -15,10 +15,15 @@ import {
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, wcagLine, advancedLine,
-  advancedStatus, pairBadges, statusWord, CHECK_GROUPS
+  advancedStatus, pairBadges, statusWord, CHECK_GROUPS, reportChecks
 }                                                                   from '../export/checks.js';
 
-export function renderResultsHeader(headerEl, timestamp) {
+/**
+ * @param {HTMLElement} headerEl
+ * @param {string} timestamp
+ * @param {{ sentence: string, partial: string|null }} scope  from reportScope(); says exactly what was checked
+ */
+export function renderResultsHeader(headerEl, timestamp, scope) {
   headerEl.innerHTML = '';
   const h2 = document.createElement('h2');
   h2.textContent = 'Image Colour Contrast Audit';
@@ -37,7 +42,19 @@ export function renderResultsHeader(headerEl, timestamp) {
     + '<line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
     + `<span>${DISCLAIMER_TEXT}</span>`;
 
-  headerEl.append(h2, time, disc);
+  const scopeP = document.createElement('p');
+  scopeP.className   = 'report-scope';
+  scopeP.textContent = scope.sentence;
+
+  headerEl.append(h2, time, scopeP);
+  if (scope.partial) {
+    const partial = document.createElement('p');
+    partial.className   = 'report-partial';
+    partial.setAttribute('role', 'note');
+    partial.textContent = scope.partial;
+    headerEl.append(partial);
+  }
+  headerEl.append(disc);
 }
 
 export function renderThresholdsFooter(footerEl) {
@@ -93,8 +110,7 @@ export function renderSummary(summaryEl, items) {
     const wcagCell = document.createElement('td');
     const advCell  = document.createElement('td');
     if (item.hasText && item.badges) {
-      wcagCell.append(wcagBadges(item.badges));
-      advCell.append(badge('', item.badges[2].status, 'Advanced checks'));
+      fillBadgeCells(wcagCell, advCell, item.badges);
     } else {
       wcagCell.textContent = '—';
       advCell.textContent  = '—';
@@ -289,29 +305,40 @@ function buildResultLine(report) {
   return line;
 }
 
-/** Image-level roll-up: every pair must pass for the badge to pass. */
+/** Image-level roll-up: every pair must pass for the badge to pass. Only checks that were run. */
 function imageBadges(report) {
   const pairs = report.colourPairs;
-  const adv   = pairs.map(advancedStatus);
+  const on    = reportChecks(report);
+  const adv   = pairs.map((p) => advancedStatus(p, on));
   return [
-    { label: 'WCAG AA',  short: 'AA',  status: pairs.every((p) => p.pass) ? 'PASS' : 'FAIL' },
-    { label: 'WCAG AAA', short: 'AAA', status: pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL' },
+    { id: 'wcag-aa',  label: 'WCAG AA',  short: 'AA',  status: pairs.every((p) => p.pass) ? 'PASS' : 'FAIL' },
+    { id: 'wcag-aaa', label: 'WCAG AAA', short: 'AAA', status: pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL' },
     {
-      label: 'Advanced Checks', short: 'Advanced',
+      id: 'advanced', label: 'Advanced Checks', short: 'Advanced',
       status: adv.includes('FAIL') ? 'FAIL' : adv.includes('WARN') ? 'WARN' : 'PASS'
     }
-  ];
+  ].filter((b) => (b.id === 'advanced'
+    ? ['apca', 'cvd', 'vestibular', 'cognitive'].some((id) => on.includes(id))
+    : on.includes(b.id)));
 }
 
-/** Stacked AA + AAA badges for a WCAG table cell. */
-function wcagBadges(badges) {
-  const wrap = document.createElement('div');
-  wrap.className = 'row-badges';
-  wrap.append(
-    badge(badges[0].short, badges[0].status, badges[0].label),
-    badge(badges[1].short, badges[1].status, badges[1].label)
-  );
-  return wrap;
+/**
+ * Fills the WCAG cell (stacked AA and AAA badges) and the Advanced cell from a
+ * badge list. A group with no check run shows a dash, not a verdict.
+ */
+function fillBadgeCells(wcagCell, advCell, badges) {
+  const wcag = badges.filter((b) => b.id !== 'advanced');
+  const adv  = badges.find((b) => b.id === 'advanced');
+  if (wcag.length) {
+    const wrap = document.createElement('div');
+    wrap.className = 'row-badges';
+    wrap.append(...wcag.map((b) => badge(b.short, b.status, b.label)));
+    wcagCell.append(wrap);
+  } else {
+    wcagCell.textContent = '—';
+  }
+  if (adv) advCell.append(badge('', adv.status, 'Advanced checks'));
+  else advCell.textContent = '—';
 }
 
 /**
@@ -387,15 +414,13 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
   summaryGroup.setAttribute('aria-live', 'polite');
   summaryGroup.setAttribute('aria-atomic', 'true');
 
-  const wcagSummary = document.createElement('p');
-  wcagSummary.className   = 'results-overall';
-  wcagSummary.textContent = wcagLine(report);
-
-  const advSummary = document.createElement('p');
-  advSummary.className   = 'results-overall';
-  advSummary.textContent = advancedLine(report);
-
-  summaryGroup.append(wcagSummary, advSummary);
+  for (const text of [wcagLine(report), advancedLine(report)]) {
+    if (!text) continue;
+    const line = document.createElement('p');
+    line.className   = 'results-overall';
+    line.textContent = text;
+    summaryGroup.append(line);
+  }
   card.append(summaryGroup);
 
   const scroll = document.createElement('div');
@@ -426,7 +451,8 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
     entry.pairAssets.push({ pair: p, swatchDataUrl: swatch.dataUrl, clipDataUrl: clip.dataUrl });
 
     const detailId = `detail-${id}-${i}`;
-    const badges   = pairBadges(p);
+    const on       = reportChecks(report);
+    const badges   = pairBadges(p, on);
 
     // ── Collapsed header row ──
     const hdr = document.createElement('tr');
@@ -448,10 +474,8 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
     swatchCell.append(swatch.canvas);
 
     const wcagCell = document.createElement('td');
-    wcagCell.append(wcagBadges(badges));
-
-    const advCell = document.createElement('td');
-    advCell.append(badge('', badges[2].status, 'Advanced checks'));
+    const advCell  = document.createElement('td');
+    fillBadgeCells(wcagCell, advCell, badges);
 
     const bgCell = document.createElement('td');
     bgCell.innerHTML = `<code>${p.bgHex}</code>`;
@@ -488,7 +512,7 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
     toggle.querySelector('.caret').textContent = det.hidden ? '▸' : '▾';
     const detCell = document.createElement('td');
     detCell.colSpan = 8;
-    detCell.append(buildDetailPanel(p, clip.canvas, `size-${id}-${i}`, (choice) => onPairSize(i, choice)));
+    detCell.append(buildDetailPanel(p, clip.canvas, `size-${id}-${i}`, (choice) => onPairSize(i, choice), on));
     det.append(detCell);
 
     toggle.addEventListener('click', () => {
@@ -516,7 +540,7 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
  * @param {(choice: string) => void} onSize
  * @returns {HTMLElement}
  */
-function buildDetailPanel(p, clipCanvas, sizeId, onSize) {
+function buildDetailPanel(p, clipCanvas, sizeId, onSize, on) {
   const panel = document.createElement('div');
   panel.className = 'detail-panel';
   panel.append(buildSizeControl(p, sizeId, onSize));
@@ -538,9 +562,10 @@ function buildDetailPanel(p, clipCanvas, sizeId, onSize) {
     <tbody></tbody>
   `;
   const tbody = table.querySelector('tbody');
-  const checks = pairChecks(p);
+  const checks = pairChecks(p, on);
 
   for (const grp of CHECK_GROUPS) {
+    if (!checks.some((check) => check.group === grp.id)) continue;
     const groupRow = document.createElement('tr');
     groupRow.className = 'check-group-row';
     const gh = document.createElement('th');

@@ -117,3 +117,54 @@ export const VESTIBULAR_CHECKER_BRAND_LABEL = 'VADChecker';
  */
 export const VESTIBULAR_CHECKER_FULL_LABEL =
   'Check and adjust this colour pair with VADChecker (opens in new window)';
+
+/**
+ * The six checks a visitor can switch on or off, in display order. `id` matches
+ * pairChecks() in checks.js (a test guards that). `phrase` is the wording used
+ * inside a sentence, `label` the wording on the checkbox.
+ */
+export const CHECK_OPTIONS = [
+  { id: 'wcag-aa',    label: 'WCAG AA',       phrase: 'WCAG AA',       hint: 'The standard contrast ratio: 4.5 to 1 for normal text, 3 to 1 for large text.' },
+  { id: 'wcag-aaa',   label: 'WCAG AAA',      phrase: 'WCAG AAA',      hint: 'The stricter contrast ratio: 7 to 1 for normal text, 4.5 to 1 for large text.' },
+  { id: 'apca',       label: 'APCA',          phrase: 'APCA',          hint: 'A newer measure of how readable the text looks.' },
+  { id: 'cvd',        label: 'Colour vision', phrase: 'colour vision', hint: 'Whether the contrast holds for people with colour blindness.' },
+  { id: 'vestibular', label: 'Vestibular',    phrase: 'vestibular',    hint: 'Whether very saturated colour pairs could cause dizziness or shimmer.' },
+  { id: 'cognitive',  label: 'Cognitive',     phrase: 'cognitive',     hint: 'Whether the text may be hard to read for people with reading or attention difficulties.' }
+];
+
+/** Plain-words list: "A", "A and B", "A, B and C". */
+const joinWords = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+
+/** The names of the checks in a list of ids, in plain words ("WCAG AA and APCA"). */
+export const checkNames = (ids) =>
+  joinWords(CHECK_OPTIONS.filter((o) => ids.includes(o.id)).map((o) => o.phrase));
+
+/**
+ * The scope statement every report opens with: exactly what was checked.
+ * @param {string[]} ids   the check ids that were run
+ * @param {boolean} [many] true when the report covers more than one image
+ */
+export function scopeSentence(ids, many = false) {
+  const what = many ? 'the images' : 'the image';
+  if (ids.length >= CHECK_OPTIONS.length) return `This report checks ${what} for all six checks.`;
+  return `This report checks ${what} for ${checkNames(ids)} only.`;
+}
+
+/** The visible line that marks a report with fewer than six checks. */
+export const partialLine = (n) =>
+  `Partial report: ${n} of ${CHECK_OPTIONS.length} checks were run. This is not a full accessibility check.`;
+
+/** Verdict wording that never implies a full pass when checks were skipped. */
+export const passWithScope = (ids) => `Passes the checks that were run: ${checkNames(ids)}`;
+export const partialPillSuffix = ' (checks run only)';
+
+/** The advanced options control shown before analysis. */
+export const ADV_OPTIONS_SUMMARY = 'Advanced options';
+export const ADV_OPTIONS_LEGEND = 'Checks to run';
+export const ADV_OPTIONS_INTRO = 'Choose which checks the analysis runs. Everything is on by default. Reports say exactly which checks were run.';
+export const SELECT_ALL_LABEL = 'Select all';
+export const checksSummary = (n) => (n === 0
+  ? 'No checks are on. Turn on at least one check to analyse images.'
+  : n >= CHECK_OPTIONS.length ? `All ${CHECK_OPTIONS.length} checks on` : `${n} of ${CHECK_OPTIONS.length} checks on`);
+export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn on at least one check under Advanced options, then add your images again.';
+export const CHECKS_STORAGE_NOTE = 'Your choices are remembered on this device. Only these choices are stored, never your images.';
