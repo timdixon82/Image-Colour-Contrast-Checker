@@ -924,6 +924,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 [data-theme="dark"]       .check-group-row th,
 [data-theme="muted-dark"] .check-group-row th { color: var(--fg-muted); }
 .check-name  { font-weight: 700; white-space: nowrap; }
+.check-name .about { display: block; margin-top: var(--space-1); }
 .check-value { font-variant-numeric: tabular-nums; }
 .check-meaning { color: var(--fg-muted); line-height: 1.45; }
 /* Wraps to the screen, not to the width of the scrolling table around it. */

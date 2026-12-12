@@ -494,11 +494,9 @@ function buildDetailPanel(p, clipCanvas, on, aboutId, openRows) {
 
   const table = document.createElement('table');
   table.className = 'check-table';
-  // "About" is last, so Value and Status stay on a phone screen; reports link to the explanation instead.
-  const columns = [...CHECK_COLUMNS, ABOUT_LABEL];
   table.innerHTML = `
     <thead>
-      <tr>${columns.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>
+      <tr>${CHECK_COLUMNS.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>
     </thead>
     <tbody></tbody>
   `;
@@ -510,14 +508,14 @@ function buildDetailPanel(p, clipCanvas, on, aboutId, openRows) {
     const groupRow = document.createElement('tr');
     groupRow.className = 'check-group-row';
     const gh = document.createElement('th');
-    gh.colSpan     = columns.length;
+    gh.colSpan     = CHECK_COLUMNS.length;
     gh.scope       = 'rowgroup';
     gh.textContent = grp.label;
     groupRow.append(gh);
     tbody.append(groupRow);
 
     for (const c of checks.filter((check) => check.group === grp.id)) {
-      tbody.append(...checkRows(c, `${aboutId}-${c.id}`, columns.length, openRows));
+      tbody.append(...checkRows(c, `${aboutId}-${c.id}`, CHECK_COLUMNS.length, openRows));
     }
   }
 
@@ -550,15 +548,23 @@ function buildDetailPanel(p, clipCanvas, on, aboutId, openRows) {
   return panel;
 }
 
-/** One check as a table row, and the hidden row its About button opens under it. */
-function checkRows(c, id, span, openRows) {
+/**
+ * One check as a table row, and the hidden row its About button opens under it.
+ * The button sits under the check name, in the first column: in a column of its
+ * own, focusing it on a phone scrolled the table and opened the explanation off screen.
+ */
+export function checkRows(c, id, span, openRows) {
   const tr = document.createElement('tr');
   tr.className = 'check-row';
 
   const nameCell = document.createElement('th');
   nameCell.scope     = 'row';
   nameCell.className = 'check-name';
-  nameCell.textContent = c.label;
+  // The row header is announced as the check name alone, not the name and the button.
+  const name = document.createElement('span');
+  name.id          = `${id}-name`;
+  name.textContent = c.label;
+  nameCell.setAttribute('aria-labelledby', name.id);
 
   const about = document.createElement('button');
   about.type        = 'button';
@@ -569,8 +575,7 @@ function checkRows(c, id, span, openRows) {
   spoken.className   = 'sr-only';
   spoken.textContent = ` ${c.label}`;
   about.append(spoken);
-  const aboutCell = document.createElement('td');
-  aboutCell.append(about);
+  nameCell.append(name, about);
 
   const valueCell = document.createElement('td');
   valueCell.className   = 'check-value';
@@ -583,7 +588,7 @@ function checkRows(c, id, span, openRows) {
   meaningCell.className   = 'check-meaning';
   meaningCell.textContent = c.detail;
 
-  tr.append(nameCell, valueCell, statusCell, meaningCell, aboutCell);
+  tr.append(nameCell, valueCell, statusCell, meaningCell);
 
   const row = document.createElement('tr');
   row.className = 'about-row';
