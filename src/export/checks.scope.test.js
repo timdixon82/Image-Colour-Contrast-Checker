@@ -131,7 +131,7 @@ describe('reduced run wording: pass is never overclaimed', () => {
     const report = g727272(['wcag-aa', 'wcag-aaa']);
     expect(report.colourPairs[0].pass).toBe(true);
     expect(report.colourPairs[0].passAaa).toBe(false);
-    expect(verdictWord(report)).toBe('PASS: WCAG AA and WCAG AAA');
+    expect(verdictWord(report)).toBe('PASS: WCAG AA only. Needs review: WCAG AAA');
     expect(resultDetail(report)).toBe('Passes: WCAG AA only. Needs review: WCAG AAA. (1 colour combination)');
   });
   it('every pair badge in Markdown names its checks on a pass', async () => {

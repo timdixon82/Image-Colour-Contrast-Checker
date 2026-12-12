@@ -57,8 +57,18 @@ const namesOf = (id) => NAMES[id] ?? [CHECK_OPTIONS.find((o) => o.id === id).phr
 
 /** Every line with a pass word must name one of the selected checks in the same line. */
 function barePasses(lines, ids) {
-  const named = ids.flatMap(namesOf).map((n) => new RegExp(`(?<![A-Za-z])${n}(?![A-Za-z])`, 'i'));
-  return lines.filter((l) => /\bpass(es)?\b/i.test(l) && !named.some((re) => re.test(l)));
+  const names = ids.flatMap(namesOf).map((n) => n.toLowerCase());
+  // A name counts only when it is not a fragment of a longer word (so "AA" does not match "AAA").
+  const hasName = (line, n) => {
+    const l = line.toLowerCase();
+    for (let i = l.indexOf(n); i !== -1; i = l.indexOf(n, i + 1)) {
+      const before = l[i - 1] ?? ' ';
+      const after  = l[i + n.length] ?? ' ';
+      if (!/[a-z]/.test(before) && !/[a-z]/.test(after)) return true;
+    }
+    return false;
+  };
+  return lines.filter((l) => /\bpass(es)?\b/i.test(l) && !names.some((n) => hasName(l, n)));
 }
 
 describe.each(Object.entries(SELECTIONS))('no bare Pass: %s', (_label, ids) => {
@@ -88,5 +98,38 @@ describe('words never used on screen or in exports', () => {
       const md = buildMarkdown([entryFor(report([0, 0, 0], ids))], 'now');
       expect(md).not.toMatch(/partial|checks run only/i);
     }
+  });
+});
+
+describe('a pass names only the checks that passed', () => {
+  const both = ['wcag-aa', 'wcag-aaa'];
+  const grey = [114, 114, 114]; // AA pass, AAA fail
+
+  it('verdict word names AA only and says AAA needs review', () => {
+    const word = verdictWord(report(grey, both));
+    expect(word).toBe('PASS: WCAG AA only. Needs review: WCAG AAA');
+  });
+
+  it('Markdown summary, result line and PDF text never claim an AAA pass', async () => {
+    const r = report(grey, both);
+    const md = buildMarkdown([entryFor(r)], 'now');
+    expect(md).toContain('| **[PASS: WCAG AA only. Needs review: WCAG AAA]** |');
+    expect(md).not.toContain('PASS: WCAG AA and WCAG AAA');
+    expect(md).not.toContain('Passes: WCAG AA and WCAG AAA');
+    pdfText.length = 0;
+    await buildPdf([entryFor(r)], 'now');
+    const text = pdfText.join('\n');
+    expect(text).toContain('Pass: WCAG AA only. Needs review: WCAG AAA');
+    expect(text).not.toMatch(/pass(es)?: WCAG AA and/i);
+  });
+
+  it('still names both when both pass', () => {
+    expect(verdictWord(report([0, 0, 0], both))).toBe('PASS: WCAG AA and WCAG AAA');
+  });
+
+  it('uses singular agreement for one combination', () => {
+    const fail = resultDetail(report([136, 136, 136], both));
+    expect(fail).toMatch(/^1 of 1 colour combination fails /);
+    expect(overallLine(report(grey, ['wcag-aa', 'apca', 'cvd', 'vestibular', 'cognitive']))).not.toMatch(/\b1 need review/);
   });
 });

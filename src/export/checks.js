@@ -42,13 +42,17 @@ export function resultDetail(report) {
   const n    = report.colourPairs.length;
   const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
   const pairsWord = `colour combination${n === 1 ? '' : 's'}`;
-  if (fail) return `${fail} of ${n} ${pairsWord} fail the checks that were run: ${checkNames(ids)}`;
+  if (fail) return `${fail} of ${n} ${pairsWord} ${fail === 1 ? 'fails' : 'fail'} the checks that were run: ${checkNames(ids)}`;
   // The verdict is decided by AA, so a run check can still be short of a pass: name it.
-  const passed    = ids.filter((id) => report.colourPairs.every((p) => checkPassed(p, id)));
-  const notPassed = ids.filter((id) => !passed.includes(id));
-  return notPassed.length
-    ? `${splitWithScope(passed, notPassed)} (${n} ${pairsWord})`
-    : `${splitWithScope(passed, [])} (${n} ${pairsWord})`;
+  const { passed, notPassed } = passSplit(report);
+  return `${splitWithScope(passed, notPassed)} (${n} ${pairsWord})`;
+}
+
+/** The run checks every pair passes cleanly, and the run checks that are short of that. */
+function passSplit(report) {
+  const ids    = reportChecks(report);
+  const passed = ids.filter((id) => report.colourPairs.every((p) => checkPassed(p, id)));
+  return { passed, notPassed: ids.filter((id) => !passed.includes(id)) };
 }
 
 /** True when one pair passes one check cleanly (a Review or Fail is not a pass). */
@@ -59,10 +63,17 @@ function checkPassed(p, id) {
   return severity(status) === 0;
 }
 
-/** The verdict word for a pill: PASS becomes "PASS: WCAG AA only" on a reduced run. */
+/**
+ * The verdict word for a pill. On a reduced run a pass names only the checks
+ * that passed and any run check short of a pass: "PASS: WCAG AA only. Needs review: WCAG AAA".
+ */
 export function verdictWord(report) {
   const word = report.flag ? 'FAIL' : (report.verdict === 'PASS' ? 'PASS' : 'NO TEXT');
-  return word === 'PASS' && isReduced(report) ? `${word}: ${passNote(reportChecks(report))}` : word;
+  if (word !== 'PASS' || !isReduced(report)) return word;
+  const { passed, notPassed } = passSplit(report);
+  const review = notPassed.length ? `Needs review: ${checkNames(notPassed)}` : '';
+  if (!passed.length) return `NEEDS REVIEW: ${checkNames(notPassed)}`;
+  return `PASS: ${passNote(passed)}${review ? `. ${review}` : ''}`;
 }
 
 /** One-line summary of how many combinations fail or need review. */
@@ -72,7 +83,7 @@ export function overallLine(report) {
   const warns = pairs.filter((p) => p.overall === 'WARN').length;
   const bits  = [`${pairs.length} colour combination${pairs.length === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
-  if (warns) bits.push(`${warns} need review`);
+  if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
   if (!fails && !warns) bits.push(isReduced(report) ? groupAllPass(reportChecks(report)) : 'all pass every check');
   return bits.join(' · ');
 }
@@ -96,7 +107,7 @@ export function wcagLine(report) {
   const warns = aa && aaa ? pairs.filter((p) => p.pass && !p.passAaa).length : 0;
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
-  if (warns) bits.push(`${warns} need review`);
+  if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
   if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => id.startsWith('wcag'))) : 'all pass');
   return reduced ? `WCAG contrast, ${bits.join(', ')}` : `WCAG contrast — ${bits.join(' · ')}`;
 }
@@ -118,7 +129,7 @@ export function advancedLine(report) {
   const warns = statuses.filter((s) => s === 'WARN').length;
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (fails) bits.push(`${fails} fail`);
-  if (warns) bits.push(`${warns} need review`);
+  if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
   const reduced = on.length < CHECK_IDS.length;
   if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => ADVANCED_IDS.includes(id))) : 'all pass');
   return reduced ? `Advanced checks, ${bits.join(', ')}` : `Advanced checks — ${bits.join(' · ')}`;
