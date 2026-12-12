@@ -160,10 +160,15 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
   `id` is also its anchor (`#check-info-<id>`) in the static "What the checks
   mean" section of `index.html`.
 - `overallLine(report)` builds the one-line "N combinations · X fail …" summary.
+- The results screen's rules are here too, so they can be tested without a DOM:
+  `pairOrder(report)` (fails AA first, then other shortfalls, then passes),
+  `rowTone(pair)` (the row and card mark: never `pass` while any run check is
+  short of one) and `dependsOnSize(pairs, group)` (a result that relies on a
+  hand-set text size, shown as "Depends on your text size").
 - The web report, PDF and Markdown all consume these — never rebuild the
   check list in a renderer. A pass that depends on a hand-set text size gets
   `sizeFlippedNote(level)` in its detail here (AA, AAA, CVD and Cognitive rows), so every format shows it.
-- `sizeLine(pair)` in `strings.js` is the one line every format prints for a
+- `sizeLine(pair)` in `strings.js` is the line both exports print for a
   pair's text size (`Text size: large. Manual override (detected: small)` or `... Detected from the image`).
 
 ### export/ (pdf.js, markdown.js)
@@ -176,6 +181,13 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 - Imports from `render/canvas.js`, `export/strings.js` and `export/checks.js`
   only (within the project).
 - `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional — it means the export modules can run after rendering without re-drawing anything.
+- The summary table is Image, WCAG AA, WCAG AAA, Advanced checks. Each card shows
+  the preview, result line, scale control, "Colour combinations" table and then the
+  colour-blindness pictures in a closed `details`. The pair table has five columns:
+  colours (row header and expand button), text and size, and the three results.
+  The row order is fixed per analysis (`entry.pairOrder`), so a size change never
+  moves a row. "What the checks mean" (with the thresholds line) sits below the
+  results, and the action bar is in the page flow so it cannot cover focus.
 - `summaryItemFromEntry()` extracts the data `renderSummary()` needs. Use it in `main.js` rather than building summary items manually.
 
 ### Choosing which checks run
@@ -188,7 +200,7 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 - The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on, or Select all, removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
 
 ### Manual text size
-- Each pair's detail panel has a native select (Large text, Small text, preselected to the detected size) with a status beside it and the OCR note linked by `aria-describedby`. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a screenshot scale change when the pair is still there. Nothing is stored or uploaded.
+- Each pair's row has a native select ("Large: 24 px or more", "Small: under 24 px", preselected to the detected size). A status shows, and is linked by `aria-describedby`, only when the user has overridden it. The OCR note (`SIZE_NOTE`) is shown once above each table. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a screenshot scale change when the pair is still there. Nothing is stored or uploaded.
 
 ### main.js
 - Orchestration only. No business logic, no WCAG math, no canvas drawing.
