@@ -48,6 +48,7 @@ export const sizeControlLabel = (bgHex, fgHex) => `Text size for background ${bg
 export const sizeDetectedNow = (large) => `Detected from the image: ${large ? 'large' : 'small'} text.`;
 export const SIZE_NOTE =
   'The size comes from OCR (text recognition) on the image and may be wrong. '
+  + 'The detector leans strict, so text it calls small may really be large. '
   + 'If you know the real font size, set it here: 24 px or bigger counts as large text '
   + '(18.66 px or bigger if bold). '
   + 'Your choice applies to every text item in this colour pair, which may hold several.';

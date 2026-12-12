@@ -53,15 +53,22 @@ function annotatePairs(pairs, scale) {
   }
 }
 
-/** Fill every per-pair check from the pair's current thresholds. */
+/**
+ * Fill every per-pair check. A hand-set text size changes only the WCAG AA and
+ * AAA thresholds (set by the caller), so the colour vision, cognitive, APCA and
+ * vestibular checks always use the DETECTED size's threshold and pass value:
+ * a manual choice can never loosen them.
+ */
 function annotatePair(p, scale) {
+  const detected = thresholdsFor(p.detectedLarge ? Infinity : 0);
+  const detectedPass = p.contrast >= detected.required;
   const cvd = {};
   let risk = false;
   for (const type of CVD_DICHROMACIES) {
     const sim  = cvdPairContrast(p.fgHex, p.bgHex, type);
-    const pass = sim.contrast >= p.required;
+    const pass = sim.contrast >= detected.required;
     cvd[type]  = { fgHex: sim.fgHex, bgHex: sim.bgHex, contrast: sim.contrast, pass };
-    if (p.pass && !pass) risk = true;
+    if (detectedPass && !pass) risk = true;
   }
   p.cvd     = cvd;
   p.cvdRisk = risk;
@@ -71,7 +78,7 @@ function annotatePair(p, scale) {
   const heightPx = p.bboxes.length ? Math.min(...p.bboxes.map((b) => b.h)) / scale : 0;
   p.cognitive  = cognitiveResult({
     contrast: p.contrast,
-    passAA:   p.pass,
+    passAA:   detectedPass,
     heightPx,
     apcaLc:   p.apca.lc,
     maxSat:   p.vestibular.maxSat

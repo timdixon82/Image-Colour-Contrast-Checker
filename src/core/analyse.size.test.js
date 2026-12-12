@@ -68,6 +68,34 @@ describe('text size set by hand', () => {
     expect(sizeLine(pair)).toBe('Text size set by you: small (detected: large)');
   });
 
+  it('never changes the cognitive, colour vision, APCA or vestibular verdicts', () => {
+    const report = smallGreyReport();
+    const pair = report.colourPairs[0];
+    const kept = () => structuredClone({
+      cognitive: pair.cognitive, cvd: pair.cvd, cvdRisk: pair.cvdRisk,
+      apca: pair.apca, vestibular: pair.vestibular
+    });
+    const before = kept();
+    const beforeChecks = pairChecks(pair).filter((c) => c.group === 'advanced').map((c) => [c.id, c.status, c.detail]);
+    setPairSize(report, pair, 'large', 1);
+    expect(pair.pass).toBe(true); // WCAG did flip
+    expect(kept()).toEqual(before);
+    expect(pairChecks(pair).filter((c) => c.group === 'advanced').map((c) => [c.id, c.status, c.detail])).toEqual(beforeChecks);
+    setPairSize(report, pair, 'small', 1);
+    expect(kept()).toEqual(before);
+  });
+
+  it('a pair detected as large keeps its looser advanced verdicts when set to small', () => {
+    const report = smallGreyReport();
+    const pair = report.colourPairs[0];
+    Object.assign(pair, { detectedLarge: true });
+    setPairSize(report, pair, 'detected', 1);
+    const before = structuredClone({ cognitive: pair.cognitive, cvd: pair.cvd, cvdRisk: pair.cvdRisk });
+    setPairSize(report, pair, 'small', 1);
+    expect(pair.pass).toBe(false);
+    expect({ cognitive: pair.cognitive, cvd: pair.cvd, cvdRisk: pair.cvdRisk }).toEqual(before);
+  });
+
   it('sizeKey separates a pair by its detected size', () => {
     const p = smallGreyReport().colourPairs[0];
     expect(sizeKey(p)).not.toBe(sizeKey({ ...p, detectedLarge: true }));

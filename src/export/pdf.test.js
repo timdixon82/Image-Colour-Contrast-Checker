@@ -16,10 +16,17 @@
  * absent, such as on CI.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
 
 import { buildPdf, PDF_TEXT_PAIRS } from './pdf.js';
+import { sizeLine } from './strings.js';
+
+// PDF text is compressed, so spy on the size line the PDF asks for instead.
+vi.mock('./strings.js', async (orig) => {
+  const m = await orig();
+  return { ...m, sizeLine: vi.fn(m.sizeLine) };
+});
 import { hexToRgb, luminance, wcagContrast } from '../core/contrast.js';
 import { veraPdfAvailable, verapdfXml } from '../lib/pdf-ua/verapdf-test-utils.js';
 
@@ -187,5 +194,16 @@ describe('PDF palette contrast (WCAG 2.2 AAA)', () => {
 
   it.each(PDF_TEXT_PAIRS.map((p) => [p.name, p]))('%s is at least 7:1', (_name, p) => {
     expect(wcagContrast(lum(p.fg), lum(p.bg))).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe('pdf text size line', () => {
+  it('prints the size line for each pair, including a hand-set choice', async () => {
+    const set = { ...pairFail, sizeChoice: 'large', detectedLarge: false };
+    const e = { ...entries[0], report: { ...entries[0].report, colourPairs: [set] }, pairAssets: [{ pair: set, swatchDataUrl: PNG_1X1, clipDataUrl: null }] };
+    sizeLine.mockClear();
+    await buildPdf([e], '1 June 2026 at 10:00');
+    expect(sizeLine).toHaveBeenCalledWith(set);
+    expect(sizeLine.mock.results[0].value).toBe('Text size set by you: large (detected: small)');
   });
 });

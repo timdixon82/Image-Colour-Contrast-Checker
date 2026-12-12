@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL } from './strings.js';
+import { vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, sizeLine, SIZE_NOTE, SIZE_FLIPPED_NOTE } from './strings.js';
+import { pairChecks } from './checks.js';
 
 describe('vestibularCheckerUrl', () => {
   it('builds the VADChecker URL with txt and bg, hash stripped', () => {
@@ -20,5 +21,26 @@ describe('vestibularCheckerUrl', () => {
   it('keeps the new-window announcement in the full label', () => {
     expect(VESTIBULAR_CHECKER_FULL_LABEL).toContain('VADChecker');
     expect(VESTIBULAR_CHECKER_FULL_LABEL).toContain('(opens in new window)');
+  });
+});
+
+describe('text size wording', () => {
+  it('sizeLine names the choice and the detected size', () => {
+    expect(sizeLine({ sizeChoice: 'detected', detectedLarge: true })).toBe('Text size: detected from the image (large)');
+    expect(sizeLine({ sizeChoice: 'small', detectedLarge: true })).toBe('Text size set by you: small (detected: large)');
+  });
+  it('the note says the detector leans strict', () => {
+    expect(SIZE_NOTE).toMatch(/leans strict, so text it calls small may really be large/);
+  });
+  it('the flip label shows on the WCAG check that flipped, as the screen report reads it', () => {
+    const p = {
+      contrast: 3.54, pass: true, passAaa: false, required: 3, requiredAaa: 4.5,
+      sizeFlipAa: true, sizeFlipAaa: false,
+      cvd: { deuteranopia: { contrast: 3 }, protanopia: { contrast: 3 }, tritanopia: { contrast: 3 } }, cvdRisk: false,
+      apca: { lc: 50 }, vestibular: { maxSat: 0 }, cognitive: {}
+    };
+    const [aa, aaa] = pairChecks(p);
+    expect(aa.detail).toBe('needs 3:1 for this text size' + SIZE_FLIPPED_NOTE);
+    expect(aaa.detail).toBe('needs 4.5:1 for this text size');
   });
 });
