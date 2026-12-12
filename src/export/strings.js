@@ -13,7 +13,7 @@ export const THRESHOLDS_FOOTER =
   'WCAG = Web Content Accessibility Guidelines; APCA = Advanced Perceptual Contrast Algorithm; CVD = Colour Vision Deficiency. '
   + 'Contrast thresholds — AA: 4.5:1 normal / 3:1 large text · '
   + 'AAA: 7:1 normal / 4.5:1 large text. '
-  + 'Large text is judged from the height of the letters, after dividing by the screenshot scale of each image; when in doubt it counts as normal text. '
+  + 'Large text is judged from the height of the letters, after dividing by the pixel density of each image; when in doubt it counts as normal text. '
   + 'Detected via PaddleOCR PP-OCRv4.';
 
 export const DISCLAIMER_TEXT =
@@ -21,22 +21,33 @@ export const DISCLAIMER_TEXT =
   + 'Results are indicative only — manual verification is required before '
   + 'citing for formal WCAG compliance.';
 
-/** The screenshot scale control on each image, and the line reports print. */
-export const SCREENSHOT_SCALE_OPTIONS = [
+/** The pixel density control on each image, and the line reports print. */
+export const DENSITY_OPTIONS = [
   { value: 1, label: '1x: standard screen' },
-  { value: 2, label: '2x: high resolution screen, such as a Mac' },
-  { value: 3, label: '3x: most recent phones' }
+  { value: 2, label: '2x: Mac or high resolution' },
+  { value: 3, label: '3x: recent phone' }
 ];
-export const screenshotScaleLabel = (filename) => `Screenshot scale for ${filename}`;
-export const SCREENSHOT_SCALE_GUESS_SUFFIX = ' (best guess)';
-export const SCREENSHOT_SCALE_HELP =
-  'High resolution screens save 2 or 3 image pixels for each point on screen, which makes text look bigger than it is. '
-  + 'If you are not sure, pick the higher number, which tests more strictly. '
-  + 'The results for this image update when you change it.';
-export const screenshotScaleLine = (scale) =>
-  `Screenshot scale used: ${scale}x. Text size is judged as image pixels divided by ${scale}.`;
-export const screenshotScaleChanged = (filename, scale, summary) =>
-  `Screenshot scale for ${filename} is now ${scale}x. Results updated. ${summary}`;
+export const DENSITY_LABEL = 'Pixel density';
+export const densityLabelSuffix = (filename) => ` for ${filename}`;
+export const DENSITY_GUESS_SUFFIX = ' (best guess)';
+export const DENSITY_HELP =
+  'Not sure? Choose the higher number. It is stricter. '
+  + 'For print images, such as posters or A4 pages, check this setting and choose 3x: a lower number can pass small text as large.';
+export const DENSITY_SET_ALL_LABEL = 'Set all to';
+export const DENSITY_SET_ALL_PROMPT = 'Choose a pixel density';
+export const densitySetAll = (scale) => `Pixel density for every image is now ${scale}x.`;
+export const densityLine = (scale) => `Pixel density used: ${scale}x`;
+export const densityChanged = (filename, scale, summary) =>
+  `Pixel density for ${filename} is now ${scale}x. Results updated. ${summary}`;
+
+/** The step flow: choosing files, and the progress of each image. */
+export const chosenFiles = (names) => `${names.length} ${names.length === 1 ? 'image' : 'images'} chosen: ${names.join(', ')}`;
+export const notImages = (names) => (names.length === 1
+  ? `${names[0]} is not an image, so it was not added.`
+  : `${joinWords(names)} are not images, so they were not added.`);
+export const queueStatus = (filename, stage) => `${filename}: ${stage}`;
+export const DROP_WHILE_BUSY = 'Images are still being read, so nothing was added. Try again when they are done.';
+export const DROP_ON_RESULTS = 'Nothing was added. Press Audit another batch to check more images.';
 
 /** The per-pair text size control, the note beside it, and the lines reports print. */
 export const SIZE_CHOICES = [
@@ -237,8 +248,8 @@ export function batchAnnouncement({ checked, noText, lead, leadFails, aaaFails, 
   return bits.join(' ');
 }
 
-/** Group summary ending when everything passes: "all pass WCAG AA". */
-export const groupAllPass = (ids) => `all pass ${checkNames(ids)}`;
+/** Group summary ending on a reduced run: "all pass WCAG AA only". */
+export const groupAllPass = (ids) => `all pass ${namesForPass(ids)}`;
 
 /** The advanced options control shown before analysis. */
 export const ADV_OPTIONS_SUMMARY = 'Advanced options';
@@ -248,5 +259,5 @@ export const SELECT_ALL_LABEL = 'Select all';
 export const checksSummary = (n) => (n === 0
   ? 'No checks are on. Turn on at least one check to analyse images.'
   : n >= CHECK_OPTIONS.length ? `All ${CHECK_OPTIONS.length} checks on` : `${n} of ${CHECK_OPTIONS.length} checks on`);
-export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn on at least one check under Advanced options, then add your images again.';
+export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn on at least one check under Advanced options, then press Check images again.';
 export const CHECKS_STORAGE_NOTE = 'Your choices are remembered on this device. Only these choices are stored, never your images.';

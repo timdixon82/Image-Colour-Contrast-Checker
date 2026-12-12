@@ -496,6 +496,34 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   .dz-bar-fill { transition: none; }
 }
 
+/* ── Steps ───────────────────────────────────────────────────────────────── */
+
+.step-heading { font-size: var(--text-xl); margin: 0; overflow-wrap: anywhere; }
+.settings h3 { font-size: var(--text-lg); margin: var(--space-6) 0 var(--space-3); }
+.density-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.density-item > div { min-width: 0; flex: 1 1 14rem; }
+.density-item-failed { color: var(--fail); }
+.density-item .scale-control { margin: 0; }
+.density-thumb { display: block; border: 1px solid var(--border); border-radius: 4px; }
+.density-name { font-weight: var(--weight-bold); margin: 0 0 var(--space-2); }
+.step-buttons { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-5); }
+.button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+.chosen { text-align: center; overflow-wrap: anywhere; max-width: 100%; }
+.chosen p { margin: 0 0 var(--space-3); }
+.file-alert { margin: 0 0 var(--space-3); font-weight: var(--weight-bold); color: var(--fail); overflow-wrap: anywhere; }
+.file-alert:empty { display: none; }
+
 /* ── Disclaimer notice ───────────────────────────────────────────────────── */
 
 .disclaimer-notice {
@@ -779,7 +807,6 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .scale-control label { display: block; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
 .scale-select { max-width: 100%; font-size: 1rem; }
 .scale-help { color: var(--fg-muted); margin: 6px 0 0; max-width: 70ch; }
-.scale-used { margin: 0 0 8px; }
 .size-select { max-width: 100%; font-size: 1rem; }
 .size-help { color: var(--fg-muted); margin: 6px 0 10px; max-width: 70ch; }
 .size-status { display: block; margin-top: var(--space-1); }

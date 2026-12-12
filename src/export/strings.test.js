@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, sizeLine, SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES,
-  pairButtonName, sizeControlLabel, checkerLinkName, webaimCheckerUrl } from './strings.js';
+  pairButtonName, sizeControlLabel, checkerLinkName, webaimCheckerUrl,
+  notImages, chosenFiles, densityLine, DENSITY_HELP } from './strings.js';
 import { pairChecks } from './checks.js';
 
 describe('vestibularCheckerUrl', () => {
@@ -61,5 +62,19 @@ describe('text size wording', () => {
     const [aa, aaa] = pairChecks(p);
     expect(aa.detail).toBe('needs 3:1 for this text size' + sizeFlippedNote('AA'));
     expect(aaa.detail).toBe('needs 4.5:1 for this text size');
+  });
+});
+
+describe('step flow wording', () => {
+  it('names every file that is not an image', () => {
+    expect(notImages(['a.txt'])).toBe('a.txt is not an image, so it was not added.');
+    expect(notImages(['a.txt', 'b.pdf'])).toBe('a.txt and b.pdf are not images, so they were not added.');
+  });
+  it('lists the files kept', () => {
+    expect(chosenFiles(['a.png'])).toBe('1 image chosen: a.png');
+  });
+  it('tells the reader to check pixel density for print images', () => {
+    expect(DENSITY_HELP).toContain('For print images');
+    expect(densityLine(2)).toBe('Pixel density used: 2x');
   });
 });

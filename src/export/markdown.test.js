@@ -8,13 +8,13 @@ const entry = (hasText) => ({
 });
 
 describe('Markdown report', () => {
-  it('states the screenshot scale used for an image with text', () => {
+  it('states the pixel density used for an image with text', () => {
     expect(buildMarkdown([entry(true)], 'now'))
-      .toContain('Screenshot scale used: 2x. Text size is judged as image pixels divided by 2.');
+      .toContain('Pixel density used: 2x');
   });
 
   it('says nothing about scale when there is no text to size', () => {
-    expect(buildMarkdown([entry(false)], 'now')).not.toContain('Screenshot scale used');
+    expect(buildMarkdown([entry(false)], 'now')).not.toContain('Pixel density used');
   });
 });
 

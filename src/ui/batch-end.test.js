@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { analyseImage } from '../core/analyse.js';
 import { batchSummary, pairBadges, badgeWord, wcagLine, imageBadges, resultDetail } from '../export/checks.js';
 import { buildMarkdown } from '../export/markdown.js';
-import { showBatchEnd, showLanding } from './batch-end.js';
+import { showBatchEnd, showSettings, showStart } from './batch-end.js';
 
 // Grey bars on white. 0: passes all; 114: fails AAA only; 136: fails AA.
 function report(grey, checks) {
@@ -36,19 +36,21 @@ function el(parent = null) {
   return node;
 }
 
-let els, chooseBtn, heading;
+let els, heading;
+const visible = () => ['landing', 'settings', 'results', 'actionBar'].filter((k) => !els[k].hidden);
 beforeEach(() => {
   active = null;
   vi.stubGlobal('document', { createElement: () => el() });
   const results = el();
+  const landing = el(), settings = el();
   els = {
-    landing: el(), processing: el(), results, actionBar: el(),
-    header: el(results), failures: el(results), status: el()
+    landing, settings, processing: el(settings), results, actionBar: el(),
+    header: el(results), failures: el(results), status: el(),
+    chosen: el(landing), chosenList: el(landing), startHeading: el(landing), settingsHeading: el(settings)
   };
   heading = el();
   els.header.append(heading);
-  results.hidden = true;
-  chooseBtn = el(els.landing);
+  results.hidden = settings.hidden = true;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -71,14 +73,17 @@ describe('a batch with failed images', () => {
     showBatchEnd(els, [ok(136), ok(0), bad]);
     expect(els.status.textContent).toBe('2 images checked. 1 fails WCAG AA. 1 fails Advanced checks. 1 needs review on Advanced checks. 1 could not be checked. PDF and Markdown reports are ready to download.');
   });
-  it('keeps the queue and dropzone, and says so, when nothing was checked', () => {
-    els.results.hidden = false;
+  it('stays on step 2 with the queue, and says so, when nothing was checked', () => {
+    showSettings(els);
+    els.processing.hidden = false;
+    active = null;
     showBatchEnd(els, [bad, bad]);
-    expect([els.results.hidden, els.landing.hidden, els.processing.hidden]).toEqual([true, false, false]);
+    expect(visible()).toEqual(['settings']);
+    expect(els.processing.hidden).toBe(false);
     expect(els.status.textContent).toBe('No images checked. 2 could not be checked.');
     expect(active).toBeNull();
   });
-  it('waits while an image from an overlapping drop is still being read', () => {
+  it('waits while an image has no outcome yet', () => {
     showBatchEnd(els, [ok(0), { filename: 'slow.png' }]);
     expect(els.status.textContent).toBe('');
     expect(active).toBeNull();
@@ -91,13 +96,26 @@ describe('focus', () => {
     expect(active).toBe(heading);
     expect(heading.tabIndex).toBe(-1);
   });
-  it('returns to "Choose files" after a reset, once it is visible', () => {
+  it('lands on the step 2 heading', () => {
+    showSettings(els);
+    expect(visible()).toEqual(['settings']);
+    expect(active).toBe(els.settingsHeading);
+  });
+  it('lands on the step 1 heading after a reset, with nothing kept', () => {
     showBatchEnd(els, [ok(0), bad]);
-    showLanding(els, chooseBtn);
+    showStart(els);
+    expect(visible()).toEqual(['landing']);
     expect(els.failures.hidden).toBe(true);
     expect(els.failures.children).toEqual([]);
-    expect(active).toBe(chooseBtn);
+    expect(els.chosen.hidden).toBe(true);
+    expect(active).toBe(els.startHeading);
     expect(els.status.textContent).toBe('');
+  });
+  it('lists the files kept when going back', () => {
+    showSettings(els);
+    showStart(els, ['a.png', 'b.png']);
+    expect(els.chosen.hidden).toBe(false);
+    expect(els.chosenList.textContent).toBe('2 images chosen: a.png, b.png');
   });
 });
 

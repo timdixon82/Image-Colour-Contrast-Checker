@@ -12,14 +12,16 @@ import {
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, SUMMARY_COLUMNS, PAIR_COLUMNS,
   RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT, DEPENDS_ON_SIZE, textColourLabel, backgroundLabel, pairButtonName,
   textItems, CLIP_CAPTION, CHECK_ELSEWHERE, CB_SIM_HEADING, CB_SIM_NOTE, cbSimSummary,
-  SCREENSHOT_SCALE_OPTIONS, SCREENSHOT_SCALE_GUESS_SUFFIX, SCREENSHOT_SCALE_HELP,
-  screenshotScaleLabel, screenshotScaleLine,
+  DENSITY_HELP,
   SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, isOverridden, effectiveLarge
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, wcagLine, advancedLine,
   pairBadges, imageBadges, statusWord, CHECK_GROUPS, reportChecks, badgeWord, rowTone, pairOrder, dependsOnSize, resultGroups
 }                                                                   from '../export/checks.js';
+import { densityControl } from './settings.js';
+
+const DENSITY_HELP_ID = 'density-help-results';
 
 /**
  * @param {HTMLElement} headerEl
@@ -122,7 +124,11 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
     const h2 = document.createElement('h2');
     h2.className   = 'images-heading';
     h2.textContent = IMAGES_HEADING;
-    cardsEl.append(h2);
+    const help = document.createElement('p');
+    help.id          = DENSITY_HELP_ID;
+    help.className   = 'scale-help';
+    help.textContent = DENSITY_HELP;
+    cardsEl.append(h2, help);
   }
 
   const card = document.createElement('article');
@@ -142,14 +148,6 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   preview.canvas.setAttribute('aria-label', `Preview of ${filename}`);
   card.append(preview.canvas);
   entry.previewDataUrl = preview.dataUrl;
-
-  // Scale only affects text size, so an image without text has no choice to make.
-  let scaleUsed = null;
-  if (report.hasText) {
-    scaleUsed = document.createElement('p');
-    scaleUsed.className   = 'scale-used';
-    scaleUsed.textContent = screenshotScaleLine(entry.screenshotScale);
-  }
 
   // Redraws the results after a size choice. Focus returns to the same control
   // and the rows that were open stay open.
@@ -174,13 +172,13 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
 
   let resultLine = buildResultLine(report);
   card.append(resultLine);
-  if (scaleUsed) {
-    card.append(buildScaleControl(entry, (scale) => {
+  // Density only affects text size, so an image without text has no choice to make.
+  if (report.hasText) {
+    // The control is not replaced, so focus stays on it.
+    card.append(densityControl(entry, DENSITY_HELP_ID, (scale) => {
       onScaleChange(entry, scale);
-      // The control is not replaced, so focus stays on it.
-      scaleUsed.textContent = screenshotScaleLine(scale);
       redraw([]);
-    }), scaleUsed);
+    }));
   }
 
   const results = document.createElement('div');
@@ -245,35 +243,6 @@ function resultCell(b, depends, empty = NOT_RUN) {
   td.append(pill(badgeWord(b), b.status));
   if (depends) td.append(dependsNote());
   return td;
-}
-
-/** The labelled native select that sets one image's screenshot scale. */
-function buildScaleControl(entry, onChange) {
-  const wrap = document.createElement('div');
-  wrap.className = 'scale-control';
-
-  const label = document.createElement('label');
-  label.htmlFor     = `scale-${entry.id}`;
-  label.textContent = screenshotScaleLabel(entry.filename);
-
-  const select = document.createElement('select');
-  select.id        = label.htmlFor;
-  select.className = 'theme-select scale-select';
-  select.setAttribute('aria-describedby', `${select.id}-help`);
-  for (const o of SCREENSHOT_SCALE_OPTIONS) {
-    const guess = o.value === entry.guessedScale ? SCREENSHOT_SCALE_GUESS_SUFFIX : '';
-    select.add(new Option(o.label + guess, String(o.value)));
-  }
-  select.value = String(entry.screenshotScale);
-  select.addEventListener('change', () => onChange(Number(select.value)));
-
-  const help = document.createElement('p');
-  help.id          = `${select.id}-help`;
-  help.className   = 'scale-help';
-  help.textContent = SCREENSHOT_SCALE_HELP;
-
-  wrap.append(label, select, help);
-  return wrap;
 }
 
 /** The labelled native select that sets one colour pair's text size. */
@@ -465,7 +434,8 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
     for (const text of [textColourLabel(p.fgHex), backgroundLabel(p.bgHex)]) {
       const line = document.createElement('span');
       line.textContent = text;
-      hexes.append(line);
+      // The space keeps the visible words inside the spoken name (WCAG 2.5.3); flex hides it.
+      hexes.append(' ', line);
     }
     toggle.append(caret, hexes);
     colourCell.append(toggle);

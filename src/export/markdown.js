@@ -8,7 +8,7 @@
 import {
   APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
   vestibularCheckerUrl, webaimCheckerUrl,
-  VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine, sizeLine
+  VESTIBULAR_CHECKER_BRAND_LABEL, densityLine, sizeLine
 } from './strings.js';
 import {
   pairChecks, wcagLine, advancedLine, pairBadges, badgeWord, CHECK_GROUPS,
@@ -96,7 +96,7 @@ export function buildMarkdown(entries, timestamp) {
     lines.push(`**Result:** ${results || '[NO TEXT]'} — ${resultDetail(report)}`);
     lines.push('');
     if (report.hasText) {
-      lines.push(screenshotScaleLine(entry.screenshotScale));
+      lines.push(densityLine(entry.screenshotScale));
       lines.push('');
     }
 

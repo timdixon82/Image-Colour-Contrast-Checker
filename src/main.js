@@ -14,12 +14,16 @@ import {
   renderThresholdsFooter,
   summaryItemFromEntry
 } from './ui/report-view.js';
-import { showBatchEnd, showLanding }  from './ui/batch-end.js';
+import { showBatchEnd, showSettings, showStart } from './ui/batch-end.js';
+import { renderSettings }             from './ui/settings.js';
 import { decodeAndResize, bitmapToImageData } from './core/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
 import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
 import { guessScreenshotScale }       from './core/screenshot-scale.js';
-import { screenshotScaleChanged, sizeChanged } from './export/strings.js';
+import {
+  densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
+  DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS
+}                                     from './export/strings.js';
 import { wcagLine, advancedLine, overallLine, reportScope, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
@@ -52,10 +56,20 @@ const appStatusEl    = document.getElementById('app-status');
 const downloadPdfBtn = document.getElementById('download-pdf');
 const downloadMdBtn  = document.getElementById('download-md');
 const resetBtn       = document.getElementById('reset');
+const settingsEl     = document.getElementById('settings');
+const densityListEl  = document.getElementById('density-list');
+const checkBtn       = document.getElementById('check-images');
+const backBtn        = document.getElementById('back');
+const continueBtn    = document.getElementById('continue');
+const fileAlertEl    = document.getElementById('file-alert');
 
 const batchEls = {
-  landing, processing, results, actionBar,
-  header: headerEl, failures: failuresEl, status: appStatusEl
+  landing, settings: settingsEl, processing, results, actionBar,
+  header: headerEl, failures: failuresEl, status: appStatusEl,
+  chosen:          document.getElementById('chosen'),
+  chosenList:      document.getElementById('chosen-list'),
+  startHeading:    document.getElementById('start-heading'),
+  settingsHeading: document.getElementById('settings-heading')
 };
 
 // ── App state ─────────────────────────────────────────────────────────────────
@@ -69,7 +83,9 @@ const state = {
 };
 
 // ── Advanced options: which checks to run ────────────────────────────────────
-const checkOptions = initCheckOptions(document.getElementById('advanced-options'));
+const checksEl     = document.getElementById('advanced-options');
+const checkOptions = initCheckOptions(checksEl);
+document.getElementById('density-help-settings').textContent = DENSITY_HELP;
 
 // The thresholds are part of "What the checks mean", so they are always there.
 renderThresholdsFooter(document.getElementById('thresholds'));
@@ -94,79 +110,110 @@ function uuid() {
   return crypto.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-async function handleFiles(files) {
-  state.busy           = true;
-  state.batchTimestamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-  // One selection for the whole batch, so every export says the same thing.
-  if (!state.queue.some((id) => state.entries.get(id)?.report)) state.batchChecks = checkOptions.get();
-
-  landing.hidden    = false;
-  processing.hidden = false;
-  results.hidden    = true;
-  actionBar.hidden  = true;
-
-  try {
-    for (const file of files) {
-      const id    = uuid();
-      const row   = createQueueRow(file.name);
-      queueEl.append(row);
-      const entry = { id, file, filename: file.name, row };
-      state.entries.set(id, entry);
-      state.queue.push(id);
+// Step 1 to step 2: read each image so its pixel density can be set before any verdict.
+async function addFiles(files) {
+  if (state.busy) { appStatusEl.textContent = DROP_WHILE_BUSY; return; }
+  if (!results.hidden) { appStatusEl.textContent = DROP_ON_RESULTS; return; }
+  state.busy = true;
+  for (const file of files) {
+    const entry = { id: uuid(), file, filename: file.name };
+    try {
+      await prepare(entry);
+    } catch (err) {
+      console.error(`[${entry.filename}]`, err); // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
+      entry.error = err?.message || String(err);
     }
-
-    for (const id of state.queue.slice()) {
-      const entry = state.entries.get(id);
-      if (!entry || entry.processed) continue;
-      entry.processed = true;
-      try {
-        await processOne(entry);
-      } catch (err) {
-        console.error(`[${entry.filename}]`, err); // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
-        // Failed means not checked: drop any part result so it is never exported.
-        delete entry.report;
-        entry.error = err?.message || String(err);
-        setRowStage(entry.row, 'failed', entry.error);
-      }
-    }
-  } catch (err) {
-    console.error('[handleFiles]', err);
-    const li = document.createElement('li');
-    li.className = 'queue-row';
-    li.dataset.stage = 'failed';
-    li.textContent = `Could not process the selection: ${err?.message || err}`;
-    queueEl.append(li);
+    state.entries.set(entry.id, entry);
+    state.queue.push(entry.id);
   }
-
-  finishBatch();
+  state.busy = false;
+  openSettings();
 }
 
-async function processOne(entry) {
-  setRowStage(entry.row, 'decoding');
-
+async function prepare(entry) {
   const { bitmap, scale, width, height } = await decodeAndResize(entry.file);
   const header                = new Uint8Array(await entry.file.slice(0, 256 * 1024).arrayBuffer());
   entry.resizeScale           = scale;
   entry.guessedScale          = guessScreenshotScale(header, width, height);
   entry.screenshotScale       = entry.guessedScale;
-  const { canvas, imageData } = bitmapToImageData(bitmap);
+  const { canvas } = bitmapToImageData(bitmap);
   bitmap.close?.();
   entry.sourceCanvas = htmlCanvasFrom(canvas);
+}
 
+const allEntries = () => state.queue.map((id) => state.entries.get(id));
+const fileNames  = () => allEntries().map((e) => e.filename);
+
+function openSettings() {
+  renderSettings(densityListEl, allEntries(), 'density-help-settings',
+    (scale) => { appStatusEl.textContent = densitySetAll(scale); });
+  showSettings(batchEls);
+}
+
+// Locked while images are checked, so no setting can differ from the verdicts shown.
+function setBusy(busy) {
+  state.busy          = busy;
+  densityListEl.inert = busy;
+  checksEl.inert      = busy;
+  checkBtn.setAttribute('aria-disabled', String(busy));
+  backBtn.setAttribute('aria-disabled', String(busy));
+}
+
+// Step 2 to step 3.
+async function checkImages() {
+  if (state.busy) return;
+  const checks = checkOptions.get();
+  if (!checks.length) { checkOptions.blocked(); return; }
+  setBusy(true);
+  // One selection for the whole batch, so every export says the same thing.
+  state.batchChecks    = checks;
+  state.batchTimestamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  processing.hidden    = false;
+  queueEl.replaceChildren();
+
+  const jobs = allEntries().map((entry) => {
+    const row = createQueueRow(entry.filename);
+    queueEl.append(row);
+    return { entry, row };
+  });
+  for (const { entry, row } of jobs) {
+    const stage = (name, extra) => {
+      appStatusEl.textContent = queueStatus(entry.filename, setRowStage(row, name, extra));
+    };
+    // An image that could not be read stays failed; any other failure is tried again.
+    if (!entry.sourceCanvas) { stage('failed', entry.error); continue; }
+    delete entry.error;
+    try {
+      await processOne(entry, stage);
+    } catch (err) {
+      console.error(`[${entry.filename}]`, err); // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring
+      // Failed means not checked: drop any part result so it is never exported.
+      delete entry.report;
+      entry.error = err?.message || String(err);
+      stage('failed', entry.error);
+    }
+  }
+
+  setBusy(false);
+  showBatchEnd(batchEls, allEntries());
+}
+
+async function processOne(entry, stage) {
+  const { width, height } = entry.sourceCanvas;
+  const imageData = entry.sourceCanvas.getContext('2d').getImageData(0, 0, width, height);
   const blob    = await canvasToBlob(entry.sourceCanvas);
   const blobUrl = URL.createObjectURL(blob);
 
   try {
-    setRowStage(entry.row, 'ocr');
+    stage('ocr');
     const { runOcrOnUrl } = await loadOcrModule();
     entry.detections = await runOcrOnUrl(blobUrl);
 
-    setRowStage(entry.row, 'analysing');
-    entry.report = analyseImage(imageData, entry.detections, scale * entry.screenshotScale, state.batchChecks);
+    stage('analysing');
+    entry.report = analyseImage(imageData, entry.detections, entry.resizeScale * entry.screenshotScale, state.batchChecks);
 
-    setRowStage(entry.row, 'done');
+    stage('done');
 
-    results.hidden = false;
     entry.sizeChoices = new Map();
     renderImageCard(cardsEl, entry, changeScreenshotScale, changePairSize);
     refreshSummary();
@@ -188,7 +235,7 @@ function changeScreenshotScale(entry, screenshotScale) {
   }
   refreshSummary();
   document.getElementById('app-status').textContent =
-    screenshotScaleChanged(entry.filename, screenshotScale, updateSummary(entry.report));
+    densityChanged(entry.filename, screenshotScale, updateSummary(entry.report));
 }
 
 // Judges one colour pair as large or small text by the user's choice; session only.
@@ -237,11 +284,6 @@ function refreshSummary() {
   renderResultsHeader(headerEl, state.batchTimestamp, scope);
 }
 
-function finishBatch() {
-  state.busy = false;
-  showBatchEnd(batchEls, state.queue.map((id) => state.entries.get(id)));
-}
-
 function entriesForExport() {
   return state.queue
     .map((id) => state.entries.get(id))
@@ -278,14 +320,20 @@ downloadMdBtn.addEventListener('click', () => {
 resetBtn.addEventListener('click', () => {
   state.queue = [];
   state.entries.clear();
-  state.busy           = false;
   state.batchTimestamp = null;
   state.batchChecks    = null;
   cardsEl.innerHTML    = '';
   summaryEl.innerHTML  = '';
   headerEl.innerHTML   = '';
   queueEl.innerHTML    = '';
-  showLanding(batchEls, chooseBtn);
+  fileAlertEl.textContent = '';
+  showStart(batchEls);
+});
+
+checkBtn.addEventListener('click', checkImages);
+continueBtn.addEventListener('click', openSettings);
+backBtn.addEventListener('click', () => {
+  if (!state.busy) showStart(batchEls, fileNames());
 });
 
 function stamp() {
@@ -355,7 +403,10 @@ preloadModels(({ pct, label, fileIndex, fileCount, done }) => {
 });
 
 initDropzone({
-  dropzoneEl, inputEl, chooseBtn, onFiles: handleFiles,
-  canStart:  () => checkOptions.get().length > 0,
-  onBlocked: () => checkOptions.blocked()
+  dropzoneEl, inputEl, chooseBtn, onFiles: addFiles,
+  // Cleared first, so the same message is announced again.
+  onRejected: (names) => {
+    fileAlertEl.textContent = '';
+    if (names.length) fileAlertEl.textContent = notImages(names);
+  }
 });

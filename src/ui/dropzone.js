@@ -8,27 +8,27 @@ function isImageFile(f) {
   return /^image\//i.test(f.type) || IMAGE_EXT.test(f.name || '');
 }
 
-export function initDropzone({ dropzoneEl, inputEl, chooseBtn, onFiles: startWith, canStart = () => true, onBlocked = () => {} }) {
-  // canStart gates analysis (for example when no check is switched on); onBlocked tells the visitor why.
-  const onFiles = (files) => (canStart() ? startWith(files) : onBlocked());
+export function initDropzone({ dropzoneEl, inputEl, chooseBtn, onFiles, onRejected = () => {} }) {
   // The dropzone is held disabled until the OCR models have downloaded.
   const isDisabled = () => dropzoneEl.getAttribute('aria-disabled') === 'true';
 
   function emitFiles(fileList) {
-    const files = [...fileList].filter(isImageFile);
+    const all   = [...fileList];
+    const files = all.filter(isImageFile);
+    onRejected(all.filter((f) => !isImageFile(f)).map((f) => f.name));
     if (files.length) onFiles(files);
   }
 
-  chooseBtn.addEventListener('click', () => (canStart() ? inputEl.click() : onBlocked()));
+  chooseBtn.addEventListener('click', () => inputEl.click());
   dropzoneEl.addEventListener('click', (e) => {
     if (isDisabled() || e.target.closest('button')) return;
-    if (canStart()) inputEl.click(); else onBlocked();
+    inputEl.click();
   });
   dropzoneEl.addEventListener('keydown', (e) => {
     if (isDisabled()) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (canStart()) inputEl.click(); else onBlocked();
+      inputEl.click();
     }
   });
 
@@ -36,7 +36,10 @@ export function initDropzone({ dropzoneEl, inputEl, chooseBtn, onFiles: startWit
   // trust it directly — iOS reports unreliable MIME types for picked photos,
   // and the type filter below would silently drop otherwise-valid images.
   inputEl.addEventListener('change', () => {
-    if (inputEl.files?.length) onFiles([...inputEl.files]);
+    if (inputEl.files?.length) {
+      onRejected([]);
+      onFiles([...inputEl.files]);
+    }
     inputEl.value = '';
   });
 

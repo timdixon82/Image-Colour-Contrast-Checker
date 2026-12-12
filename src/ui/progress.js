@@ -45,4 +45,6 @@ export function setRowStage(row, stage, extra) {
   } else if (errEl) {
     errEl.remove();
   }
+  // What to announce: only this row, never the whole list.
+  return extra ? `${stageEl.textContent}. ${extra}` : stageEl.textContent;
 }

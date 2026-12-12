@@ -90,8 +90,10 @@
     </header>
 
     <main id="app">
-      <section id="landing" class="landing">
-        <div id="advanced-options" class="advanced-options"></div>
+      <p id="file-alert" class="file-alert" role="alert"></p>
+
+      <section id="landing" class="landing" aria-labelledby="start-heading">
+        <h2 id="start-heading" class="step-heading">Step 1 of 3: Choose images</h2>
 
         <div id="dropzone" class="dropzone is-loading" aria-disabled="true"
              aria-label="Drop images here or click to choose files">
@@ -123,6 +125,11 @@
           <input id="file-input" type="file" accept="image/*" multiple hidden aria-label="Upload images for analysis" />
         </div>
 
+        <div id="chosen" class="chosen" hidden>
+          <p id="chosen-list"></p>
+          <button type="button" id="continue" class="button button-primary">Continue to settings</button>
+        </div>
+
         <div class="privacy-badge" role="note">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           100% private &mdash; your images never leave your device. No upload. No server.
@@ -135,9 +142,25 @@
 
       </section>
 
-      <section id="processing" class="processing" hidden>
-        <h2>Processing</h2>
-        <ul id="queue" class="queue" aria-live="polite" aria-atomic="true"></ul>
+      <section id="settings" class="settings" aria-labelledby="settings-heading" hidden>
+        <h2 id="settings-heading" class="step-heading">Step 2 of 3: Settings</h2>
+
+        <h3>Pixel density</h3>
+        <div id="density-list"></div>
+        <p id="density-help-settings" class="scale-help"></p>
+
+        <h3>Checks to run</h3>
+        <div id="advanced-options" class="advanced-options"></div>
+
+        <div class="step-buttons">
+          <button type="button" id="check-images" class="button button-primary">Check images</button>
+          <button type="button" id="back" class="button">Back</button>
+        </div>
+
+        <div id="processing" class="processing" hidden>
+          <h3>Processing</h3>
+          <ul id="queue" class="queue"></ul>
+        </div>
       </section>
 
       <section id="results" class="results" hidden>
@@ -156,7 +179,7 @@
           <h3 class="glossary-group">WCAG compliance</h3>
           <details id="check-info-wcag-aa" class="glossary-item">
             <summary>WCAG AA</summary>
-            <p>The minimum contrast ratio required by <a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html" target="_blank" rel="noopener noreferrer">WCAG 2.2 Success Criterion 1.4.3 Contrast (Minimum)</a>. Text must reach <strong>4.5:1</strong>, or <strong>3:1</strong> for large text. This tool judges size from the height of the letters, divided by the <em>screenshot scale</em> (1x, 2x or 3x) shown with each image&rsquo;s results. It picks a best guess, which you can change. Only clearly large text, usually about 36&nbsp;px and up, counts as large; when in doubt it is treated as normal text. The ratio is computed from the sRGB relative luminance of the sampled foreground and background colours.</p>
+            <p>The minimum contrast ratio required by <a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html" target="_blank" rel="noopener noreferrer">WCAG 2.2 Success Criterion 1.4.3 Contrast (Minimum)</a>. Text must reach <strong>4.5:1</strong>, or <strong>3:1</strong> for large text. This tool judges size from the height of the letters, divided by the <em>pixel density</em> (1x, 2x or 3x) shown with each image&rsquo;s results. It picks a best guess, which you can change. Only clearly large text, usually about 36&nbsp;px and up, counts as large; when in doubt it is treated as normal text. The ratio is computed from the sRGB relative luminance of the sampled foreground and background colours.</p>
           </details>
           <details id="check-info-wcag-aaa" class="glossary-item">
             <summary>WCAG AAA</summary>

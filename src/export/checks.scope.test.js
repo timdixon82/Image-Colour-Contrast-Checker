@@ -55,7 +55,7 @@ describe('scope sentence', () => {
     expect(namesForPass(['wcag-aa'])).toBe('WCAG AA only');
     expect(namesForPass(['wcag-aa', 'cvd'])).toBe('WCAG AA and colour vision');
     expect(namesForPass(['wcag-aa', 'apca', 'cvd'])).toBe('WCAG AA, APCA and colour vision');
-    expect(groupAllPass(['cvd'])).toBe('all pass colour vision');
+    expect(groupAllPass(['cvd'])).toBe('all pass colour vision only');
     expect(groupAllPass(['wcag-aa', 'wcag-aaa'])).toBe('all pass WCAG AA and WCAG AAA');
   });
   it('summary text for the live region', () => {
@@ -107,7 +107,7 @@ describe('reduced runs count only the checks that were run', () => {
     expect(resultDetail(report)).toBe('Passes: WCAG AA only. (1 colour combination)');
     expect(report.detail).not.toMatch(/range/);
     expect(overallLine(report)).toContain('all pass WCAG AA');
-    expect(wcagLine(report)).toBe('WCAG contrast, 1 colour combination, all pass WCAG AA only'.replace(' only', ''));
+    expect(wcagLine(report)).toBe('WCAG contrast, 1 colour combination, all pass WCAG AA only');
   });
   it('AA off, AAA on: AAA decides the verdict', () => {
     const report = greyReport(['wcag-aaa']);

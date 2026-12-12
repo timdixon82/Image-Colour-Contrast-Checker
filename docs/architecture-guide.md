@@ -38,9 +38,10 @@ src/
   ui/              App-specific DOM components
     dropzone.js    Drag-drop and file-picker
     progress.js    Queue row progress badges
+    settings.js    Step 2: pixel density selectors and "Set all to"; also the per-card selector
     report-view.js DOM report renderer (summary table + image cards)
     check-options.js  The "Advanced options" control: which of the six checks run
-    batch-end.js   End of a batch and reset: sections, failed images, focus, announcement
+    batch-end.js   Which step shows, failed images, focus on the step heading, announcement
 
   preloader.js     Model download progress (app-level, not shareable)
   main.js          Orchestration only — wires modules together, no logic
@@ -110,7 +111,7 @@ AnalysedEntry   { id, filename, report, screenshotScale, previewDataUrl,
 
 ```
 File/Blob
-  └─ core/image.js         decodeAndResize()        → { bitmap, scale }
+  └─ core/image.js         decodeAndResize()        → { bitmap, scale }   (step 1)
   └─ core/image.js         bitmapToImageData()      → { canvas, imageData }
 
 ImageBitmap URL
@@ -130,6 +131,14 @@ AnalysedEntry[]
 ```
 
 The orchestrator is `main.js`. It runs this pipeline for each file and calls the renderers.
+
+### The three steps
+
+One page, one step shown at a time (`ui/batch-end.js`). Focus goes to the step's heading after a button press.
+
+1. Choose images (`#landing`). Files are decoded and the pixel density guessed as they are added (`prepare()` in `main.js`). OCR does not run yet. A dropped file that is not an image is named in `#file-alert`. A drop on the results step adds nothing and says so.
+2. Settings (`#settings`): pixel density per image, checks to run, "Check images" and "Back" (files are kept). OCR and analysis run here. The controls are locked while they run.
+3. Results (`#results`).
 
 ## Rules for editing this codebase
 
@@ -182,7 +191,7 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
   only (within the project).
 - `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional — it means the export modules can run after rendering without re-drawing anything.
 - The summary table is Image, WCAG AA, WCAG AAA, Advanced checks. Each card shows
-  the preview, result line, scale control, "Colour combinations" table and then the
+  the preview, result line, pixel density control, "Colour combinations" table and then the
   colour-blindness pictures in a closed `details`. The pair table has five columns:
   colours (row header and expand button), text and size, and the three results.
   The row order is fixed per analysis (`entry.pairOrder`), so a size change never
@@ -196,11 +205,11 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 - `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" rows.
 - Image-level results (WCAG AA, WCAG AAA, Advanced checks) come from `imageBadges()` in `export/checks.js`, used by the screen and both exports. Export summary tables have one column for each group that was run.
 - Every export opens with `reportScope()` (in `export/checks.js`): the scope sentence ("This report checks the image for WCAG AA and APCA only." or "...for all six checks."). On a run with fewer than six checks, no Pass appears without the checks it covers: `badgeWord()` gives "Pass: WCAG AA only" or "Pass: WCAG AA and colour vision", `resultDetail()` gives "Passes: X. Needs review: Y.", and `wcagLine()`/`advancedLine()` end "all pass WCAG AA". All the wording is in `export/strings.js` (`CHECK_OPTIONS`, `scopeSentence`, `passNote`, `groupAllPass`, and the control's copy).
-- `ui/check-options.js` builds the control (a closed native `details`, a fieldset of six checkboxes, a polite status line, an alert line, and Select all). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and refuses to start when none is on (`canStart` and `onBlocked` in `ui/dropzone.js`).
+- `ui/check-options.js` builds the control (a closed native `details`, a fieldset of six checkboxes, a polite status line, an alert line, and Select all). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and "Check images" refuses to start when none is on.
 - The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on, or Select all, removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
 
 ### Manual text size
-- Each pair's row has a native select ("Large: 24 px or more", "Small: under 24 px", preselected to the detected size). A status shows, and is linked by `aria-describedby`, only when the user has overridden it. The OCR note (`SIZE_NOTE`) is shown once above each table. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a screenshot scale change when the pair is still there. Nothing is stored or uploaded.
+- Each pair's row has a native select ("Large: 24 px or more", "Small: under 24 px", preselected to the detected size). A status shows, and is linked by `aria-describedby`, only when the user has overridden it. The OCR note (`SIZE_NOTE`) is shown once above each table. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a pixel density change when the pair is still there. Nothing is stored or uploaded.
 
 ### main.js
 - Orchestration only. No business logic, no WCAG math, no canvas drawing.
@@ -264,7 +273,7 @@ Other requirements already in place:
 - Minimum 44 px touch targets on interactive elements (`min-height: 44px`)
 - `scope="col"` on all `<th>` elements
 - `table-scroll` wrapper on all tables (horizontal scroll on narrow viewports)
-- `aria-live` on the model-download status and the processing queue
+- `aria-live` on the model-download status. Processing progress is announced one image at a time in `#app-status`; the queue list itself is not a live region, so it is not re-read in full
 
 Do not remove or weaken any of these.
 

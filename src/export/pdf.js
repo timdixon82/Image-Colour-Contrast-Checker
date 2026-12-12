@@ -35,7 +35,7 @@ import {
   webaimCheckerUrl,
   VESTIBULAR_CHECKER_FULL_LABEL,
   checkInfoUrl,
-  screenshotScaleLine,
+  densityLine,
   sizeLine,
 } from './strings.js';
 
@@ -352,7 +352,7 @@ async function buildDocument(entries, timestamp) {
     ]);
 
     if (entry.report.hasText) {
-      addParagraph(doc, screenshotScaleLine(entry.screenshotScale), { fontSize: 10, fillColor: '#2B3138' });
+      addParagraph(doc, densityLine(entry.screenshotScale), { fontSize: 10, fillColor: '#2B3138' });
     }
 
     // CVD simulations — 2-column grid matching the reference layout
