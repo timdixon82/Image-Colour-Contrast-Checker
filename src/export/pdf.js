@@ -112,6 +112,8 @@ async function loadFonts() {
 // Available page width for A4 with 40 pt left/right margins
 const PAGE_W = 515;
 const RESULT_COL_W = 90;
+// Summary table words: file names and results alike, above the 10 pt body text.
+const SUMMARY_SIZE = 11;
 // Colours, text and size, then the three results: adds up to PAGE_W.
 const PAIR_COL_W = [105, 170, 80, 80, 80];
 
@@ -133,7 +135,7 @@ function pillCell(status, label = statusWord(status)) {
     neutral: { backgroundColor: '#E7EAED', color: '#444B55' },
   };
   const c = colours[statusStyle(status)] || colours.neutral;
-  return { text: label, ...c, font: { size: 8 }, padding: [6, 2, 6, 2] };
+  return { text: label, ...c, font: { size: SUMMARY_SIZE }, padding: [6, 2, 6, 2] };
 }
 
 /**
@@ -199,7 +201,7 @@ export function summaryTable(entries) {
     data: [
       SUMMARY_COLUMNS.map(head),
       ...entries.map((e) => [
-        { text: e.filename },
+        { text: e.filename, font: { size: SUMMARY_SIZE } },
         ...resultCells(e.report).map((c) => pillCell(c.status ?? 'NO_TEXT', resultText(c))),
       ]),
     ],

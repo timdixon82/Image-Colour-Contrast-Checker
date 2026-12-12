@@ -76,6 +76,15 @@ export function makeClip(sourceCanvas, bboxes, padding = CLIP_PADDING, outline =
 }
 
 /**
+ * The start of a long line of text, four times as wide as it is tall, so a small
+ * crop of it stays readable instead of shrinking to a few pixels high.
+ *
+ * @param {import('../core/schema.js').BBox} box
+ * @returns {import('../core/schema.js').BBox}
+ */
+export const lineStart = (box) => ({ ...box, w: Math.min(box.w, box.h * 4) });
+
+/**
  * Downscale the source canvas to a maximum width, preserving aspect ratio.
  * Used for the on-screen preview and the image in PDF/Markdown reports.
  *

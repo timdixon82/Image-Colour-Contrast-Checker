@@ -5,7 +5,7 @@
  * @module ui/report-view
  */
 
-import { makeSwatch, makeClip, makePreview, makeThumb, makeCbSim } from '../render/canvas.js';
+import { makeSwatch, makeClip, makePreview, makeThumb, makeCbSim, lineStart } from '../render/canvas.js';
 import {
   THRESHOLDS_FOOTER, DISCLAIMER_TEXT, CVD_TYPES,
   vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL, checkerLinkName,
@@ -403,7 +403,7 @@ function renderContrastResults(card, entry, onPairSize, openRows = []) {
     const twin   = pairs.some((q) => q !== p && q.fgHex === p.fgHex && q.bgHex === p.bgHex);
     const swatch = makeSwatch(p.fgHex, p.bgHex);
     const clip   = makeClip(sourceCanvas, p.bboxes);
-    const crop   = makeClip(sourceCanvas, p.bboxes.slice(0, 1), 4, false);
+    const crop   = makeClip(sourceCanvas, p.bboxes.slice(0, 1).map(lineStart), 4, false);
     entry.pairAssets.push({ pair: p, swatchDataUrl: swatch.dataUrl, clipDataUrl: clip.dataUrl });
 
     const detailId = `detail-${id}-${i}`;

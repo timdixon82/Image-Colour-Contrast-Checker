@@ -41,7 +41,12 @@ export const densityChanged = (filename, scale, summary) =>
   `Pixel density for ${filename} is now ${scale}x. Results updated. ${summary}`;
 
 /** The step flow: choosing files, and the progress of each image. */
-export const chosenFiles = (names) => `${names.length} ${names.length === 1 ? 'image' : 'images'} chosen: ${names.join(', ')}`;
+export const chosenCount = (n) => `${n} ${n === 1 ? 'image' : 'images'} chosen`;
+export const REMOVE_LABEL = 'Remove';
+/** Spoken after "Remove"; the number keeps two files with one name apart. */
+export const removeSuffix = (filename, number) => ` ${filename}${number ? `, number ${number}` : ''}`;
+export const fileRemoved = (filename, left) =>
+  `${filename} removed. ${left} ${left === 1 ? 'image' : 'images'} left.`;
 export const notImages = (names) => (names.length === 1
   ? `${names[0]} is not an image, so it was not added.`
   : `${joinWords(names)} are not images, so they were not added.`);
@@ -55,7 +60,7 @@ export const SIZE_CHOICES = [
   { value: 'small',    label: 'Small: under 24 px' }
 ];
 /** Shown once above each table of colour pairs; reports leave out the advice on the control. */
-const SIZE_DETECTED = 'Text size is detected by OCR (text recognition) and may be wrong.';
+export const SIZE_DETECTED = 'Text size is detected by OCR (text recognition) and may be wrong.';
 const SIZE_MEANS    = 'Large means 24 px or more, or 18.66 px or more if bold.';
 export const SIZE_NOTE =
   `${SIZE_DETECTED} Your choice applies to every text item in that colour pair. `
@@ -77,7 +82,7 @@ export const sizeFlippedNote = (level) =>
   ` This ${level} pass depends on the text size you set; it fails at the detected size.`;
 export const sizeChanged = (p, summary, depends = false) =>
   `Text size for ${p.fgHex} on ${p.bgHex} is now ${sizeWord(effectiveLarge(p))} text. ${sizeStatus(p)}. Results updated. ${summary}`
-  + (depends ? `. ${DEPENDS_ON_SIZE}.` : '');
+  + (depends && !summary.includes(DEPENDS_ON_SIZE) ? `. ${DEPENDS_ON_SIZE}.` : '');
 
 /** Headings, columns and cells of the results screen. */
 export const REPORT_TITLE = 'Image Colour Contrast Audit';

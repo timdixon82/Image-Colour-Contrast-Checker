@@ -8,7 +8,7 @@
 import { makeThumb } from '../render/canvas.js';
 import {
   DENSITY_LABEL, DENSITY_OPTIONS, DENSITY_GUESS_SUFFIX, DENSITY_SET_ALL_LABEL,
-  DENSITY_SET_ALL_PROMPT, densityLabelSuffix, failedItem
+  DENSITY_SET_ALL_PROMPT, densityLabelSuffix, failedItem, REMOVE_LABEL, removeSuffix
 } from '../export/strings.js';
 
 /** A native select with its visible label. */
@@ -48,13 +48,29 @@ export function densityControl(entry, helpId, onChange) {
   return wrap;
 }
 
+/** The button that takes one chosen file out before it is checked. */
+export function removeButton(entry, entries, onRemove) {
+  const button = document.createElement('button');
+  button.type        = 'button';
+  button.className   = 'button remove-file';
+  button.textContent = REMOVE_LABEL;
+  const name = document.createElement('span');
+  name.className   = 'sr-only';
+  const twin = entries.filter((e) => e.filename === entry.filename).length > 1;
+  name.textContent = removeSuffix(entry.filename, twin ? entries.indexOf(entry) + 1 : 0);
+  button.append(name);
+  button.addEventListener('click', () => onRemove(entry));
+  return button;
+}
+
 /**
  * @param {HTMLElement} listEl
  * @param {Object[]} entries  each with `sourceCanvas`, or `error` when unreadable
  * @param {string} helpId
  * @param {(scale: number) => void} onSetAll  called after "Set all to" is applied
+ * @param {(entry: Object) => void} onRemove
  */
-export function renderSettings(listEl, entries, helpId, onSetAll) {
+export function renderSettings(listEl, entries, helpId, onSetAll, onRemove) {
   listEl.replaceChildren();
   const readable = entries.filter((e) => e.sourceCanvas);
 
@@ -96,6 +112,7 @@ export function renderSettings(listEl, entries, helpId, onSetAll) {
       body.append(name, densityControl(entry, helpId, (scale) => { entry.screenshotScale = scale; }));
       item.append(thumb, body);
     }
+    item.append(removeButton(entry, entries, onRemove));
     listEl.append(item);
   }
 }

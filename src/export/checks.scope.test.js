@@ -78,7 +78,7 @@ describe('default is unchanged', () => {
     const report = greyReport();
     expect(report.checks).toEqual(CHECK_IDS);
     expect(report.verdict).toBe('FAIL');
-    expect(report.detail).toMatch(/fail WCAG 2.2 AA/);
+    expect(report.detail).toMatch(/fails WCAG 2.2 AA/);
     expect(resultDetail(report)).toBe(report.detail);
     expect(imageBadges(report).map(badgeWord).slice(0, 2)).toEqual(['Fail', 'Fail']);
     expect(wcagLine(report)).toMatch(/^WCAG contrast/);
@@ -104,10 +104,10 @@ describe('reduced runs count only the checks that were run', () => {
     setPairSize(report, pair, 'large', 1); // 3.54:1 now passes AA
     expect(report.verdict).toBe('PASS');
     expect(imageBadges(report).map(badgeWord)).toEqual(['Pass: WCAG AA only']);
-    expect(resultDetail(report)).toBe('Passes: WCAG AA only. (1 colour combination)');
+    expect(resultDetail(report)).toBe('Passes: WCAG AA only. (1 colour combination). Depends on your text size.');
     expect(report.detail).not.toMatch(/range/);
     expect(overallLine(report)).toContain('all pass WCAG AA');
-    expect(wcagLine(report)).toBe('WCAG contrast, 1 colour combination, all pass WCAG AA only');
+    expect(wcagLine(report)).toBe('WCAG contrast, 1 colour combination, all pass WCAG AA only. Depends on your text size');
   });
   it('AA off, AAA on: AAA decides the verdict', () => {
     const report = greyReport(['wcag-aaa']);
@@ -194,7 +194,7 @@ describe('separate results in exports', () => {
     const md = buildMarkdown(e, 'now');
     expect(md).toContain('| Image | WCAG AA | WCAG AAA | Advanced checks |');
     expect(md).toContain('**Result:** WCAG AA: **Pass** · WCAG AAA: **Fail** · Advanced checks:');
-    expect(md).toContain('colour combination(s) pass WCAG 2.2 AA (range');
+    expect(md).toContain('colour combination passes WCAG 2.2 AA (range');
   });
   it('reduced run: only the groups that ran, and a pass names its checks', () => {
     const e = [entryFor(g727272(['wcag-aa', 'apca']))];

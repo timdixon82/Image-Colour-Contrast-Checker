@@ -28,6 +28,8 @@ function el(parent = null) {
     append(...kids) { for (const k of kids) { k.parent = node; node.children.push(k); } },
     replaceChildren() { node.children = []; },
     querySelector: () => node.children[0],
+    addEventListener(type, fn) { node[`on${type}`] = fn; },
+    setAttribute() {},
     focus() {
       for (let n = node; n; n = n.parent) if (n.hidden) return;
       active = node;
@@ -46,7 +48,7 @@ beforeEach(() => {
   els = {
     landing, settings, processing: el(settings), results, actionBar: el(),
     header: el(results), failures: el(results), status: el(),
-    chosen: el(landing), chosenList: el(landing), startHeading: el(landing), settingsHeading: el(settings)
+    chosen: el(landing), chosenCount: el(landing), chosenList: el(landing), startHeading: el(landing), settingsHeading: el(settings)
   };
   heading = el();
   els.header.append(heading);
@@ -111,11 +113,17 @@ describe('focus', () => {
     expect(active).toBe(els.startHeading);
     expect(els.status.textContent).toBe('');
   });
-  it('lists the files kept when going back', () => {
+  it('lists the files kept when going back, each with a named Remove button', () => {
+    const removed = [];
     showSettings(els);
-    showStart(els, ['a.png', 'b.png']);
+    showStart(els, [{ filename: 'a.png' }, { filename: 'b.png' }, { filename: 'a.png' }], (e) => removed.push(e.filename));
     expect(els.chosen.hidden).toBe(false);
-    expect(els.chosenList.textContent).toBe('2 images chosen: a.png, b.png');
+    expect(els.chosenCount.textContent).toBe('3 images chosen');
+    const buttons = els.chosenList.children.map((li) => li.children[1]);
+    expect(buttons.map((b) => b.textContent + b.children[0].textContent))
+      .toEqual(['Remove a.png, number 1', 'Remove b.png', 'Remove a.png, number 3']);
+    buttons[1].onclick();
+    expect(removed).toEqual(['b.png']);
   });
 });
 

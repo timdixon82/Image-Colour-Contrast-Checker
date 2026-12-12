@@ -173,19 +173,22 @@ function summariseReport(colourPairs, on) {
   const verdict  = failures.length ? 'FAIL' : 'PASS';
   const minCr    = Math.min(...colourPairs.map((p) => p.contrast));
   const maxCr    = Math.max(...colourPairs.map((p) => p.contrast));
+  const n       = colourPairs.length;
+  const combos  = `colour combination${n === 1 ? '' : 's'}`;
+  const failWord = failures.length === 1 ? 'fails' : 'fail';
   let detail;
   if (on.length < CHECK_IDS.length) {
     // Reduced run: no pass claim here. export/checks.js resultDetail() names the checks.
     detail = failures.length
-      ? `${failures.length}/${colourPairs.length} colour combination(s) fail`
-      : `${colourPairs.length} colour combination(s), none fail`;
+      ? `${failures.length} of ${n} ${combos} ${failWord}`
+      : `${n} ${combos}, none fail`;
   } else if (failures.length) {
     const worst = failures[0];
-    detail = `${failures.length}/${colourPairs.length} colour combination(s) fail WCAG 2.2 AA — `
+    detail = `${failures.length} of ${n} ${combos} ${failWord} WCAG 2.2 AA — `
            + `worst: ${worst.fgHex} on ${worst.bgHex} `
            + `at ${worst.contrast.toFixed(1)}:1 (required ${worst.required}:1)`;
   } else {
-    detail = `All ${colourPairs.length} colour combination(s) pass WCAG 2.2 AA `
+    detail = `${n === 1 ? 'The 1 colour combination passes' : `All ${n} ${combos} pass`} WCAG 2.2 AA `
            + `(range ${minCr.toFixed(1)}–${maxCr.toFixed(1)}:1)`;
   }
   return { verdict, flag: verdict === 'FAIL', detail };

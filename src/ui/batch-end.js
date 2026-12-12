@@ -8,7 +8,8 @@
  */
 
 import { batchSummary } from '../export/checks.js';
-import { failedHeading, failedItem, chosenFiles } from '../export/strings.js';
+import { failedHeading, failedItem, chosenCount } from '../export/strings.js';
+import { removeButton } from './settings.js';
 
 /** Lists each image that could not be checked, with its reason. */
 function renderFailures(el, failed) {
@@ -42,7 +43,7 @@ function showStep(els, step) {
 
 /**
  * @param {Object} els  landing, settings, processing, results, actionBar, header, failures,
- *   status, chosen, chosenList, startHeading, settingsHeading
+ *   status, chosen, chosenCount, chosenList, startHeading, settingsHeading
  * @param {Array<{ filename: string, report?: Object, error?: string }>} entries
  */
 export function showBatchEnd(els, entries) {
@@ -69,12 +70,25 @@ export function showSettings(els) {
   focusHeading(els.settingsHeading);
 }
 
+/** The files kept on step 1, each with its own Remove button. */
+export function renderChosen(els, entries, onRemove) {
+  els.chosen.hidden = !entries.length;
+  els.chosenCount.textContent = entries.length ? chosenCount(entries.length) : '';
+  els.chosenList.replaceChildren();
+  for (const entry of entries) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = entry.filename;
+    li.append(name, removeButton(entry, entries, onRemove));
+    els.chosenList.append(li);
+  }
+}
+
 /** Step 1. Chosen files are kept, listed, and offer a way back to settings. */
-export function showStart(els, names = []) {
+export function showStart(els, entries = [], onRemove) {
   renderFailures(els.failures, []);
   showStep(els, 'start');
-  els.chosen.hidden = !names.length;
-  els.chosenList.textContent = names.length ? chosenFiles(names) : '';
+  renderChosen(els, entries, onRemove);
   els.status.textContent = '';
   focusHeading(els.startHeading);
 }

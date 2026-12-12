@@ -521,6 +521,9 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
 .chosen { text-align: center; overflow-wrap: anywhere; max-width: 100%; }
 .chosen p { margin: 0 0 var(--space-3); }
+.chosen ul { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.chosen li { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
+.remove-file { min-width: var(--hit); }
 .file-alert { margin: 0 0 var(--space-3); font-weight: var(--weight-bold); color: var(--fail); overflow-wrap: anywhere; }
 .file-alert:empty { display: none; }
 
@@ -747,6 +750,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 }
 
 .table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* Leaves room for the focus ring when a focused control is scrolled into view. */
+.table-scroll :focus-visible { scroll-margin-inline: 8px; }
 
 .summary-table, .results-table {
   width: 100%;

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { vestibularCheckerUrl, sizeLine, SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES,
   pairButtonName, sizeControlLabel, checkerLinkName, webaimCheckerUrl,
-  notImages, chosenFiles, densityLine, DENSITY_HELP } from './strings.js';
+  notImages, chosenCount, fileRemoved, removeSuffix, densityLine, DENSITY_HELP } from './strings.js';
 import { pairChecks } from './checks.js';
 
 describe('vestibularCheckerUrl', () => {
@@ -67,7 +67,9 @@ describe('step flow wording', () => {
     expect(notImages(['a.txt', 'b.pdf'])).toBe('a.txt and b.pdf are not images, so they were not added.');
   });
   it('lists the files kept', () => {
-    expect(chosenFiles(['a.png'])).toBe('1 image chosen: a.png');
+    expect(chosenCount(1)).toBe('1 image chosen');
+    expect(fileRemoved('a.png', 1)).toBe('a.png removed. 1 image left.');
+    expect(removeSuffix('a.png', 2)).toBe(' a.png, number 2');
   });
   it('tells the reader to check pixel density for print images', () => {
     expect(DENSITY_HELP).toContain('For print images');

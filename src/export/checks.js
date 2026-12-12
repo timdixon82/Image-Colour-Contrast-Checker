@@ -10,9 +10,11 @@
  */
 
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
+import { thresholdsFor } from '../core/contrast.js';
 import {
   sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
-  aaaFailBits, batchAnnouncement, shortfall, RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT
+  aaaFailBits, batchAnnouncement, shortfall, RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT,
+  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -38,7 +40,8 @@ export function reportScope(entries) {
  * a reduced one names the checks that were run and never reads as a full pass.
  */
 export function resultDetail(report) {
-  if (!isReduced(report) || !report.hasText) return report.detail;
+  if (!report.hasText) return report.detail;
+  if (!isReduced(report)) return report.flag ? report.detail : withSizeCaveat(report.detail, report, ['wcag-aa']);
   const ids  = reportChecks(report);
   const n    = report.colourPairs.length;
   const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
@@ -49,8 +52,37 @@ export function resultDetail(report) {
     return `${bad} of ${n} ${pairsWord} ${bad === 1 ? 'fails' : 'fail'} at least one check. ${shortfall(failed, review)}.`;
   }
   // The verdict is decided by AA, so a run check can still be short of a pass: name it.
-  return `${splitWithScope(passed, failed, review)} (${n} ${pairsWord})`;
+  return withSizeCaveat(`${splitWithScope(passed, failed, review)} (${n} ${pairsWord})`, report, passed);
 }
+
+/** The pair flag saying a check passes only because of the size set by hand. */
+const SIZE_FLAGS = { 'wcag-aa': 'sizeFlipAa', 'wcag-aaa': 'sizeFlipAaa', cvd: 'sizeFlipCvd', cognitive: 'sizeFlipCognitive' };
+
+const reliesOnSetSize = (report, ids) =>
+  report.colourPairs.some((p) => ids.some((id) => p[SIZE_FLAGS[id]]));
+
+/** Whether a check passes this pair only because OCR detected the text as large. */
+function reliesOnDetectedSize(p, id) {
+  if (!p.detectedLarge || isOverridden(p)) return false;
+  const small = thresholdsFor(0);
+  if (id === 'wcag-aa' || id === 'cognitive') return p.pass && p.contrast < small.required;
+  if (id === 'wcag-aaa') return p.passAaa && p.contrast < small.requiredAaa;
+  return id === 'cvd' && cvdStatus(p) === 'PASS' && Object.values(p.cvd).some((c) => c.contrast < small.required);
+}
+
+/** A sentence that claims a pass, followed by the screen's text size warnings that apply. */
+function withSizeCaveat(sentence, report, passed) {
+  const caveats = [];
+  if (reliesOnSetSize(report, passed)) caveats.push(`${DEPENDS_ON_SIZE}.`);
+  if (report.colourPairs.some((p) => passed.some((id) => reliesOnDetectedSize(p, id)))) caveats.push(SIZE_DETECTED);
+  return caveats.length ? [`${sentence.replace(/\.$/, '')}.`, ...caveats].join(' ') : sentence;
+}
+
+/**
+ * The warning on an "all pass" group line. A detected size needs none here: the
+ * size note that says so sits with these lines.
+ */
+const lineCaveat = (report, ids) => (reliesOnSetSize(report, ids) ? `. ${DEPENDS_ON_SIZE}` : '');
 
 /** One check's status for one pair, as pairChecks() reports it. */
 const checkStatus = (p, id) => pairChecks(p, [id])[0].status;
@@ -204,8 +236,10 @@ export function wcagLine(report) {
   const bits  = [`${n} colour combination${n === 1 ? '' : 's'}`];
   if (warns) bits.push(...aaaFailBits(fails, warns));
   else if (fails) bits.push(`${fails} fail`);
-  if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => id.startsWith('wcag'))) : 'all pass');
-  return reduced ? `WCAG contrast, ${bits.join(', ')}` : `WCAG contrast — ${bits.join(' · ')}`;
+  const wcagOn = on.filter((id) => id.startsWith('wcag'));
+  if (!fails && !warns) bits.push(reduced ? groupAllPass(wcagOn) : 'all pass');
+  const line = reduced ? `WCAG contrast, ${bits.join(', ')}` : `WCAG contrast — ${bits.join(' · ')}`;
+  return line + (!fails && !warns ? lineCaveat(report, wcagOn) : '');
 }
 
 /**
@@ -227,8 +261,10 @@ export function advancedLine(report) {
   if (fails) bits.push(`${fails} fail`);
   if (warns) bits.push(`${warns} ${warns === 1 ? 'needs' : 'need'} review`);
   const reduced = on.length < CHECK_IDS.length;
-  if (!fails && !warns) bits.push(reduced ? groupAllPass(on.filter((id) => ADVANCED_IDS.includes(id))) : 'all pass');
-  return reduced ? `Advanced checks, ${bits.join(', ')}` : `Advanced checks — ${bits.join(' · ')}`;
+  const advancedOn = on.filter((id) => ADVANCED_IDS.includes(id));
+  if (!fails && !warns) bits.push(reduced ? groupAllPass(advancedOn) : 'all pass');
+  const line = reduced ? `Advanced checks, ${bits.join(', ')}` : `Advanced checks — ${bits.join(' · ')}`;
+  return line + (!fails && !warns ? lineCaveat(report, advancedOn) : '');
 }
 
 const ADVANCED_IDS = ['apca', 'cvd', 'vestibular', 'cognitive'];

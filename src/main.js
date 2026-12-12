@@ -14,7 +14,7 @@ import {
   renderThresholdsFooter,
   summaryItemFromEntry
 } from './ui/report-view.js';
-import { showBatchEnd, showSettings, showStart } from './ui/batch-end.js';
+import { showBatchEnd, showSettings, showStart, renderChosen } from './ui/batch-end.js';
 import { renderSettings }             from './ui/settings.js';
 import { decodeAndResize, bitmapToImageData } from './core/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
@@ -22,7 +22,7 @@ import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
 import { guessScreenshotScale }       from './core/screenshot-scale.js';
 import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
-  DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS
+  DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved
 }                                     from './export/strings.js';
 import { wcagLine, advancedLine, overallLine, reportScope, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
@@ -67,6 +67,7 @@ const batchEls = {
   landing, settings: settingsEl, processing, results, actionBar,
   header: headerEl, failures: failuresEl, status: appStatusEl,
   chosen:          document.getElementById('chosen'),
+  chosenCount:     document.getElementById('chosen-count'),
   chosenList:      document.getElementById('chosen-list'),
   startHeading:    document.getElementById('start-heading'),
   settingsHeading: document.getElementById('settings-heading')
@@ -113,7 +114,7 @@ function uuid() {
 // Step 1 to step 2: read each image so its pixel density can be set before any verdict.
 async function addFiles(files) {
   if (state.busy) { appStatusEl.textContent = DROP_WHILE_BUSY; return; }
-  if (!results.hidden) { appStatusEl.textContent = DROP_ON_RESULTS; return; }
+  if (!results.hidden) { showAlert(DROP_ON_RESULTS); return; }
   state.busy = true;
   for (const file of files) {
     const entry = { id: uuid(), file, filename: file.name };
@@ -142,12 +143,46 @@ async function prepare(entry) {
 }
 
 const allEntries = () => state.queue.map((id) => state.entries.get(id));
-const fileNames  = () => allEntries().map((e) => e.filename);
+
+// A role="alert" line, so it is seen and announced. Cleared first to repeat it.
+function showAlert(message) {
+  fileAlertEl.textContent = '';
+  fileAlertEl.textContent = message;
+  if (message) fileAlertEl.scrollIntoView({ block: 'nearest' });
+}
+
+function drawSettings() {
+  renderSettings(densityListEl, allEntries(), 'density-help-settings',
+    (scale) => { appStatusEl.textContent = densitySetAll(scale); }, removeFile);
+}
 
 function openSettings() {
-  renderSettings(densityListEl, allEntries(), 'density-help-settings',
-    (scale) => { appStatusEl.textContent = densitySetAll(scale); });
+  drawSettings();
   showSettings(batchEls);
+}
+
+// Takes a file out before checking; focus moves to the next Remove button.
+function removeFile(entry) {
+  if (state.busy) return;
+  const at = state.queue.indexOf(entry.id);
+  state.queue.splice(at, 1);
+  state.entries.delete(entry.id);
+  const left = state.queue.length;
+  if (!left) {
+    showStart(batchEls);
+    chooseBtn.focus();
+  } else {
+    const onSettings = !settingsEl.hidden;
+    if (onSettings) {
+      processing.hidden = true;
+      drawSettings();
+    } else {
+      renderChosen(batchEls, allEntries(), removeFile);
+    }
+    const list = onSettings ? densityListEl : batchEls.chosenList;
+    list.querySelectorAll('.remove-file')[Math.min(at, left - 1)].focus();
+  }
+  appStatusEl.textContent = fileRemoved(entry.filename, left);
 }
 
 // Locked while images are checked, so no setting can differ from the verdicts shown.
@@ -336,12 +371,20 @@ resetBtn.addEventListener('click', () => {
 checkBtn.addEventListener('click', checkImages);
 continueBtn.addEventListener('click', openSettings);
 backBtn.addEventListener('click', () => {
-  if (!state.busy) showStart(batchEls, fileNames());
+  if (!state.busy) showStart(batchEls, allEntries(), removeFile);
 });
 
 function stamp() {
   return new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
 }
+
+// Inside a sideways-scrolling table, keyboard focus can sit half out of view at
+// narrow widths: bring the whole control into view (WCAG 2.4.11 and 2.4.12).
+results.addEventListener('focusin', ({ target }) => {
+  if (target.matches(':focus-visible') && target.closest('.table-scroll')) {
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+});
 
 // ── Footer ────────────────────────────────────────────────────────────────────
 const footerEl  = document.getElementById('app-footer');
@@ -407,9 +450,5 @@ preloadModels(({ pct, label, fileIndex, fileCount, done }) => {
 
 initDropzone({
   dropzoneEl, inputEl, chooseBtn, onFiles: addFiles,
-  // Cleared first, so the same message is announced again.
-  onRejected: (names) => {
-    fileAlertEl.textContent = '';
-    if (names.length) fileAlertEl.textContent = notImages(names);
-  }
+  onRejected: (names) => showAlert(names.length ? notImages(names) : '')
 });
