@@ -33,7 +33,7 @@ describe('pass claims and text size', () => {
     expect(wcagLine(r)).not.toContain('all pass'); // AAA still fails
     expect(markdown(r)).toContain(resultDetail(r));
     const reduced = setLarge(['wcag-aa']);
-    expect(resultDetail(reduced)).toContain(`Passes: WCAG AA only. (1 colour combination). ${DEPENDS_ON_SIZE}.`);
+    expect(resultDetail(reduced)).toContain(`1 colour combination checked. Passes: WCAG AA only. ${DEPENDS_ON_SIZE}.`);
     expect(wcagLine(reduced)).toContain(`all pass WCAG AA only. ${DEPENDS_ON_SIZE}`);
     expect(markdown(reduced)).toContain(wcagLine(reduced));
     expect(sizeChanged(reduced.colourPairs[0], wcagLine(reduced), true).split(DEPENDS_ON_SIZE)).toHaveLength(2);

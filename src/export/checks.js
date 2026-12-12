@@ -52,7 +52,7 @@ export function resultDetail(report) {
     return `${bad} of ${n} ${pairsWord} ${bad === 1 ? 'fails' : 'fail'} at least one check. ${shortfall(failed, review)}.`;
   }
   // The verdict is decided by AA, so a run check can still be short of a pass: name it.
-  return withSizeCaveat(`${splitWithScope(passed, failed, review)} (${n} ${pairsWord})`, report, passed);
+  return withSizeCaveat(`${n} ${pairsWord} checked. ${splitWithScope(passed, failed, review)}`, report, passed);
 }
 
 /** The pair flag saying a check passes only because of the size set by hand. */

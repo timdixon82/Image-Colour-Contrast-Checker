@@ -104,7 +104,7 @@ describe('reduced runs count only the checks that were run', () => {
     setPairSize(report, pair, 'large', 1); // 3.54:1 now passes AA
     expect(report.verdict).toBe('PASS');
     expect(imageBadges(report).map(badgeWord)).toEqual(['Pass: WCAG AA only']);
-    expect(resultDetail(report)).toBe('Passes: WCAG AA only. (1 colour combination). Depends on your text size.');
+    expect(resultDetail(report)).toBe('1 colour combination checked. Passes: WCAG AA only. Depends on your text size.');
     expect(report.detail).not.toMatch(/range/);
     expect(overallLine(report)).toContain('all pass WCAG AA');
     expect(wcagLine(report)).toBe('WCAG contrast, 1 colour combination, all pass WCAG AA only. Depends on your text size');
@@ -132,7 +132,7 @@ describe('reduced run wording: pass is never overclaimed', () => {
     expect(report.colourPairs[0].pass).toBe(true);
     expect(report.colourPairs[0].passAaa).toBe(false);
     expect(imageBadges(report).map(badgeWord)).toEqual(['Pass: WCAG AA only', 'Fail']);
-    expect(resultDetail(report)).toBe('Passes: WCAG AA only. Fail: WCAG AAA. (1 colour combination)');
+    expect(resultDetail(report)).toBe('1 colour combination checked. Passes: WCAG AA only. Fail: WCAG AAA.');
   });
   it('every pair badge in Markdown names its checks on a pass', async () => {
     const report = g727272(['wcag-aa']);

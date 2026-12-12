@@ -25,7 +25,7 @@ export const DISCLAIMER_TEXT =
 export const DENSITY_OPTIONS = [
   { value: 1, label: '1x: standard screen' },
   { value: 2, label: '2x: Mac or high resolution' },
-  { value: 3, label: '3x: recent phone' }
+  { value: 3, label: '3x: recent phone or print page' }
 ];
 export const DENSITY_LABEL = 'Pixel density';
 export const densityLabelSuffix = (filename) => ` for ${filename}`;
