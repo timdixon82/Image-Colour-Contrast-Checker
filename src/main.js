@@ -280,8 +280,6 @@ resetBtn.addEventListener('click', () => {
   thresholdsEl.innerHTML = '';
   headerEl.innerHTML   = '';
   queueEl.innerHTML    = '';
-  failuresEl.replaceChildren();
-  failuresEl.hidden    = true;
   showLanding(batchEls, chooseBtn);
 });
 

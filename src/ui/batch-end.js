@@ -56,6 +56,7 @@ export function showBatchEnd(els, entries) {
 
 /** Back to the start, with focus on the "Choose files" button once it is visible. */
 export function showLanding(els, chooseBtn) {
+  renderFailures(els.failures, []);
   els.results.hidden    = true;
   els.processing.hidden = true;
   els.actionBar.hidden  = true;

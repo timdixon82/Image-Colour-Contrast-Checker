@@ -12,7 +12,7 @@
 import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
   sizeFlippedNote, scopeSentence, splitWithScope, checkNames, passNote, groupAllPass,
-  aaaFailBits, batchAnnouncement
+  aaaFailBits, batchAnnouncement, shortfall
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -43,9 +43,12 @@ export function resultDetail(report) {
   const n    = report.colourPairs.length;
   const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
   const pairsWord = `colour combination${n === 1 ? '' : 's'}`;
-  if (fail) return `${fail} of ${n} ${pairsWord} ${fail === 1 ? 'fails' : 'fail'} the checks that were run: ${checkNames(ids)}`;
-  // The verdict is decided by AA, so a run check can still be short of a pass: name it.
   const { passed, failed, review } = passSplit(report);
+  if (fail) {
+    const bad = report.colourPairs.filter((p) => ids.some((id) => severity(checkStatus(p, id)) === 2)).length;
+    return `${bad} of ${n} ${pairsWord} ${bad === 1 ? 'fails' : 'fail'} at least one check. ${shortfall(failed, review)}.`;
+  }
+  // The verdict is decided by AA, so a run check can still be short of a pass: name it.
   return `${splitWithScope(passed, failed, review)} (${n} ${pairsWord})`;
 }
 
@@ -80,14 +83,16 @@ export function batchSummary(reports, failed) {
     : []);
   const lead      = ['wcag-aa', 'wcag-aaa'].find((id) => on.includes(id)) ?? null;
   const leadFails = lead ? failing(lead) : withText.filter((r) => r.flag);
+  // Said beside a WCAG verdict, so "None fail WCAG AA" is never heard as all clear.
+  const advanced  = lead ? withText.map((r) => imageBadges(r).find((b) => b.id === 'advanced')?.status) : [];
   return batchAnnouncement({
     checked:    reports.length,
     noText:     reports.length - withText.length,
     lead,
     leadFails:  leadFails.length,
     aaaFails:   lead === 'wcag-aa' ? failing('wcag-aaa').length : 0,
-    // A reduced run can flag an image on a check other than the WCAG one named.
-    otherFails: withText.filter((r) => r.flag && !leadFails.includes(r)).length,
+    advFails:   advanced.filter((s) => s === 'FAIL').length,
+    advReview:  advanced.filter((s) => s === 'WARN').length,
     review:     lead ? 0 : withText.filter((r) => !r.flag && r.colourPairs.some((p) => p.overall === 'WARN')).length,
     failed
   });

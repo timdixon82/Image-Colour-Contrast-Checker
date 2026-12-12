@@ -69,7 +69,7 @@ describe('a batch with failed images', () => {
   });
   it('does not count failed images as checked', () => {
     showBatchEnd(els, [ok(136), ok(0), bad]);
-    expect(els.status.textContent).toBe('2 images checked. 1 fails WCAG AA. 1 could not be checked. PDF and Markdown reports are ready to download.');
+    expect(els.status.textContent).toBe('2 images checked. 1 fails WCAG AA. 1 fails Advanced checks. 1 needs review on Advanced checks. 1 could not be checked. PDF and Markdown reports are ready to download.');
   });
   it('keeps the queue and dropzone, and says so, when nothing was checked', () => {
     els.results.hidden = false;
@@ -92,8 +92,10 @@ describe('focus', () => {
     expect(heading.tabIndex).toBe(-1);
   });
   it('returns to "Choose files" after a reset, once it is visible', () => {
-    showBatchEnd(els, [ok(0)]);
+    showBatchEnd(els, [ok(0), bad]);
     showLanding(els, chooseBtn);
+    expect(els.failures.hidden).toBe(true);
+    expect(els.failures.children).toEqual([]);
     expect(active).toBe(chooseBtn);
     expect(els.status.textContent).toBe('');
   });
@@ -103,19 +105,27 @@ describe('announcement verdict', () => {
   const say = (reports, failed = 0) => batchSummary(reports, failed).replace(' PDF and Markdown reports are ready to download.', '');
   it('states AA, and AAA when more images fail it', () => {
     expect(say([report(114)])).toBe('1 image checked. None fail WCAG AA. 1 fails WCAG AAA.');
-    expect(say([report(136), report(136)])).toBe('2 images checked. 2 fail WCAG AA.');
+    expect(say([report(136), report(136)])).toBe('2 images checked. 2 fail WCAG AA. 2 fail Advanced checks.');
   });
   it('never lets an image without text stand as a pass', () => {
     expect(say([noText()])).toBe('1 image checked. 1 has no text to check.');
-    expect(say([report(0), noText()])).toBe('2 images checked. None fail WCAG AA. 1 has no text to check.');
+    expect(say([report(0), noText()])).toBe('2 images checked. None fail WCAG AA. 1 needs review on Advanced checks. 1 has no text to check.');
   });
   it('names only the level that was run, and reports other failures', () => {
     expect(say([report(136, ['wcag-aaa'])])).toBe('1 image checked. 1 fails WCAG AAA.');
     expect(say([report(200, ['apca'])])).toBe('1 image checked. 1 fails the checks that were run.');
-    expect(say([report(200, ['wcag-aa', 'apca'])])).toBe('1 image checked. 1 fails WCAG AA.');
+    expect(say([report(200, ['wcag-aa', 'apca'])])).toBe('1 image checked. 1 fails WCAG AA. 1 fails Advanced checks.');
     // Passes AA but fails on another run check: that must be said too.
-    const flagged = { ...report(0, ['wcag-aa', 'apca']), flag: true };
-    expect(say([flagged])).toBe('1 image checked. None fail WCAG AA. 1 fails other checks that were run.');
+    const flagged = report(0, ['wcag-aa', 'apca']);
+    flagged.colourPairs[0].apca = { status: 'FAIL' };
+    expect(say([flagged])).toBe('1 image checked. None fail WCAG AA. 1 fails Advanced checks.');
+    flagged.colourPairs[0].apca = { status: 'WARN' };
+    expect(say([flagged])).toBe('1 image checked. None fail WCAG AA. 1 needs review on Advanced checks.');
+  });
+  it('names only the checks that did not pass in the failure sentence', () => {
+    expect(resultDetail(report(136, ['wcag-aa', 'wcag-aaa', 'cvd']))).not.toContain('Passes');
+    const aaaOnly = resultDetail(report(114, ['wcag-aaa', 'cvd']));
+    expect(aaaOnly).toBe('1 of 1 colour combination fails at least one check. Fail: WCAG AAA.');
   });
 });
 

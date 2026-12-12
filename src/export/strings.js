@@ -187,13 +187,14 @@ export const failedItem = (filename, reason) => `${filename}: ${reason}`;
  * The end-of-batch announcement. `lead` is the check id the verdict is stated
  * against (null when no WCAG check ran); the counts are images.
  */
-export function batchAnnouncement({ checked, noText, lead, leadFails, aaaFails, otherFails, review, failed }) {
+export function batchAnnouncement({ checked, noText, lead, leadFails, aaaFails, advFails, advReview, review, failed }) {
   const bits = [checked ? `${images(checked)} checked.` : 'No images checked.'];
   if (checked > noText) {
     const what = lead ? checkNames([lead]) : 'the checks that were run';
     bits.push(leadFails ? `${leadFails} ${fail(leadFails)} ${what}.` : `None fail ${what}.`);
     if (aaaFails > leadFails) bits.push(`${aaaFails} ${fail(aaaFails)} WCAG AAA.`);
-    if (otherFails) bits.push(`${otherFails} ${fail(otherFails)} other checks that were run.`);
+    if (advFails) bits.push(`${advFails} ${fail(advFails)} Advanced checks.`);
+    if (advReview) bits.push(`${advReview} ${advReview === 1 ? 'needs' : 'need'} review on Advanced checks.`);
     if (review) bits.push(`${review} ${review === 1 ? 'needs' : 'need'} review.`);
   }
   if (noText) bits.push(`${noText} ${noText === 1 ? 'has' : 'have'} no text to check.`);
