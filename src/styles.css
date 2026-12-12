@@ -409,7 +409,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
-  min-height: 44px; /* WCAG 2.5.8 touch target */
+  min-height: var(--button-height); /* level with the buttons beside it */
   padding: 6px 12px;
   white-space: nowrap;
   transition: border-color 120ms;
@@ -504,6 +504,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .steps li { flex: 1 1 12rem; display: flex; }
 .steps .button { width: 100%; text-align: left; border: 2px solid var(--fg-muted); }
 .step-note { display: block; font-weight: var(--weight-regular); }
+/* Read but not seen. Not .sr-only: that is positioned, which adds a space before the comma. */
+.step-comma { font-size: 0; }
 /* Not ready: dashed edge and words, still readable and in the Tab order. */
 .steps .button[aria-disabled="true"] { opacity: 1; border-style: dashed; color: var(--fg-muted); }
 /* Current: fill, weight and underline, so colour is not the only sign. */
@@ -817,6 +819,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .scale-read { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .scale-read p { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .scale-change { min-width: var(--hit); }
+.scale-source { margin: var(--space-1) 0 0; }
 .scale-help { color: var(--fg-muted); margin: 6px 0 0; max-width: 70ch; }
 .size-select { max-width: 100%; font-size: 1rem; }
 .size-help { color: var(--fg-muted); margin: 6px 0 10px; max-width: 70ch; }
@@ -1037,7 +1040,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Colour-blindness simulation ─────────────────────────────────────────── */
 
-.cb-sim-details > summary { min-height: var(--button-height); align-content: center; line-height: 1.3; padding: 6px 0; cursor: pointer; font-weight: var(--weight-bold); overflow-wrap: anywhere; }
+.cb-sim-details > summary { min-height: var(--button-height); align-content: center; line-height: 1.3; padding: 0; cursor: pointer; font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .cb-sim-note { margin: 0 0 10px; font-size: 0.9rem; color: var(--fg-muted); }
 .cb-sim-grid {
   display: grid;
@@ -1277,6 +1280,13 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 }
 
 @media (width < 640px) {
+  /* The detail panel is held to the screen, not to the wider results table, and
+     its check table is tightened so Name, Value and Status show without scrolling. */
+  .detail-panel { position: sticky; left: 0; max-width: calc(100vw - 73px); padding: 12px 6px; }
+  .check-table th, .check-table td { padding: 6px 4px; }
+  .check-table thead th { text-transform: none; letter-spacing: 0; }
+  .check-name { white-space: normal; }
+
   /* Force the theme picker onto its own flex row so the title and tagline
      above it can use the full available width. Without this, flex-shrink: 0
      on .theme-picker squeezes .app-header-text to ~165 px at 375 px. */

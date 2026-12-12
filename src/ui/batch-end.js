@@ -70,7 +70,8 @@ export function batchEnd(els, entries) {
 /** The files kept on step 1, each with its own Remove button. */
 export function renderChosen(els, entries, onRemove) {
   els.chosen.hidden = !entries.length;
-  els.chosenCount.textContent = entries.length ? chosenCount(entries.length) : '';
+  // Never empty: an empty heading fails WCAG 1.3.1 even while hidden.
+  els.chosenCount.textContent = chosenCount(entries.length);
   els.chosenList.replaceChildren();
   for (const entry of entries) {
     const li = document.createElement('li');

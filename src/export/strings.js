@@ -29,8 +29,8 @@ export const DENSITY_OPTIONS = [
 ];
 export const DENSITY_LABEL = 'Image scale';
 export const densityLabelSuffix = (filename) => ` for ${filename}`;
-export const DENSITY_GUESS_SUFFIX = ' (best guess)';
-export const DENSITY_FILE_SUFFIX = ' (from file)';
+/** Under the dropdown, not inside it: a closed dropdown cuts long text off on a phone. */
+export const densitySource = (scale, fromFile) => `${fromFile ? 'From the file' : 'Best guess'}: ${scale}x`;
 /** Fixed text in place of the dropdown when the file itself states the scale. */
 export const densityFromFile = (scale) => `${scale}x, read from the file`;
 export const DENSITY_CHANGE_LABEL = 'Change';
@@ -60,12 +60,13 @@ export const queueStatus = (filename, stage) => `${filename}: ${stage}`;
 export const DROP_WHILE_BUSY = 'Images are still being read, so nothing was added. Try again when they are done.';
 export const DROP_ON_RESULTS = 'Nothing was added. Go to step 1, Choose images, to add more.';
 /** The step buttons: the note on a step that cannot be opened, and why. */
-export const STEP_NOT_READY   = ', not ready';
-export const STEP_OUT_OF_DATE = ', out of date';
+export const STEP_NOT_READY   = 'not ready';
+export const STEP_OUT_OF_DATE = 'out of date';
 export const STEPS_BUSY  = 'Images are being worked on. The steps unlock when that is done.';
 export const NEED_FILES  = 'Choose at least one image first.';
 export const NEED_CHECK  = 'Press Check images on step 2 first.';
 export const STALE_RESULTS = 'Your files or settings changed. Old results are hidden until you press Check images.';
+export const RESULTS_CURRENT = 'Your results are current again. Step 3 is open.';
 export const filesAdded = (n, next) => `${chosenCount(n)}.${next ? ' Press Continue when ready.' : ''}`;
 /** Each image's heading on the results step, and the button that explains a check. */
 export const resultsFor = (filename) => `Results for ${filename}`;

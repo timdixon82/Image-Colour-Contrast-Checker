@@ -94,6 +94,11 @@ describe('steps', () => {
     showStep(els, 2);
     expect(els.processing.hidden).toBe(true);
   });
+  it('never leaves the chosen files heading empty', () => {
+    renderChosen(els, [], () => {});
+    expect(els.chosen.hidden).toBe(true);
+    expect(els.chosenCount.textContent).toBe('0 images chosen');
+  });
   it('lists the chosen files, each with a named Remove button', () => {
     const removed = [];
     renderChosen(els, [{ filename: 'a.png' }, { filename: 'b.png' }, { filename: 'a.png' }], (e) => removed.push(e.filename));

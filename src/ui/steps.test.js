@@ -1,7 +1,7 @@
 /** Which steps can be opened, stale results, the step buttons and Back. */
 
 import { describe, it, expect } from 'vitest';
-import { signature, reachable, stepReason, drawSteps, createStepHistory } from './steps.js';
+import { signature, reachable, stepReason, resultsNotice, drawSteps, createStepHistory } from './steps.js';
 
 const files = (...scales) => scales.map((screenshotScale, i) => ({ id: `f${i}`, screenshotScale }));
 const made = signature(files(2, 2), ['wcag-aa', 'apca']);
@@ -37,12 +37,27 @@ describe('results are current only for the choices that made them', () => {
   });
 });
 
+describe('announcing the state of the results', () => {
+  it('says they are hidden, then that they are current again', () => {
+    const changed = resultsNotice(false, view(files(2, 3)));
+    expect(changed).toEqual({ stale: true, message: expect.stringContaining('hidden') });
+    const undone = resultsNotice(changed.stale, view(files(2, 2)));
+    expect(undone).toEqual({ stale: false, message: 'Your results are current again. Step 3 is open.' });
+  });
+  it('says nothing when they were never out of date, or there are none', () => {
+    expect(resultsNotice(false, view(files(2, 2))).message).toBe('');
+    expect(resultsNotice(true, view([])).message).toBe('');
+    expect(resultsNotice(false, view(files(2), undefined, '')).message).toBe('');
+  });
+});
+
 function button() {
   const attrs = {};
   const note = { textContent: '' };
+  const comma = { textContent: '' };
   return {
-    attrs, note,
-    querySelector: () => note,
+    attrs, note, comma,
+    querySelector: (selector) => (selector === '.step-comma' ? comma : note),
     setAttribute: (k, v) => { attrs[k] = v; },
     removeAttribute: (k) => { delete attrs[k]; }
   };
@@ -53,12 +68,13 @@ describe('step buttons', () => {
     const buttons = [button(), button(), button()];
     drawSteps(buttons, 2, view(files(3, 2)), false);
     expect(buttons.map((b) => b.attrs)).toEqual([{}, { 'aria-current': 'step' }, { 'aria-disabled': 'true' }]);
-    expect(buttons.map((b) => b.note.textContent)).toEqual(['', '', ', out of date']);
+    expect(buttons.map((b) => b.note.textContent)).toEqual(['', '', ' out of date']);
+    expect(buttons.map((b) => b.comma.textContent)).toEqual(['', '', ',']);
   });
   it('says "not ready" before there is anything', () => {
     const buttons = [button(), button(), button()];
     drawSteps(buttons, 1, view([], undefined, ''), false);
-    expect(buttons.map((b) => b.note.textContent)).toEqual(['', ', not ready', ', not ready']);
+    expect(buttons.map((b) => b.note.textContent)).toEqual(['', ' not ready', ' not ready']);
   });
   it('locks every step while images are worked on', () => {
     const buttons = [button(), button(), button()];

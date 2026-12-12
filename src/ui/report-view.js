@@ -494,8 +494,8 @@ function buildDetailPanel(p, clipCanvas, on, aboutId, openRows) {
 
   const table = document.createElement('table');
   table.className = 'check-table';
-  // "About" sits beside the check's name; reports link to the explanation instead.
-  const columns = [CHECK_COLUMNS[0], ABOUT_LABEL, ...CHECK_COLUMNS.slice(1)];
+  // "About" is last, so Value and Status stay on a phone screen; reports link to the explanation instead.
+  const columns = [...CHECK_COLUMNS, ABOUT_LABEL];
   table.innerHTML = `
     <thead>
       <tr>${columns.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>
@@ -583,7 +583,7 @@ function checkRows(c, id, span, openRows) {
   meaningCell.className   = 'check-meaning';
   meaningCell.textContent = c.detail;
 
-  tr.append(nameCell, aboutCell, valueCell, statusCell, meaningCell);
+  tr.append(nameCell, valueCell, statusCell, meaningCell, aboutCell);
 
   const row = document.createElement('tr');
   row.className = 'about-row';

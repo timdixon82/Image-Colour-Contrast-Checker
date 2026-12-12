@@ -92,9 +92,9 @@
     <main id="app" tabindex="-1">
       <nav class="steps" aria-label="Steps">
         <ol role="list">
-          <li><button type="button" class="button" aria-current="step">1. Choose images<span class="step-note"></span></button></li>
-          <li><button type="button" class="button" aria-disabled="true">2. Settings<span class="step-note">, not ready</span></button></li>
-          <li><button type="button" class="button" aria-disabled="true">3. Results<span class="step-note">, not ready</span></button></li>
+          <li><button type="button" class="button" aria-current="step">1. Choose images<span class="step-comma"></span><span class="step-note"></span></button></li>
+          <li><button type="button" class="button" aria-disabled="true">2. Settings<span class="step-comma">,</span><span class="step-note"> not ready</span></button></li>
+          <li><button type="button" class="button" aria-disabled="true">3. Results<span class="step-comma">,</span><span class="step-note"> not ready</span></button></li>
         </ol>
       </nav>
       <div class="step-buttons">
@@ -183,7 +183,7 @@
         </div>
 
         <div id="chosen" class="chosen" hidden>
-          <h3 id="chosen-count"></h3>
+          <h3 id="chosen-count">0 images chosen</h3>
           <button type="button" id="continue" class="button button-primary">Continue</button>
           <ul id="chosen-list"></ul>
         </div>

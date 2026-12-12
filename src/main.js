@@ -7,7 +7,7 @@ import { preloadModels }              from './preloader.js';
 import { initDropzone }               from './ui/dropzone.js';
 import { initCheckOptions }           from './ui/check-options.js';
 import { initGlossary }               from './ui/glossary.js';
-import { signature, reachable, stepReason, drawSteps, createStepHistory } from './ui/steps.js';
+import { signature, reachable, stepReason, resultsNotice, drawSteps, createStepHistory } from './ui/steps.js';
 import { createQueueRow, setRowStage } from './ui/progress.js';
 import {
   renderResultsHeader,
@@ -25,7 +25,7 @@ import { guessScreenshotScale, statedScale }       from './core/screenshot-scale
 import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
   DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
-  STALE_RESULTS, STEPS_BUSY, APP_NAME
+  STEPS_BUSY, APP_NAME
 }                                     from './export/strings.js';
 import { wcagLine, advancedLine, overallLine, reportScope, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
@@ -84,7 +84,8 @@ const state = {
   busy:           false,
   batchTimestamp: null,
   batchChecks:    null,
-  checked:        ''   // signature of the choices that made the results held
+  checked:        '',  // signature of the choices that made the results held
+  stale:          false
 };
 
 // ── Checks to run, and what they mean ────────────────────────────────────────
@@ -209,8 +210,9 @@ function go(step) {
 // Old results stay hidden until the files and settings match them again.
 function settingsChanged(message = '') {
   redrawSteps();
-  const stale = state.checked && state.queue.length && !reachable(3, view());
-  say([message, stale ? STALE_RESULTS : ''].filter(Boolean).join(' '));
+  const notice = resultsNotice(state.stale, view());
+  state.stale = notice.stale;
+  say([message, notice.message].filter(Boolean).join(' '));
 }
 
 window.addEventListener('popstate', ({ state: entry }) => {
@@ -252,6 +254,7 @@ function setBusy(busy) {
 
 function clearResults() {
   state.checked = '';
+  state.stale   = false;
   for (const el of [cardsEl, summaryEl, headerEl, queueEl, failuresEl]) el.replaceChildren();
 }
 

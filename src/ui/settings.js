@@ -8,9 +8,9 @@
 import { makeThumb } from '../render/canvas.js';
 import { isFromFile } from '../core/screenshot-scale.js';
 import {
-  DENSITY_LABEL, DENSITY_OPTIONS, DENSITY_GUESS_SUFFIX, DENSITY_SET_ALL_LABEL,
+  DENSITY_LABEL, DENSITY_OPTIONS, densitySource, DENSITY_SET_ALL_LABEL,
   DENSITY_SET_ALL_PROMPT, densityLabelSuffix, failedItem, REMOVE_LABEL, removeSuffix,
-  DENSITY_FILE_SUFFIX, densityFromFile, DENSITY_CHANGE_LABEL, densityChangeSuffix
+  densityFromFile, DENSITY_CHANGE_LABEL, densityChangeSuffix
 } from '../export/strings.js';
 
 /** A native select with its visible label. */
@@ -43,17 +43,19 @@ export function densityControl(entry, helpId, onChange) {
   const { label, select } = labelledSelect(`${helpId}-${entry.id}`, DENSITY_LABEL);
   label.append(hidden(densityLabelSuffix(entry.filename)));
 
-  select.setAttribute('aria-describedby', helpId);
-  for (const o of DENSITY_OPTIONS) {
-    // A stated 1 is also what "the file says nothing" gives, so it stays a guess.
-    const source = o.value > 1 && entry.statedScale === o.value ? DENSITY_FILE_SUFFIX : DENSITY_GUESS_SUFFIX;
-    select.add(new Option(o.label + (o.value === entry.guessedScale ? source : ''), String(o.value)));
-  }
+  const source = document.createElement('p');
+  source.id        = `${select.id}-source`;
+  source.className = 'scale-source';
+  // A stated 1 is also what "the file says nothing" gives, so it stays a guess.
+  source.textContent = densitySource(entry.guessedScale,
+    entry.guessedScale > 1 && entry.statedScale === entry.guessedScale);
+  select.setAttribute('aria-describedby', `${source.id} ${helpId}`);
+  for (const o of DENSITY_OPTIONS) select.add(new Option(o.label, String(o.value)));
   select.value = String(entry.screenshotScale);
   select.addEventListener('change', () => onChange(Number(select.value)));
 
   if (!isFromFile(entry)) {
-    wrap.append(label, select);
+    wrap.append(label, select, source);
     return wrap;
   }
 
@@ -67,7 +69,7 @@ export function densityControl(entry, helpId, onChange) {
   change.textContent = DENSITY_CHANGE_LABEL;
   change.append(hidden(densityChangeSuffix(entry.filename)));
   change.addEventListener('click', () => {
-    wrap.replaceChildren(label, select);
+    wrap.replaceChildren(label, select, source);
     select.focus();
   });
   read.append(text, change);
@@ -102,9 +104,12 @@ export function renderSettings(listEl, entries, helpId, onSetAll, onRemove, onDe
   listEl.replaceChildren();
   const readable = entries.filter((e) => e.sourceCanvas);
   const controls = new Map();
+  let setAll;
   const control = (entry) => {
     const next = densityControl(entry, helpId, (scale) => {
       entry.screenshotScale = scale;
+      // One image now differs, so "Set all to" no longer describes them.
+      if (setAll) setAll.value = '';
       onDensity();
     });
     controls.get(entry)?.replaceWith(next);
@@ -116,6 +121,7 @@ export function renderSettings(listEl, entries, helpId, onSetAll, onRemove, onDe
     const wrap = document.createElement('div');
     wrap.className = 'scale-control';
     const { label, select } = labelledSelect('density-all', DENSITY_SET_ALL_LABEL);
+    setAll = select;
     select.setAttribute('aria-describedby', helpId);
     select.add(new Option(DENSITY_SET_ALL_PROMPT, ''));
     for (const o of DENSITY_OPTIONS) select.add(new Option(o.label, String(o.value)));

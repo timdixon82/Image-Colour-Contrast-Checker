@@ -6,7 +6,9 @@
  * @module ui/steps
  */
 
-import { STEP_NOT_READY, STEP_OUT_OF_DATE, NEED_FILES, NEED_CHECK } from '../export/strings.js';
+import {
+  STEP_NOT_READY, STEP_OUT_OF_DATE, NEED_FILES, NEED_CHECK, STALE_RESULTS, RESULTS_CURRENT
+} from '../export/strings.js';
 
 /** What the results depend on. A size choice is left out: it updates results at once. */
 export const signature = (entries, checks) =>
@@ -27,6 +29,19 @@ export const reachable = (step, { count, checked, now }) =>
 export const stepReason = (step, { count }) => (count && step === 3 ? NEED_CHECK : NEED_FILES);
 
 /**
+ * What to announce about the results held after a change.
+ *
+ * @param {boolean} wasStale  they were out of date before the change
+ * @param {View} view
+ * @returns {{ stale: boolean, message: string }}
+ */
+export function resultsNotice(wasStale, view) {
+  const stale = Boolean(view.checked && view.count) && !reachable(3, view);
+  if (stale) return { stale, message: STALE_RESULTS };
+  return { stale, message: wasStale && reachable(3, view) ? RESULTS_CURRENT : '' };
+}
+
+/**
  * Marks the current step and any that cannot be opened. They stay in the Tab
  * order (`aria-disabled`). All are locked while images are worked on.
  */
@@ -35,7 +50,10 @@ export function drawSteps(buttons, current, view, busy) {
     const step = i + 1;
     const open = reachable(step, view);
     const stale = step === 3 && view.checked && view.count;
-    button.querySelector('.step-note').textContent = open ? '' : (stale ? STEP_OUT_OF_DATE : STEP_NOT_READY);
+    const note  = open ? '' : (stale ? STEP_OUT_OF_DATE : STEP_NOT_READY);
+    // The comma is spoken only: shown, it sits alone at the start of the note's line.
+    button.querySelector('.step-comma').textContent = note && ',';
+    button.querySelector('.step-note').textContent  = note && ` ${note}`;
     if (step === current) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
     if (open && !busy) button.removeAttribute('aria-disabled');
