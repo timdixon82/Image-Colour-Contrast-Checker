@@ -20,7 +20,7 @@ import { decodeAndResize, bitmapToImageData } from './core/image.js';
 import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
 import { guessScreenshotScale }       from './core/screenshot-scale.js';
 import { screenshotScaleChanged, sizeChanged } from './export/strings.js';
-import { wcagLine, overallLine, reportScope } from './export/checks.js';
+import { wcagLine, advancedLine, overallLine, reportScope, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
 
@@ -46,7 +46,6 @@ const results        = document.getElementById('results');
 const headerEl       = document.getElementById('results-header');
 const summaryEl      = document.getElementById('summary');
 const cardsEl        = document.getElementById('cards');
-const thresholdsEl   = document.getElementById('thresholds');
 const actionBar      = document.getElementById('action-bar');
 const failuresEl     = document.getElementById('failures');
 const appStatusEl    = document.getElementById('app-status');
@@ -71,6 +70,9 @@ const state = {
 
 // ── Advanced options: which checks to run ────────────────────────────────────
 const checkOptions = initCheckOptions(document.getElementById('advanced-options'));
+
+// The thresholds are part of "What the checks mean", so they are always there.
+renderThresholdsFooter(document.getElementById('thresholds'));
 
 // ── OCR warm-up ───────────────────────────────────────────────────────────────
 // Loads the OCR module and initialises its model session. Idempotent: the
@@ -164,10 +166,7 @@ async function processOne(entry) {
 
     setRowStage(entry.row, 'done');
 
-    if (results.hidden) {
-      results.hidden = false;
-      renderThresholdsFooter(thresholdsEl);
-    }
+    results.hidden = false;
     entry.sizeChoices = new Map();
     renderImageCard(cardsEl, entry, changeScreenshotScale, changePairSize);
     refreshSummary();
@@ -189,7 +188,7 @@ function changeScreenshotScale(entry, screenshotScale) {
   }
   refreshSummary();
   document.getElementById('app-status').textContent =
-    screenshotScaleChanged(entry.filename, screenshotScale, wcagLine(entry.report) || overallLine(entry.report));
+    screenshotScaleChanged(entry.filename, screenshotScale, updateSummary(entry.report));
 }
 
 // Judges one colour pair as large or small text by the user's choice; session only.
@@ -199,8 +198,15 @@ function changePairSize(entry, pair, choice) {
   if (pair.sizeChoice === 'detected') entry.sizeChoices.delete(sizeKey(pair));
   else entry.sizeChoices.set(sizeKey(pair), pair.sizeChoice);
   refreshSummary();
+  const on      = entry.report.checks;
+  const depends = ['wcag-aa', 'wcag-aaa', 'advanced'].some((group) => dependsOnSize([pair], group, on));
   document.getElementById('app-status').textContent =
-    sizeChanged(pair, wcagLine(entry.report) || overallLine(entry.report));
+    sizeChanged(pair, updateSummary(entry.report), depends);
+}
+
+// Both result lines, so a change is never announced with the Advanced checks left out.
+function updateSummary(report) {
+  return [wcagLine(report), advancedLine(report)].filter(Boolean).join('. ') || overallLine(report);
 }
 
 function htmlCanvasFrom(maybeOffscreen) {
@@ -277,7 +283,6 @@ resetBtn.addEventListener('click', () => {
   state.batchChecks    = null;
   cardsEl.innerHTML    = '';
   summaryEl.innerHTML  = '';
-  thresholdsEl.innerHTML = '';
   headerEl.innerHTML   = '';
   queueEl.innerHTML    = '';
   showLanding(batchEls, chooseBtn);

@@ -7,7 +7,7 @@
 
 import {
   APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
-  vestibularCheckerUrl,
+  vestibularCheckerUrl, webaimCheckerUrl,
   VESTIBULAR_CHECKER_BRAND_LABEL, screenshotScaleLine, sizeLine
 } from './strings.js';
 import {
@@ -128,7 +128,7 @@ export function buildMarkdown(entries, timestamp) {
       for (const p of report.colourPairs) {
         const asset  = assetByPair.get(p);
         const words  = p.examples.map((e) => `"${e}"`).join(', ');
-        const webaim = `https://webaim.org/resources/contrastchecker/?fcolor=${p.fgHex.slice(1)}&bcolor=${p.bgHex.slice(1)}`;
+        const webaim = webaimCheckerUrl(p.fgHex, p.bgHex);
         // Inside <summary>, markdown is not processed by any parser — use plain HTML.
         // <strong> for bold badges, <code> for hex values (backticks are literal here).
         const badges = pairBadges(p, on).map((b) => `[${b.short} ${badgeWord(b).toUpperCase()}]`).join(' · ');

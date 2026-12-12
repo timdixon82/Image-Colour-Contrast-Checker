@@ -40,20 +40,19 @@ export const screenshotScaleChanged = (filename, scale, summary) =>
 
 /** The per-pair text size control, the note beside it, and the lines reports print. */
 export const SIZE_CHOICES = [
-  { value: 'large',    label: 'Large text' },
-  { value: 'small',    label: 'Small text' }
+  { value: 'large',    label: 'Large: 24 px or more' },
+  { value: 'small',    label: 'Small: under 24 px' }
 ];
-export const sizeControlLabel = (bgHex, fgHex) => `Text size for background ${bgHex}, foreground ${fgHex}`;
+/** Shown once above each table of colour pairs. */
 export const SIZE_NOTE =
-  'The size comes from OCR (text recognition) on the image and may be wrong. '
-  + 'The detector leans strict, so text it calls small may really be large. '
-  + 'If you know the real font size, set it here: 24 px or bigger counts as large text '
-  + '(18.66 px or bigger if bold). '
-  + 'Your choice applies to every text item in this colour pair, which may hold several.';
+  'Text size is detected by OCR (text recognition) and may be wrong. '
+  + 'Your choice applies to every text item in that colour pair. Set large only if all of them are large. '
+  + 'Large means 24 px or more, or 18.66 px or more if bold.';
 const sizeWord = (large) => (large ? 'large' : 'small');
-const effectiveLarge = (p) => (p.sizeChoice === 'large' || p.sizeChoice === 'small') ? p.sizeChoice === 'large' : p.detectedLarge;
-/** The status shown beside the size control and printed in every report. */
-export const sizeStatus = (p) => (p.sizeChoice === 'large' || p.sizeChoice === 'small')
+export const effectiveLarge = (p) => (p.sizeChoice === 'large' || p.sizeChoice === 'small') ? p.sizeChoice === 'large' : p.detectedLarge;
+export const isOverridden = (p) => p.sizeChoice === 'large' || p.sizeChoice === 'small';
+/** The override status on screen, and the size source printed in every report. */
+export const sizeStatus = (p) => isOverridden(p)
   ? `Manual override (detected: ${sizeWord(p.detectedLarge)})`
   : 'Detected from the image';
 /** The line every report prints for one colour pair. */
@@ -61,8 +60,47 @@ export const sizeLine = (p) => `Text size: ${sizeWord(effectiveLarge(p))}. ${siz
 /** Label for a result that passes only because of the size set by hand; level is 'AA' or 'AAA'. */
 export const sizeFlippedNote = (level) =>
   ` This ${level} pass depends on the text size you set; it fails at the detected size.`;
-export const sizeChanged = (p, summary) =>
-  `Text size for background ${p.bgHex}, foreground ${p.fgHex} is now ${sizeWord(effectiveLarge(p))} text. ${sizeStatus(p)}. Results updated. ${summary}`;
+export const sizeChanged = (p, summary, depends = false) =>
+  `Text size for ${p.fgHex} on ${p.bgHex} is now ${sizeWord(effectiveLarge(p))} text. ${sizeStatus(p)}. Results updated. ${summary}`
+  + (depends ? `. ${DEPENDS_ON_SIZE}.` : '');
+
+/** Headings, columns and cells of the results screen. */
+export const REPORT_TITLE = 'Image Colour Contrast Audit';
+export const SUMMARY_HEADING = 'Summary';
+export const IMAGES_HEADING = 'Results for each image';
+export const PAIRS_HEADING = 'Colour combinations';
+export const SUMMARY_COLUMNS = ['Image', 'WCAG AA', 'WCAG AAA', 'Advanced checks'];
+export const PAIR_COLUMNS = ['Colours', 'Text and size', 'WCAG AA', 'WCAG AAA', 'Advanced checks'];
+/** Result cell ids, in the column order of both tables. */
+export const RESULT_COLUMN_IDS = ['wcag-aa', 'wcag-aaa', 'advanced'];
+export const NOT_RUN = 'Not run';
+export const NO_TEXT = 'No text detected';
+export const DEPENDS_ON_SIZE = 'Depends on your text size';
+export const textColourLabel = (hex) => `Text ${hex}`;
+export const backgroundLabel = (hex) => `Background ${hex}`;
+/*
+ * Two rows can share both colours (one small text, one large). `twin` adds the
+ * detected size where needed so their controls never sound the same.
+ */
+export const pairButtonName = (p, twin = false) =>
+  `${textColourLabel(p.fgHex)} ${backgroundLabel(p.bgHex)}, ${sizeWord(effectiveLarge(p))} text`
+  + (twin && isOverridden(p) ? `, detected ${sizeWord(p.detectedLarge)}` : '');
+export const sizeControlLabel = (p, twin = false) =>
+  `Text size for ${p.fgHex} on ${p.bgHex}` + (twin ? `, detected ${sizeWord(p.detectedLarge)}` : '');
+export const textItems = (n) => `${n} text ${n === 1 ? 'item' : 'items'}`;
+export const CLIP_CAPTION = 'Where this combination appears in the image';
+export const CB_SIM_HEADING = 'Colour-blindness simulation';
+export const CB_SIM_NOTE = 'How this image may appear to viewers with the most common colour-vision deficiencies.';
+export const cbSimSummary = (filename) => `Show the simulations for ${filename}`;
+
+/** Links to the two outside checkers, in the expanded detail. */
+export const CHECK_ELSEWHERE = 'Check elsewhere';
+export const WEBAIM_LABEL = 'WebAIM';
+export const webaimCheckerUrl = (fgHex, bgHex) =>
+  `https://webaim.org/resources/contrastchecker/?fcolor=${fgHex.slice(1)}&bcolor=${bgHex.slice(1)}`;
+/** Spoken name of a checker link: starts with the visible text (WCAG 2.5.3). */
+export const checkerLinkName = (tool, p) =>
+  `${tool === WEBAIM_LABEL ? 'WebAIM Contrast Checker' : tool}, text ${p.fgHex} on ${p.bgHex}, opens in new window`;
 
 /**
  * Colour-vision deficiencies simulated for every image, in display order.
@@ -106,17 +144,13 @@ export function vestibularCheckerUrl(fgHex, bgHex) {
  * Markdown link. The arrow glyph that follows it is rendered separately with
  * aria-hidden.
  */
-export const VESTIBULAR_CHECKER_BRAND_LABEL = 'VADChecker';
+export const VESTIBULAR_CHECKER_BRAND_LABEL = 'VADchecker';
 
 /**
- * Full descriptive label used as the web aria-label, the PDF link text,
- * and the Markdown link text.
- * If the visible text "VADChecker" is ever removed from the web link
- * and the aria-label is removed too, restore a sr-only "(opens in new window)"
- * span to preserve the new-window announcement for screen reader users.
+ * Full descriptive label used as the PDF link text.
  */
 export const VESTIBULAR_CHECKER_FULL_LABEL =
-  'Check and adjust this colour pair with VADChecker (opens in new window)';
+  'Check and adjust this colour pair with VADchecker (opens in new window)';
 
 /**
  * The six checks a visitor can switch on or off, in display order. `id` matches

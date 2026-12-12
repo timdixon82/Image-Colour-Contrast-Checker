@@ -32,6 +32,7 @@ import {
   THRESHOLDS_FOOTER,
   DISCLAIMER_TEXT,
   vestibularCheckerUrl,
+  webaimCheckerUrl,
   VESTIBULAR_CHECKER_FULL_LABEL,
   checkInfoUrl,
   screenshotScaleLine,
@@ -459,7 +460,7 @@ async function buildDocument(entries, timestamp) {
         addParagraph(doc, sizeLine(pair), { font: 'Regular', fontSize: 9, fillColor: '#2B3138' });
 
         // 1.9.2 Examples + links (with working hyperlinks)
-        const webaim = `https://webaim.org/resources/contrastchecker/?fcolor=${pair.fgHex.slice(1)}&bcolor=${pair.bgHex.slice(1)}`;
+        const webaim = webaimCheckerUrl(pair.fgHex, pair.bgHex);
         const exampleSpans = pair.examples && pair.examples.length
           ? [{ text: pair.examples.map((e) => `"${e}"`).join(', ') + '   ', fontSize: 9, color: '#444B55', oblique: true }]
           : [];

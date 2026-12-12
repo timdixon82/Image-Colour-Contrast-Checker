@@ -241,7 +241,7 @@ body {
 #app {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 24px 20px 120px;
+  padding: 24px 20px;
 }
 
 a         { color: var(--accent); }
@@ -718,7 +718,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   color: var(--accent);
 }
 
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-scroll { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 .summary-table, .results-table {
   width: 100%;
@@ -734,14 +734,20 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   text-align: left;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
-  font-size: 0.9rem;
+  font-size: var(--text-base);
   vertical-align: middle;
 }
 .summary-table th, .results-table th {
   background: var(--neutral-bg);
   font-weight: 700;
 }
-.summary-table tr:last-child td { border-bottom: none; }
+.summary-table tbody th, .results-table tbody th { background: transparent; font-weight: var(--weight-regular); }
+.summary-table tr:last-child td, .summary-table tr:last-child th { border-bottom: none; }
+.summary-table .pill, .results-table .pill { font-size: inherit; white-space: normal; }
+.summary-link { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--hit); min-width: var(--hit); }
+.summary-link span { min-width: 10ch; overflow-wrap: anywhere; }
+.depends-note { display: block; color: var(--warn); font-weight: var(--weight-bold); max-width: 22ch; }
+.images-heading { font-size: var(--text-lg); margin: 0 0 var(--space-3); }
 
 .verdict { font-weight: 700; }
 .verdict-pass     { color: var(--pass); }
@@ -774,14 +780,12 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .scale-select { max-width: 100%; font-size: 1rem; }
 .scale-help { color: var(--fg-muted); margin: 6px 0 0; max-width: 70ch; }
 .scale-used { margin: 0 0 8px; }
-.size-control { margin: 0 0 12px; }
-.size-control label { display: block; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
 .size-select { max-width: 100%; font-size: 1rem; }
-.size-help { color: var(--fg-muted); margin: 6px 0 0; max-width: 70ch; }
-.size-status { margin-inline-start: 12px; }
-.size-line { color: var(--fg-muted); margin-top: 4px; }
+.size-help { color: var(--fg-muted); margin: 6px 0 10px; max-width: 70ch; }
+.size-status { display: block; margin-top: var(--space-1); }
 
 .image-card-fail    { border-left: 4px solid var(--fail); }
+.image-card-warn    { border-left: 4px solid var(--warn); }
 .image-card-pass    { border-left: 4px solid var(--pass); }
 .image-card-no-text { border-left: 4px solid var(--neutral); }
 
@@ -799,40 +803,45 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   gap: 0;
 }
 .external-checkers-list a {
-  /* inline-block, not flex: keeps the text, arrow and sr-only note in one line box */
+  /* inline-block, not flex: keeps the text and arrow in one line box */
   display: inline-block;
   min-height: 44px; /* WCAG 2.5.5 AAA target size */
   min-width: 44px;
   line-height: 44px;
-  color: var(--accent);
-  font-size: 0.85rem;
+  color: var(--accent-small); /* --accent is under 7:1 on --neutral-bg in the dark themes */
+  font-size: var(--text-base);
   white-space: nowrap;
 }
-.results-table code { background: var(--code-bg); padding: 1px 6px; border-radius: 4px; font-size: 0.85rem; }
-.results-table .examples { font-style: italic; color: var(--fg-muted); max-width: 240px; }
-.results-table td { border-bottom: none; }
-.results-table tbody tr.result-row td { border-top: 1px solid var(--border); }
-.results-table tbody tr.result-row:first-child td { border-top: none; }
+.check-elsewhere { font-weight: var(--weight-bold); margin: var(--space-4) 0 0; }
+.results-table .examples { font-style: italic; color: var(--fg-muted); max-width: 240px; overflow-wrap: anywhere; }
+.results-table td, .results-table tbody th { border-bottom: none; }
+.results-table tbody tr.result-row > * { border-top: 1px solid var(--border); }
+.results-table tbody tr.result-row:first-child > * { border-top: none; }
+.row-crop { display: block; max-width: 160px; max-height: 48px; border: 1px solid var(--border); margin-bottom: var(--space-1); }
+.item-count { color: var(--fg-muted); margin-bottom: var(--space-2); }
+.pair-hexes { display: flex; flex-direction: column; align-items: flex-start; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .swatch-canvas { display: block; border-radius: 3px; }
 
 .row-toggle {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
   min-width: 44px;
   min-height: 44px;
   padding: 0;
   background: none;
   border: none;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--fg);
+  font: inherit;
 }
-.row-toggle .caret { font-size: 0.85rem; line-height: 1; }
+.row-toggle .caret { font-size: 0.85rem; line-height: 1; color: var(--accent-small); }
 
-.result-row-fail td:first-child { box-shadow: inset 3px 0 0 var(--fail); }
-.result-row-warn td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
-.result-row-pass td:first-child { box-shadow: inset 3px 0 0 var(--pass); }
+.result-row-fail > :first-child { box-shadow: inset 3px 0 0 var(--fail); }
+.result-row-warn > :first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.result-row-pass > :first-child { box-shadow: inset 3px 0 0 var(--pass); }
 
 .result-detail > td { padding: 0; background: var(--neutral-bg); }
 .detail-panel { padding: 16px 18px; }
@@ -847,12 +856,12 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .check-table th, .check-table td {
   text-align: left;
   padding: 8px 12px;
-  font-size: 0.85rem;
+  font-size: var(--text-base);
   vertical-align: top;
   border-bottom: 1px solid var(--border);
 }
 .check-table thead th {
-  font-size: 0.7rem;
+  font-size: var(--text-base);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--fg-muted);
@@ -861,7 +870,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .check-table tbody tr:last-child th,
 .check-table tbody tr:last-child td { border-bottom: none; }
 .check-group-row th {
-  font-size: 0.7rem;
+  font-size: var(--text-base);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-weight: 800;
@@ -875,7 +884,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .check-name  { font-weight: 700; white-space: nowrap; }
 .check-value { font-variant-numeric: tabular-nums; }
 .check-meaning { color: var(--fg-muted); line-height: 1.45; }
-.check-info  { text-decoration: underline; color: var(--accent-small); } /* underline: colour alone is 1.2-1.4:1 from the label (1.4.1) */
+.check-info  { display: inline-flex; align-items: center; justify-content: center; min-width: var(--hit); min-height: var(--hit); text-decoration: underline; color: var(--accent-small); } /* underline: colour alone is 1.2-1.4:1 from the label (1.4.1) */
 .check-info:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
 
 /* ── Roll-up badges ──────────────────────────────────────────────────────── */
@@ -920,7 +929,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Check glossary ──────────────────────────────────────────────────────── */
 
-.check-glossary { margin: 0 0 24px; }
+.check-glossary { margin: 24px 0; }
 
 .glossary-outer {
   border: 1px solid var(--border);
@@ -1026,6 +1035,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Colour-blindness simulation ─────────────────────────────────────────── */
 
+.cb-sim-details > summary { min-height: var(--hit); padding: 10px 0; cursor: pointer; font-weight: var(--weight-bold); overflow-wrap: anywhere; }
 .cb-sim-note { margin: 0 0 10px; font-size: 0.9rem; color: var(--fg-muted); }
 .cb-sim-grid {
   display: grid;
@@ -1047,7 +1057,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Thresholds footer ───────────────────────────────────────────────────── */
 
-.thresholds { margin-top: 24px; }
+.thresholds { margin: var(--space-4) 0; }
 
 .thresholds-line {
   color: var(--fg-muted);
@@ -1060,11 +1070,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Action bar ──────────────────────────────────────────────────────────── */
 
+/* In the page flow, not stuck: a stuck bar could cover the focused item (WCAG 2.4.12). */
 .action-bar {
-  position: sticky;
-  bottom: 0;
-  left: 0;
-  right: 0;
   background: var(--bg-card);
   border-top: 1px solid var(--border);
   padding: 12px 20px;
@@ -1072,9 +1079,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   gap: 10px;
   justify-content: center;
   flex-wrap: wrap;
-  box-shadow: 0 -2px 16px rgb(0 0 0 / 0.06);
-  margin: 24px -20px -120px;
-  z-index: 10;
+  margin: 24px -20px 0;
 }
 
 /* ── Preloader overlay ───────────────────────────────────────────────────── */
@@ -1257,11 +1262,6 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Responsive ──────────────────────────────────────────────────────────── */
 
-@media (max-width: 768px) {
-  .results-table { font-size: 0.82rem; }
-  .results-table .examples { max-width: 140px; }
-}
-
 /* ── Privacy page ────────────────────────────────────────────────────────── */
 
 .privacy-page {
@@ -1284,8 +1284,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   .image-card { padding: 14px; }
   .cb-sim-grid { grid-template-columns: 1fr; }
   .app-header h1 { font-size: 1.2rem; }
-  .results-table { font-size: 0.78rem; }
-  .results-table .examples { max-width: 100px; }
+  /* Tables keep their size and scroll sideways instead. */
+  .results-table .examples { min-width: 140px; }
 }
 
 @media (width < 640px) {
