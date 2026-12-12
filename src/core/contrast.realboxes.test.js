@@ -122,7 +122,11 @@ describe('analyseImage: a box read at reduced scale does not pull down another l
     '%s stays near its 1x value',
     (name, c) => {
       const words = c.words.map((w) => ({ text: w.text, score: 0.99, bbox: { x: w.box[0], y: w.box[1], w: w.box[2], h: w.box[3] } }));
-      const pair = analyseImage(imageFor(c), words).colourPairs.find((p) => p.examples.includes(c.label));
+      // A wide box that spans two items is now split at the gap (work item 026),
+      // so its label may sit in the examples as separate words. Take the worst
+      // pair that holds the label or any word of it, as the label's reading.
+      const tokens = [c.label, ...c.label.split(' ')];
+      const pair = analyseImage(imageFor(c), words).colourPairs.find((p) => p.examples.some((e) => tokens.includes(e)));
       expect(pair).toBeDefined();
       expect(c.ref - pair.contrast).toBeLessThanOrEqual(c.tol ?? Math.abs(c.main - c.ref) + GROUP_TOL);
     }
