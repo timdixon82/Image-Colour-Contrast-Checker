@@ -1,6 +1,6 @@
 # Brief: split detected text boxes at clearly large gaps
 
-Status: active
+Status: done
 
 Tier: 1
 
