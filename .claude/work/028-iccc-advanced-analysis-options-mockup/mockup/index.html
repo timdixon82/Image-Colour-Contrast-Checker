@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mockup: Advanced options for Image Colour Contrast Checker</title>
+  <!-- Real tokens and the four themes come from the product stylesheet. -->
+  <link rel="stylesheet" href="../../../../src/styles.css">
+  <style>
+    /* Mockup-only layout. Every colour, size and space is a token from src/styles.css. */
+    body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-size: var(--text-base); line-height: var(--leading-body); }
+    .wrap { max-width: 860px; margin: 0 auto; padding: var(--space-6) var(--space-4); }
+    .mock-header { background: var(--bg-card); border-bottom: 1px solid var(--border); }
+    .mock-header .wrap { padding-block: var(--space-4); }
+    h1 { font-size: var(--text-2xl); line-height: var(--leading-tight); margin: 0 0 var(--space-2); letter-spacing: var(--tracking-h1); }
+    h2 { font-size: var(--text-xl); line-height: var(--leading-tight); margin: var(--space-8) 0 var(--space-3); }
+    h3 { font-size: var(--text-lg); line-height: var(--leading-tight); margin: var(--space-4) 0 var(--space-2); }
+    p { margin: 0 0 var(--space-3); }
+    .muted { color: var(--fg-muted); }
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-4); box-shadow: var(--shadow); }
+    .btn, select { min-height: var(--hit); min-width: var(--hit); padding: 0 var(--space-4); font: inherit; border-radius: var(--radius); border: 2px solid var(--accent); }
+    .btn { background: var(--button-bg); color: var(--accent-text); font-weight: var(--weight-bold); cursor: pointer; }
+    .btn:hover { background: var(--button-bg-hover); }
+    .btn.secondary { background: var(--bg-card); color: var(--accent-small); }
+    .btn[aria-disabled="true"] { background: var(--neutral-bg); color: var(--fg-muted); border-color: var(--border); border-style: dashed; cursor: not-allowed; }
+    select { background: var(--bg-card); color: var(--fg); }
+    .row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+    .theme-bar { margin-bottom: var(--space-4); }
+
+    /* Disclosure */
+    details.adv { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); }
+    details.adv > summary { min-height: var(--hit); padding: var(--space-3) var(--space-4); cursor: pointer; font-weight: var(--weight-bold); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+    details.adv > summary:focus-visible { outline-offset: -3px; }
+    .sel-state { font-weight: var(--weight-regular); color: var(--fg-muted); }
+    .sel-state.partial { color: var(--warn); background: var(--warn-bg); padding: 0 var(--space-2); border-radius: var(--radius); font-weight: var(--weight-bold); }
+    .adv-body { padding: 0 var(--space-4) var(--space-4); border-top: 1px solid var(--border); }
+    fieldset { border: 1px solid var(--border); border-radius: var(--radius); margin: var(--space-4) 0 0; padding: var(--space-3) var(--space-4) var(--space-2); }
+    legend { font-weight: var(--weight-bold); padding: 0 var(--space-2); }
+    .hint { color: var(--fg-muted); font-size: var(--text-sm); margin: 0 0 var(--space-2); }
+    .opt { display: flex; gap: var(--space-3); align-items: flex-start; min-height: var(--hit); padding: var(--space-2) 0; cursor: pointer; }
+    .opt input { width: 24px; height: 24px; margin: var(--space-1) 0 0; flex: none; accent-color: var(--accent); }
+    .opt .t { display: block; }
+    .opt .d { display: block; color: var(--fg-muted); font-size: var(--text-sm); }
+    .tag { display: inline-block; font-size: var(--text-xs); font-weight: var(--weight-bold); background: var(--neutral-bg); color: var(--neutral); border: 1px solid var(--border); border-radius: 999px; padding: 0 var(--space-2); margin-left: var(--space-2); }
+    .err { color: var(--fail); background: var(--fail-bg); border-left: 4px solid var(--fail); padding: var(--space-2) var(--space-3); margin: var(--space-3) 0 0; font-weight: var(--weight-bold); }
+    .err[hidden] { display: none; }
+    .actions { margin-top: var(--space-4); }
+
+    /* Preview */
+    .banner { background: var(--warn-bg); color: var(--warn); border: 2px solid var(--warn); border-radius: var(--radius); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); }
+    .banner.full { background: var(--neutral-bg); color: var(--fg); border-color: var(--border); }
+    .banner strong { display: block; }
+    table { border-collapse: collapse; width: 100%; background: var(--bg-card); }
+    th, td { text-align: left; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--neutral-bg); }
+    .scroll { overflow-x: auto; }
+    .scroll:focus-visible { outline-offset: 0; }
+    .pill { display: inline-block; font-weight: var(--weight-bold); padding: 0 var(--space-2); border-radius: 999px; border: 1px solid currentcolor; }
+    .p-pass { color: var(--pass); background: var(--pass-bg); }
+    .p-fail { color: var(--fail); background: var(--fail-bg); }
+    .p-skip { color: var(--neutral); background: var(--neutral-bg); border-style: dashed; }
+    pre { background: var(--code-bg); color: var(--fg); font-family: var(--font-mono); font-size: var(--text-sm); padding: var(--space-3) var(--space-4); border-radius: var(--radius); overflow-x: auto; white-space: pre-wrap; margin: 0; }
+    .skip-link { z-index: 10; }
+    @media (prefers-reduced-motion: no-preference) { details.adv { transition: none; } }
+  </style>
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="mock-header">
+    <div class="wrap">
+      <h1>Image Colour Contrast Checker</h1>
+      <p class="muted">Design mockup: Advanced options. Nothing here changes the live product.</p>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <div class="theme-bar row">
+      <label for="theme">Theme (mockup control only)</label>
+      <select id="theme">
+        <option value="light" selected>Light</option>
+        <option value="dark">Dark</option>
+        <option value="muted-light">Muted Light</option>
+        <option value="muted-dark">Muted Dark</option>
+      </select>
+    </div>
+
+    <h2>1. Before you analyse: choose images and options</h2>
+    <div class="card">
+      <p><strong>Add images</strong>. Drop images here or use the button. This stands in for the real drop zone.</p>
+      <button type="button" class="btn">Choose images</button>
+    </div>
+
+    <p style="margin-top: var(--space-4)"></p>
+    <details class="adv" id="adv">
+      <summary>
+        <span>Advanced options</span>
+        <span class="sel-state" id="sel-state">All checks on, everything included</span>
+      </summary>
+      <div class="adv-body">
+        <p class="hint" style="margin-top: var(--space-3)">Optional. If you leave this closed, every check runs and the report shows everything.</p>
+
+        <fieldset aria-describedby="checks-hint">
+          <legend>Checks to run</legend>
+          <p class="hint" id="checks-hint">Switching a check off skips it. Skipped checks are named in the report.</p>
+          <p class="hint"><strong>WCAG compliance</strong></p>
+          <label class="opt"><input type="checkbox" name="check" value="wcag-aa" data-label="WCAG AA" checked><span><span class="t">WCAG AA</span><span class="d">Minimum contrast: 4.5 to 1 for small text, 3 to 1 for large text.</span></span></label>
+          <label class="opt"><input type="checkbox" name="check" value="wcag-aaa" data-label="WCAG AAA" checked><span><span class="t">WCAG AAA</span><span class="d">Enhanced contrast: 7 to 1 for small text, 4.5 to 1 for large text.</span></span></label>
+          <p class="hint"><strong>Advanced checks</strong></p>
+          <label class="opt"><input type="checkbox" name="check" value="apca" data-label="APCA" checked><span><span class="t">APCA</span><span class="d">Perceptual contrast score (Lc value).</span></span></label>
+          <label class="opt"><input type="checkbox" name="check" value="cvd" data-label="Colour vision" checked><span><span class="t">Colour vision</span><span class="d">Contrast as seen with deuteranopia, protanopia and tritanopia.</span></span></label>
+          <label class="opt"><input type="checkbox" name="check" value="vestibular" data-label="Vestibular" checked><span><span class="t">Vestibular</span><span class="d">Saturation that can cause discomfort.</span></span></label>
+          <label class="opt"><input type="checkbox" name="check" value="cognitive" data-label="Cognitive" checked><span><span class="t">Cognitive</span><span class="d">Colour pairs that may be hard to process.</span></span></label>
+          <p class="err" id="check-err" role="alert" hidden>Turn on at least one check. With none on, there is nothing to analyse.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Report contents</legend>
+          <p class="hint">Applies to the on-screen report, the PDF and the Markdown file together. Report sections are a proposal to confirm; see the design notes.</p>
+          <label class="opt"><input type="checkbox" name="section" value="summary" data-label="Summary of results" checked><span><span class="t">Summary of results</span><span class="d">The overall result for each image.</span></span></label>
+          <label class="opt"><input type="checkbox" name="section" value="detail" data-label="Detail for each colour combination" checked><span><span class="t">Detail for each colour combination</span><span class="d">The per-check rows for every pair.</span></span></label>
+          <label class="opt"><input type="checkbox" name="section" value="glossary" data-label="Explanation of the checks" checked><span><span class="t">Explanation of the checks</span><span class="d">The "What the checks mean" text.</span></span></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Which results to show</legend>
+          <label class="opt"><input type="radio" name="which" value="all" checked><span><span class="t">All colour combinations</span><span class="d">Pass, review and fail.</span></span></label>
+          <label class="opt"><input type="radio" name="which" value="fails"><span><span class="t">Only combinations that fail or need review<span class="tag">Needs new report logic</span></span><span class="d">Passing combinations are counted but not listed.</span></span></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Text size</legend>
+          <label class="opt"><input type="radio" name="size" value="auto" checked><span><span class="t">Work out from the image</span><span class="d">Today's behaviour. You can still change a single pair afterwards.</span></span></label>
+          <label class="opt"><input type="radio" name="size" value="small"><span><span class="t">Treat all text as small<span class="tag">Needs small engine change</span></span><span class="d">Uses the stricter thresholds for every pair.</span></span></label>
+          <label class="opt"><input type="radio" name="size" value="large"><span><span class="t">Treat all text as large<span class="tag">Needs small engine change</span></span><span class="d">Uses the relaxed thresholds for every pair.</span></span></label>
+        </fieldset>
+
+        <div class="row actions">
+          <button type="button" class="btn secondary" id="select-all">Select all and reset</button>
+          <button type="button" class="btn" id="analyse" aria-disabled="false">Analyse images</button>
+        </div>
+      </div>
+    </details>
+    <p class="hint" id="live" role="status" aria-live="polite" style="margin-top: var(--space-2)"></p>
+
+    <h2>2. How a partial report reads</h2>
+    <p>This preview updates as you change the options above. Try switching off a check.</p>
+
+    <h3>On-screen report</h3>
+    <section aria-labelledby="rep-h" class="card">
+      <h4 id="rep-h" style="margin: 0 0 var(--space-3); font-size: var(--text-lg)">Report for sample-banner.png</h4>
+      <div class="banner full" id="banner">
+        <strong id="banner-title">Full report</strong>
+        <span id="banner-text">All 6 checks were run and everything is included.</span>
+      </div>
+      <p id="verdict"><strong>Result:</strong> 2 colour combinations. 1 fails. 1 passes every check.</p>
+      <div class="scroll" tabindex="0" role="region" aria-label="Sample results table">
+        <table id="tbl">
+          <caption class="muted" style="text-align:left; padding-bottom: var(--space-2)">Sample results. Each row is one colour combination.</caption>
+          <thead id="tbl-head"></thead>
+          <tbody id="tbl-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <h3>Markdown file, first lines</h3>
+    <pre id="md" tabindex="0" aria-label="Markdown header preview"></pre>
+  </main>
+
+  <script>
+    var CHECKS = [
+      { id: 'wcag-aa', name: 'WCAG AA', a: 'Pass', b: 'Fail' },
+      { id: 'wcag-aaa', name: 'WCAG AAA', a: 'Fail', b: 'Fail' },
+      { id: 'apca', name: 'APCA', a: 'Pass', b: 'Fail' },
+      { id: 'cvd', name: 'Colour vision', a: 'Pass', b: 'Fail' },
+      { id: 'vestibular', name: 'Vestibular', a: 'Pass', b: 'Pass' },
+      { id: 'cognitive', name: 'Cognitive', a: 'Pass', b: 'Pass' }
+    ];
+    var SAMPLE = ['Navy text on white (contrast 11.2 to 1)', 'Grey text on pale grey (contrast 2.6 to 1)'];
+    var $ = function (s) { return document.querySelector(s); };
+    var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+    document.getElementById('theme').addEventListener('change', function (e) {
+      document.documentElement.setAttribute('data-theme', e.target.value);
+    });
+
+    function pill(v) {
+      if (v === 'Not run') return '<span class="pill p-skip">Not run</span>';
+      return '<span class="pill ' + (v === 'Pass' ? 'p-pass' : 'p-fail') + '">' + v + '</span>';
+    }
+
+    function update() {
+      var on = $$('input[name=check]:checked').map(function (c) { return c.value; });
+      var offNames = CHECKS.filter(function (c) { return on.indexOf(c.id) < 0; }).map(function (c) { return c.name; });
+      var offSections = $$('input[name=section]:not(:checked)').map(function (c) { return c.dataset.label; });
+      var which = $('input[name=which]:checked').value;
+      var size = $('input[name=size]:checked').value;
+      var n = on.length, total = CHECKS.length;
+      var nonDefault = [];
+      if (offNames.length) nonDefault.push('checks');
+      if (offSections.length) nonDefault.push('sections');
+      if (which !== 'all') nonDefault.push('results');
+      if (size !== 'auto') nonDefault.push('text size');
+      var partial = nonDefault.length > 0;
+
+      var state;
+      if (n === 0) state = '0 of 6 checks on. Turn on at least one.';
+      else if (!partial) state = 'All checks on, everything included';
+      else state = (n === total ? 'All 6 checks on' : n + ' of 6 checks on') + (nonDefault.length > (offNames.length ? 1 : 0) ? ', other options changed' : '');
+      var el = $('#sel-state');
+      el.textContent = state;
+      el.className = 'sel-state' + (partial || n === 0 ? ' partial' : '');
+      $('#check-err').hidden = n !== 0;
+      $('#analyse').setAttribute('aria-disabled', n === 0 ? 'true' : 'false');
+      $('#live').textContent = state;
+
+      var parts = [];
+      if (offNames.length) parts.push('Not run: ' + offNames.join(', ') + '.');
+      if (offSections.length) parts.push('Left out of this report: ' + offSections.join(', ') + '.');
+      if (which !== 'all') parts.push('Only combinations that fail or need review are listed.');
+      if (size !== 'auto') parts.push('All text was treated as ' + size + '.');
+
+      var b = $('#banner');
+      if (!partial) {
+        b.className = 'banner full';
+        $('#banner-title').textContent = 'Full report';
+        $('#banner-text').textContent = 'All 6 checks were run and everything is included.';
+      } else {
+        b.className = 'banner';
+        $('#banner-title').textContent = 'Partial report: ' + n + ' of 6 checks were run. This is not a full accessibility check.';
+        $('#banner-text').textContent = parts.join(' ');
+      }
+
+      // Verdict wording never says "passes" without naming the scope.
+      var failsNow = 0;
+      var rows = SAMPLE.map(function (label, i) {
+        var cells = CHECKS.map(function (c) {
+          var v = i === 0 ? c.a : c.b;
+          return on.indexOf(c.id) < 0 ? 'Not run' : v;
+        });
+        var bad = cells.some(function (v) { return v === 'Fail'; });
+        if (bad) failsNow++;
+        return { label: label, cells: cells, bad: bad };
+      });
+      var shown = which === 'all' ? rows : rows.filter(function (r) { return r.bad; });
+      var scope = n === total ? 'every check' : 'the ' + n + ' checks that were run';
+      $('#verdict').innerHTML = '<strong>Result:</strong> 2 colour combinations. ' + failsNow + (failsNow === 1 ? ' fails' : ' fail') +
+        ' at least one of ' + (n === total ? 'the checks' : scope) + '. ' + (n === total ? '' : 'No result is given for checks that were not run.');
+      if (which !== 'all') $('#verdict').innerHTML += ' ' + (2 - shown.length) + ' passing combination(s) not listed.';
+
+      var showDetail = !$('input[value=detail]').checked ? false : true;
+      var head = '<tr><th scope="col">Colour combination</th>';
+      if (showDetail) CHECKS.forEach(function (c) { if (on.indexOf(c.id) >= 0 || true) head += '<th scope="col">' + c.name + '</th>'; });
+      head += '</tr>';
+      $('#tbl-head').innerHTML = head;
+      $('#tbl-body').innerHTML = shown.map(function (r) {
+        var h = '<tr><th scope="row">' + r.label + '</th>';
+        if (showDetail) h += r.cells.map(function (v) { return '<td>' + pill(v) + '</td>'; }).join('');
+        return h + '</tr>';
+      }).join('');
+
+      var md = '# Image Colour Contrast Audit\n\n_Generated 2026-12-12 10:30_\n_Generated by [Image Colour Contrast Checker](https://image-colour-contrast-checker.timdixon.net)_\n';
+      if (partial) {
+        md += '\n> **Partial report: ' + n + ' of 6 checks were run. This is not a full accessibility check.**\n';
+        parts.forEach(function (p) { md += '> ' + p + '\n'; });
+      } else {
+        md += '\n> Full report: all 6 checks were run.\n';
+      }
+      md += '\n---\n\n> **Automated analysis only.** (existing disclaimer continues)';
+      $('#md').textContent = md;
+    }
+
+    $$('input').forEach(function (i) { i.addEventListener('change', update); });
+    $('#select-all').addEventListener('click', function () {
+      $$('input[type=checkbox]').forEach(function (c) { c.checked = true; });
+      $('input[name=which][value=all]').checked = true;
+      $('input[name=size][value=auto]').checked = true;
+      update();
+    });
+    $('#analyse').addEventListener('click', function (e) {
+      if (this.getAttribute('aria-disabled') === 'true') { e.preventDefault(); $('#live').textContent = 'Turn on at least one check before analysing.'; }
+    });
+    update();
+  </script>
+</body>
+</html>
