@@ -281,6 +281,7 @@ resetBtn.addEventListener('click', () => {
   headerEl.innerHTML   = '';
   queueEl.innerHTML    = '';
   failuresEl.replaceChildren();
+  failuresEl.hidden    = true;
   showLanding(batchEls, chooseBtn);
 });
 
