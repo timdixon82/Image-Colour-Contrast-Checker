@@ -9,7 +9,7 @@
  * @module export/checks
  */
 
-import { CHECK_IDS, pairFails } from '../core/analyse.js';
+import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import {
   sizeFlippedNote, scopeSentence, partialLine, passWithScope, checkNames, partialPillSuffix
 } from './strings.js';
@@ -115,12 +115,7 @@ export function advancedLine(report) {
 
 const ADVANCED_IDS = ['apca', 'cvd', 'vestibular', 'cognitive'];
 
-/** Worst-of colour-vision-deficiency verdict for one pair. */
-export function cvdStatus(p) {
-  const allPass = ['deuteranopia', 'protanopia', 'tritanopia'].every((k) => p.cvd[k].pass);
-  if (allPass) return 'PASS';
-  return p.cvdRisk ? 'WARN' : 'FAIL';
-}
+export { cvdStatus };
 
 /** Severity ordering so a group can roll up to its worst check. */
 function severity(status) {
@@ -177,7 +172,8 @@ export function pairBadges(p, on = CHECK_IDS) {
     { id: 'wcag-aa',  label: 'WCAG AA',        short: 'AA',       status: p.pass ? 'PASS' : 'FAIL' },
     { id: 'wcag-aaa', label: 'WCAG AAA',       short: 'AAA',      status: p.passAaa ? 'PASS' : 'FAIL' },
     { id: 'advanced', label: 'Advanced Checks', short: 'Advanced', status: advancedStatus(p, on) }
-  ].filter((b) => (b.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(b.id)));
+  ].filter((b) => (b.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(b.id)))
+    .map((b) => ({ ...b, partial: on.length < CHECK_IDS.length }));
 }
 
 /**

@@ -153,6 +153,14 @@ describe('remembered choices', () => {
     expect(loadChecks(s)).toEqual(['wcag-aa', 'apca']);
     saveChecks(CHECK_IDS, s);
     expect(s.m.has(CHECKS_STORAGE_KEY)).toBe(false);
+    saveChecks(['apca'], s);
+    saveChecks([], s);
+    expect(s.m.has(CHECKS_STORAGE_KEY)).toBe(false); // none on: no '[]' is stored
+  });
+  it('pair badges are marked partial only when fewer than six checks ran', () => {
+    const p = greyReport().colourPairs[0];
+    expect(pairBadges(p, ['apca']).every((b) => b.partial)).toBe(true);
+    expect(pairBadges(p).some((b) => b.partial)).toBe(false);
   });
   it('falls back to all on when the value is corrupt, empty or unknown', () => {
     for (const bad of ['{not json', '[]', '"x"', '["bogus"]', '42']) expect(loadChecks(fake(bad))).toEqual(CHECK_IDS);

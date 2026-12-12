@@ -11,8 +11,9 @@ import {
   vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, VESTIBULAR_CHECKER_BRAND_LABEL,
   SCREENSHOT_SCALE_OPTIONS, SCREENSHOT_SCALE_GUESS_SUFFIX, SCREENSHOT_SCALE_HELP,
   screenshotScaleLabel, screenshotScaleLine,
-  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, sizeLine
+  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, sizeLine, partialPillSuffix
 }                                                                   from '../export/strings.js';
+import { CHECK_IDS } from '../core/analyse.js';
 import {
   pairChecks, wcagLine, advancedLine,
   advancedStatus, pairBadges, statusWord, CHECK_GROUPS, reportChecks
@@ -297,7 +298,7 @@ function buildResultLine(report) {
   if (report.hasText && report.colourPairs.length) {
     const badges = document.createElement('span');
     badges.className = 'card-verdict';
-    for (const b of imageBadges(report)) badges.append(badge(b.label, b.status));
+    for (const b of imageBadges(report)) badges.append(badge(b.label, b.status, undefined, b.partial));
     line.append(badges);
   } else {
     line.append(document.createTextNode(`${verdictBadge(report.verdict)} — ${report.detail}`));
@@ -310,6 +311,7 @@ function imageBadges(report) {
   const pairs = report.colourPairs;
   const on    = reportChecks(report);
   const adv   = pairs.map((p) => advancedStatus(p, on));
+  const partial = on.length < CHECK_IDS.length;
   return [
     { id: 'wcag-aa',  label: 'WCAG AA',  short: 'AA',  status: pairs.every((p) => p.pass) ? 'PASS' : 'FAIL' },
     { id: 'wcag-aaa', label: 'WCAG AAA', short: 'AAA', status: pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL' },
@@ -319,7 +321,7 @@ function imageBadges(report) {
     }
   ].filter((b) => (b.id === 'advanced'
     ? ['apca', 'cvd', 'vestibular', 'cognitive'].some((id) => on.includes(id))
-    : on.includes(b.id)));
+    : on.includes(b.id))).map((b) => ({ ...b, partial }));
 }
 
 /**
@@ -332,12 +334,12 @@ function fillBadgeCells(wcagCell, advCell, badges) {
   if (wcag.length) {
     const wrap = document.createElement('div');
     wrap.className = 'row-badges';
-    wrap.append(...wcag.map((b) => badge(b.short, b.status, b.label)));
+    wrap.append(...wcag.map((b) => badge(b.short, b.status, b.label, b.partial)));
     wcagCell.append(wrap);
   } else {
     wcagCell.textContent = '—';
   }
-  if (adv) advCell.append(badge('', adv.status, 'Advanced checks'));
+  if (adv) advCell.append(badge('', adv.status, 'Advanced checks', adv.partial));
   else advCell.textContent = '—';
 }
 
@@ -634,8 +636,9 @@ function pill(text, status) {
  * @param {string} status      PASS | WARN | FAIL
  * @param {string} [fullLabel] Longer label for the accessible name
  */
-function badge(label, status, fullLabel) {
-  const word = statusWord(status);
+function badge(label, status, fullLabel, partial = false) {
+  // A bare Pass on a partial report would read as a full pass: say what it covers.
+  const word = statusWord(status) + (partial && status === 'PASS' ? partialPillSuffix : '');
   const span = pill(label ? `${label} ${word}` : word, status);
   span.classList.add('badge');
   span.setAttribute('aria-label', `${fullLabel || label}: ${word}`);

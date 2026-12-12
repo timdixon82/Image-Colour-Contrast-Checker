@@ -35,33 +35,42 @@ export function normaliseChecks(list) {
   return CHECK_IDS.filter((id) => set.has(id));
 }
 
+/** Worst-of colour-vision verdict for one pair: a Fail row, a Review row (risk) or a Pass. */
+export function cvdStatus(p) {
+  if (CVD_DICHROMACIES.every((k) => p.cvd[k].pass)) return 'PASS';
+  return p.cvdRisk ? 'WARN' : 'FAIL';
+}
+
 /**
- * Roll the checks that were run for one pair into a single PASS/WARN/FAIL.
- * With all six on this matches the original rule (AAA never decides it). If AA
- * is off but AAA is on, a failing AAA counts as a FAIL so the verdict is not empty.
+ * Roll the checks that were run for one pair into a single PASS/WARN/FAIL. This
+ * is the one place that decides it; every consumer reads p.overall or pairFails.
+ * Rule: a Fail on any check that is on makes the pair FAIL. With all six on this
+ * matches the original rule (AAA never decides it). If AA is off but AAA is on,
+ * a failing AAA counts as a FAIL so the verdict is not empty.
  */
 function overallVerdict(p, on = CHECK_IDS) {
   const has = (id) => on.includes(id);
   if ((has('wcag-aa') && !p.pass) || (!has('wcag-aa') && has('wcag-aaa') && !p.passAaa)
     || (has('apca') && p.apca.status === 'FAIL') || (has('vestibular') && p.vestibular.status === 'HIGH')
-    || (has('cognitive') && p.cognitive.status === 'FAIL'))
+    || (has('cognitive') && p.cognitive.status === 'FAIL') || (has('cvd') && cvdStatus(p) === 'FAIL'))
     return 'FAIL';
   // 'HARSH' is not a FAIL but it is worth a review, so it raises the verdict
   // to WARN here to match the warning severity assigned by advancedStatus in
   // checks.js, keeping the top-level overall field consistent with the detail panel.
   if ((has('apca') && p.apca.status === 'WARN') || (has('vestibular') && p.vestibular.status === 'WARN')
     || (has('cognitive') && (p.cognitive.status === 'WARN' || p.cognitive.status === 'HARSH'))
-    || (has('cvd') && p.cvdRisk))
+    || (has('cvd') && cvdStatus(p) === 'WARN'))
     return 'WARN';
   return 'PASS';
 }
 
 /**
- * Whether a pair counts as failing the checks that were run. With AA on this is
- * the original rule (fails AA). Without AA, any failing check that was run counts.
+ * Whether a pair counts as failing the checks that were run. A full run keeps
+ * the original rule (fails AA). A partial run never passes a pair while any
+ * check that was run fails: it reads the rolled-up verdict.
  */
 export function pairFails(p, on = CHECK_IDS) {
-  return on.includes('wcag-aa') ? !p.pass : overallVerdict(p, on) === 'FAIL';
+  return on.length >= CHECK_IDS.length ? !p.pass : overallVerdict(p, on) === 'FAIL';
 }
 
 /**

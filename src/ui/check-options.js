@@ -26,10 +26,11 @@ export function loadChecks(storage = defaultStorage()) {
   }
 }
 
-/** Remembers a selection. All six on is the default, so that clears the key instead. */
+/** Remembers a selection. All six on (the default) or none on clears the key instead. */
 export function saveChecks(ids, storage = defaultStorage()) {
   try {
-    if (normaliseChecks(ids).length === CHECK_IDS.length) storage?.removeItem(CHECKS_STORAGE_KEY);
+    const n = normaliseChecks(ids).length;
+    if (n === CHECK_IDS.length || n === 0) storage?.removeItem(CHECKS_STORAGE_KEY);
     else storage?.setItem(CHECKS_STORAGE_KEY, JSON.stringify(normaliseChecks(ids)));
   } catch { /* blocked storage: the choice still works for this visit */ }
 }
