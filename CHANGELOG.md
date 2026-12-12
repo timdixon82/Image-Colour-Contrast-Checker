@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.8.0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.7.0...v0.8.0) (2026-12-12)
+
+
+### Features
+
+* add a screenshot scale choice with a best guess (0.9.0) ([3be037f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/3be037f3c73ca924815fe8a84eb17d8d690aa4da))
+* split a detected box at a clearly wide ink-free gap (0.10.0) ([50c68a4](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/50c68a41828ece18885dbb72b0796b8eab757bdf))
+* split a detected box at a clearly wide ink-free gap (0.10.0) ([44c9984](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/44c99846864c326ed153b1aec348d9dec88b9dd0))
+
+
+### Bug Fixes
+
+* **deps:** move stylelint and stylelint-config-standard to 18.1.0 and 41.1.0 together ([bf0ad69](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/bf0ad69897973671bda546b312a14ec389ab7c6a))
+* **deps:** resolve protobufjs, glob and minimatch security alerts ([7131297](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/7131297e12f3142133b01b3187293992bfa3c397))
+* **deps:** resolve protobufjs, glob and minimatch security alerts ([f429db3](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/f429db3571cdb246c04a3c97d3ee0fc17025ceef))
+* **deps:** stylelint 18.1.0 with stylelint-config-standard 41.1.0 ([eb3e6c6](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/eb3e6c6fcb80c34beb931a0a95932e14f01138f1))
+* judge large text from glyph height and report the true ink colour (0.8.0) ([256ad84](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/256ad84790741c584696129f5a41181a85c0fa21))
+* judge large text from letter height and report the true ink colour (0.8.0) ([f883eb0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/f883eb02f9ad47d4e8a7419f2c419bf2ab539c4f))
+* judge text size in original image pixels (0.8.1) ([050bc84](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/050bc8498101a1c835870ccee38657d0fdbeb75d))
+* measure text colour accurately (0.7.2) ([0b4f81f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/0b4f81fa3d863987a80373d46eec9fa9aeea14b3))
+* read text ink from its strongest pixels (0.7.2) ([77a3886](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/77a3886cb4cada3e9eb7b5620f6b81983f3f4e7d))
+* read the solid ink colour, never lower than before ([52b68eb](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/52b68ebd84a42c5a15eefc31436f5ca01817f0a4))
+* use the solid ink colour for display only ([ab7e5b6](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/ab7e5b68792c99891f42179b80a2ad28b8e1a726))
+* use the solid ink reading only where no verdict changes ([05b8bd4](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/05b8bd45e3e833151577970610f9e54bd2e531ab))
+
 ## [0.7.0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.6.0...v0.7.0) (2026-10-26)
 
 
