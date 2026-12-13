@@ -45,7 +45,7 @@ const inOrder = (text, parts) => {
 };
 
 const ORDER = [
-  'Image Colour Contrast Audit', 'This report checks', 'generated automatically',
+  'Image Colour Contrast Audit', 'All checks have been included', 'generated automatically',
   '1 image could not be checked', 'Summary', 'Results for each image', 'shot.png',
   'Image scale used: 1x', 'Colour combinations', 'on #FFFFFF, large text',
   'Manual override (detected: small)', 'Depends on your text size', 'Check elsewhere',

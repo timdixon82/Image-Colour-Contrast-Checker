@@ -40,7 +40,7 @@ import {
 
 import {
   pairChecks, wcagLine, advancedLine, badgeWord, statusWord, CHECK_GROUPS,
-  reportChecks, reportScope, imageBadges, resultDetail, resultCells, orderedPairs, dependsOnSize,
+  reportChecks, reportScope, imageBadges, resultDetail, resultCells, resultGroups, orderedPairs, dependsOnSize,
 } from './checks.js';
 
 import { LOGO_RECTS, LOGO_SIZE } from './logo.js';
@@ -115,8 +115,9 @@ const PAGE_W = 515;
 const RESULT_COL_W = 90;
 // Summary table words: file names and results alike, above the 10 pt body text.
 const SUMMARY_SIZE = 11;
-// Colours, text and size, then the three results: adds up to PAGE_W.
-const PAIR_COL_W = [120, 155, 80, 80, 80];
+// Colours, then text and size, then a column for each result: adds up to PAGE_W.
+const COLOURS_COL_W = 120;
+const PAIR_RESULT_COL_W = 80;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -197,10 +198,11 @@ function resultText(cell) {
  */
 export function summaryTable(entries) {
   const head = (text) => ({ type: 'TH', scope: 'column', text, font: { src: 'Medium' }, backgroundColor: '#E7EAED' }); /* Muted Light --neutral-bg */
+  const groups = resultGroups(reportChecks(entries[0]?.report));
   return {
-    columnStyles: [{ width: PAGE_W - RESULT_COL_W * 3 }, { width: RESULT_COL_W }, { width: RESULT_COL_W }, { width: RESULT_COL_W }],
+    columnStyles: [{ width: PAGE_W - RESULT_COL_W * groups.length }, ...groups.map(() => ({ width: RESULT_COL_W }))],
     data: [
-      SUMMARY_COLUMNS.map(head),
+      [...SUMMARY_COLUMNS, ...groups.map((g) => g.label)].map(head),
       ...entries.map((e) => [
         { text: e.filename, font: { size: SUMMARY_SIZE } },
         ...resultCells(e.report).map((c) => pillCell(c.status ?? 'NO_TEXT', resultText(c))),
@@ -350,10 +352,12 @@ function drawPair(doc, report, pair, asset) {
   ensureSpace(doc, 150);
   heading(doc, 5, pairHeading(pair, twin), 11);
   const words = pair.examples.map((e) => `"${e}"`).join(', ');
+  const groups = resultGroups(on);
+  const textW = PAGE_W - COLOURS_COL_W - PAIR_RESULT_COL_W * groups.length;
   addTable(doc, {
-    columnStyles: PAIR_COL_W.map((width) => ({ width })),
+    columnStyles: [COLOURS_COL_W, textW, ...groups.map(() => PAIR_RESULT_COL_W)].map((width) => ({ width })),
     rows: [
-      PAIR_COLUMNS.map(th),
+      [...PAIR_COLUMNS, ...groups.map((g) => g.label)].map(th),
       [
         { type: 'TH', scope: 'row', fontSize: 9, swatches: [pair.fgHex, pair.bgHex],
           content: `${textColourLabel(pair.fgHex)}\n${backgroundLabel(pair.bgHex)}` },

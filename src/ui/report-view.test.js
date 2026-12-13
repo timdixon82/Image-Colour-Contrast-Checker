@@ -38,10 +38,9 @@ describe('verdict cards', () => {
     });
     expect(card(summaryCards([report(136)], 1), 'wcag-aa').word).toBe('Fail');
   });
-  it('name the checks behind a Pass on a reduced run, and say what was off', () => {
+  it('show only the checks that were run', () => {
     const cards = summaryCards([report(0, ['wcag-aa'])], 0);
-    expect(card(cards, 'wcag-aa').word).toBe('Pass: WCAG AA only');
-    expect(card(cards, 'wcag-aaa')).toMatchObject({ word: 'Not run', note: 'Switched off' });
+    expect(cards.map((c) => [c.id, c.word])).toEqual([['wcag-aa', 'Pass']]);
   });
   it('never turn "no text" into a pass', () => {
     const none = analyseImage({ width: 4, height: 4, data: new Uint8ClampedArray(64).fill(255) }, [], 1);
@@ -57,9 +56,9 @@ describe('verdict cards', () => {
 });
 
 describe('scope statement on screen', () => {
-  it('names only the checks that ran', () => {
-    expect(screenScope(CHECK_IDS)).toMatch(/^All six checks run\./);
-    expect(screenScope(['wcag-aa', 'cvd'])).toMatch(/^Only these checks run: WCAG AA, Colour vision\. .*check by hand/);
+  it('says what was and was not included', () => {
+    expect(screenScope(CHECK_IDS)).toMatch(/^All checks have been included: /);
+    expect(screenScope(['wcag-aa', 'cvd'])).toMatch(/^The following checks have been included: WCAG AA and colour vision\. Not included: .*check by hand/);
   });
 });
 

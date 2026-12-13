@@ -22,9 +22,6 @@ import { densityControl } from './settings.js';
 import { lineStartWidth } from '../core/split-boxes.js';
 import { iconButton, disclosure } from './icons.js';
 
-/** The column labels of the small verdict tiles, in resultCells() order. */
-const TILE_LABELS = ['AA', 'AAA', 'Advanced'];
-
 /** Widest row crop, in crop heights: 10.5rem at the 2.75rem set in styles.css. */
 const CROP_RATIO = 3.8;
 
@@ -58,7 +55,7 @@ export function renderThresholdsFooter(footerEl) {
 }
 
 /**
- * The three verdict cards, over every checked image.
+ * The verdict cards, over every checked image.
  *
  * @param {HTMLElement} summaryEl
  * @param {import('../core/schema.js').ReportData[]} reports
@@ -144,7 +141,7 @@ function uncheckedList(unchecked) {
   return box;
 }
 
-/** A verdict word as a pill; "Not run" and "No text detected" are plain text. */
+/** A verdict word as a pill; "No text detected" is plain text. */
 function verdict(text, status) {
   return make('span', status ? `pill pill-${pillClass(status)}` : 'no-verdict', text);
 }
@@ -155,14 +152,14 @@ function pillClass(status) {
   return 'warn'; // WARN, HARSH
 }
 
-/** The AA, AAA and Advanced verdicts of one pair, or of the whole image. */
+/** The verdicts of the groups that were run, for one pair or the whole image. */
 function tiles(report, pair) {
   if (!pair && !imageBadges(report).length) return make('p', 'no-verdict', NO_TEXT);
   const list = make('ul', 'tiles');
   list.setAttribute('role', 'list');
-  resultCells(report, pair).forEach((cell, i) => {
+  resultCells(report, pair).forEach((cell) => {
     const item = make('li');
-    item.append(make('span', 'tile-label', TILE_LABELS[i]), verdict(cell.text, cell.status));
+    item.append(make('span', 'tile-label', cell.short), verdict(cell.text, cell.status));
     if (cell.depends) item.append(make('span', 'depends-note', DEPENDS_ON_SIZE));
     list.append(item);
   });

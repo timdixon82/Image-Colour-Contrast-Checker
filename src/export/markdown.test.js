@@ -15,7 +15,7 @@ describe('Markdown report', () => {
 
   it('says what a pass leaves out, under the scope sentence', () => {
     expect(buildMarkdown([entry(true)], 'now'))
-      .toMatch(/This report checks .*\*\*\n\nA pass covers only the text that was found\. Very faint or small text may be missed\.\n/);
+      .toMatch(/All checks have been included: .*\*\*\n\nA pass covers only the text that was found\. Very faint or small text may be missed\.\n/);
   });
 
   it('says nothing about scale when there is no text to size', () => {

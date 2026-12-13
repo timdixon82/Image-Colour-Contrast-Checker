@@ -1,6 +1,8 @@
 /**
- * No bare Pass on a reduced run: every Pass, Passes or "all pass" in the screen
- * strings, the Markdown and the PDF text names the checks it covers.
+ * No unnamed Pass on a reduced run: every Pass, Passes or "all pass" in the
+ * screen strings, the Markdown and the PDF text names the checks it covers, or
+ * sits under a row label or column heading that does. Checks that were not run
+ * have no column, row or "Not run".
  */
 
 import { describe, it, expect, vi } from 'vitest';
@@ -57,7 +59,8 @@ const namesOf = (id) => NAMES[id] ?? [CHECK_OPTIONS.find((o) => o.id === id).phr
 
 /** Every line with a pass word must name one of the selected checks in the same line. */
 function barePasses(lines, ids) {
-  const names = ids.flatMap(namesOf).map((n) => n.toLowerCase());
+  const advanced = CHECK_IDS.slice(2).every((id) => ids.includes(id)) ? ['Advanced checks'] : [];
+  const names = [...ids.flatMap(namesOf), ...advanced].map((n) => n.toLowerCase());
   // A name counts only when it is not a fragment of a longer word (so "AA" does not match "AAA").
   const hasName = (line, n) => {
     const l = line.toLowerCase();
@@ -72,6 +75,18 @@ function barePasses(lines, ids) {
   return lines.filter((l) => l !== passScopeNote() && /\bpass(es)?\b/i.test(l) && !names.some((n) => hasName(l, n)));
 }
 
+/** Markdown lines, with each table cell prefixed by its column heading. */
+function headedLines(md) {
+  let head = null;
+  return md.split('\n').flatMap((line, i, all) => {
+    if (!line.startsWith('|')) { head = null; return [line]; }
+    if (all[i + 1]?.startsWith('|---')) { head = line.split(' | '); return []; }
+    // The check tables name the check on each row, so those rows stay whole.
+    if (!head || /^\| Check\b/.test(head.join(' | '))) return [line];
+    return line.split(' | ').map((cell, n) => `${head[n]} ${cell}`);
+  });
+}
+
 describe.each(Object.entries(SELECTIONS))('no bare Pass: %s', (_label, ids) => {
   it('screen strings, Markdown and PDF name the checks behind every Pass', async () => {
     for (const rgb of COLOURS) {
@@ -81,23 +96,28 @@ describe.each(Object.entries(SELECTIONS))('no bare Pass: %s', (_label, ids) => {
         ...r.colourPairs.flatMap((p) => pairBadges(p, ids).map((b) => `${b.label} ${badgeWord(b)}`))
       ].filter(Boolean);
       expect(barePasses(screen, ids), 'screen').toEqual([]);
-      expect(barePasses(buildMarkdown([entryFor(r)], 'now').split('\n'), ids), 'markdown').toEqual([]);
+      const md = buildMarkdown([entryFor(r)], 'now');
+      expect(barePasses(headedLines(md), ids), 'markdown').toEqual([]);
+      expect(md).not.toMatch(/Not run|Turned off|Switched off/);
+      for (const [id, column] of [['wcag-aa', '| WCAG AA |'], ['wcag-aaa', '| WCAG AAA |']]) {
+        expect(md.includes(column), column).toBe(ids.includes(id));
+      }
       pdfText.length = 0;
       await buildPdf([entryFor(r)], 'now');
       expect(pdfText.length).toBeGreaterThan(0);
-      // A lone "Pass" is a check-table cell: the check name sits in a cell just before it.
+      // A cell that is exactly "Pass" is labelled by its column heading or row.
       const cells = pdfText.flatMap((t) => t.split('\n'));
-      const lines = cells.map((t, i) => (/^pass$/i.test(t) ? `${cells.slice(Math.max(0, i - 3), i).join(' ')} ${t}` : t));
-      expect(barePasses(lines, ids), 'pdf').toEqual([]);
+      expect(barePasses(cells.filter((t) => t !== 'Pass'), ids), 'pdf').toEqual([]);
+      expect(pdfText.join('\n')).not.toMatch(/Not run|Turned off|Switched off/);
     }
   });
 });
 
 describe('words never used on screen or in exports', () => {
-  it('no "partial" and no "checks run only" in any reduced report', () => {
+  it('no "partial" and no "only these checks" in any reduced report', () => {
     for (const ids of Object.values(SELECTIONS)) {
       const md = buildMarkdown([entryFor(report([0, 0, 0], ids))], 'now');
-      expect(md).not.toMatch(/partial|checks run only/i);
+      expect(md).not.toMatch(/partial|checks run only|only these checks|this report checks/i);
     }
   });
 });
@@ -109,27 +129,28 @@ describe('a pass names only the checks that passed', () => {
   const words = (r) => imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`);
 
   it('image results pass AA and fail AAA', () => {
-    expect(words(report(grey, both))).toEqual(['WCAG AA Pass: WCAG AA only', 'WCAG AAA Fail']);
+    expect(words(report(grey, both))).toEqual(['WCAG AA Pass', 'WCAG AAA Fail']);
   });
 
   it('Markdown summary, result line and PDF text never claim an AAA pass', async () => {
     const r = report(grey, both);
     const md = buildMarkdown([entryFor(r)], 'now');
-    expect(md).toContain('| Image | WCAG AA | WCAG AAA | Advanced checks |');
-    expect(md).toContain('| **Pass: WCAG AA only** | **Fail** | Not run |');
-    expect(md).toContain('**Result:** WCAG AA: **Pass: WCAG AA only** · WCAG AAA: **Fail**');
+    expect(md).toContain('| Image | WCAG AA | WCAG AAA |\n');
+    expect(md).toContain('| **Pass** | **Fail** |');
+    expect(md).toContain('**Result:** WCAG AA: **Pass** · WCAG AAA: **Fail**');
+    expect(md).toContain('Passes: WCAG AA only. Fail: WCAG AAA.');
     expect(md).not.toContain('PASS: WCAG AA and WCAG AAA');
     expect(md).not.toContain('Passes: WCAG AA and WCAG AAA');
     pdfText.length = 0;
     await buildPdf([entryFor(r)], 'now');
     const text = pdfText.join('\n');
-    expect(text).toContain('WCAG AA: Pass: WCAG AA only');
+    expect(text).toContain('WCAG AA: Pass');
     expect(text).toContain('WCAG AAA: Fail');
     expect(text).not.toMatch(/pass(es)?: WCAG AA and/i);
   });
 
   it('still names each when both pass', () => {
-    expect(words(report([0, 0, 0], both))).toEqual(['WCAG AA Pass: WCAG AA only', 'WCAG AAA Pass: WCAG AAA only']);
+    expect(words(report([0, 0, 0], both))).toEqual(['WCAG AA Pass', 'WCAG AAA Pass']);
   });
 
   it('uses singular agreement for one combination', () => {

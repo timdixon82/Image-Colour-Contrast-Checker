@@ -107,11 +107,9 @@ export const REPORT_TITLE = 'Image Colour Contrast Audit';
 export const SUMMARY_HEADING = 'Summary';
 export const IMAGES_HEADING = 'Results for each image';
 export const PAIRS_HEADING = 'Colour combinations';
-export const SUMMARY_COLUMNS = ['Image', 'WCAG AA', 'WCAG AAA', 'Advanced checks'];
-export const PAIR_COLUMNS = ['Colours', 'Text and size', 'WCAG AA', 'WCAG AAA', 'Advanced checks'];
-/** Result cell ids, in the column order of both tables. */
-export const RESULT_COLUMN_IDS = ['wcag-aa', 'wcag-aaa', 'advanced'];
-export const NOT_RUN = 'Not run';
+/** The fixed columns of each table; a result column follows for each group that was run. */
+export const SUMMARY_COLUMNS = ['Image'];
+export const PAIR_COLUMNS = ['Colours', 'Text and size'];
 export const NO_TEXT = 'No text detected';
 export const DEPENDS_ON_SIZE = 'Depends on your text size';
 export const RESULT_LABEL = 'Result:';
@@ -204,20 +202,34 @@ export const checkNames = (ids) =>
   joinWords(CHECK_OPTIONS.filter((o) => ids.includes(o.id)).map((o) => o.phrase));
 
 /**
- * The scope statement every report opens with: exactly what was checked.
- * @param {string[]} ids   the check ids that were run
- * @param {boolean} [many] true when the report covers more than one image
+ * The checks matching `keep`, named in plain words. The four Advanced checks
+ * read as their group name when all of them match.
  */
-export function scopeSentence(ids, many = false) {
-  const what = many ? 'the images' : 'the image';
-  if (ids.length >= CHECK_OPTIONS.length) return `This report checks ${what} for all six checks.`;
-  return `This report checks ${what} for ${checkNames(ids)} only.`;
+const listed = (keep) => {
+  const wcag     = CHECK_OPTIONS.filter((o) => o.id.startsWith('wcag') && keep(o.id));
+  const advanced = CHECK_OPTIONS.filter((o) => !o.id.startsWith('wcag'));
+  const picked   = advanced.filter((o) => keep(o.id));
+  return joinWords([
+    ...wcag.map((o) => o.phrase),
+    ...(picked.length === advanced.length ? ['Advanced checks'] : picked.map((o) => o.phrase))
+  ]);
+};
+
+/**
+ * The line at the top of the results and of every report: what was and was not checked.
+ * @param {string[]} ids  the check ids that were run
+ */
+export function scopeSentence(ids) {
+  const included = listed((id) => ids.includes(id));
+  return ids.length >= CHECK_OPTIONS.length
+    ? `All checks have been included: ${included}.`
+    : `The following checks have been included: ${included}. Not included: ${listed((id) => !ids.includes(id))}.`;
 }
 
 /** Names for a pass claim: one check reads "WCAG AA only", two or more read "A and B". */
 export const namesForPass = (ids) => checkNames(ids) + (ids.length === 1 ? ' only' : '');
 
-/** The scope text after a Pass on a run with fewer than six checks: "Pass: WCAG AA only". */
+/** The scope text after a Pass on a part-run Advanced group: "Pass: APCA only". */
 export const passNote = (ids) => namesForPass(ids);
 
 /** The run checks short of a pass, each named: "Fail: WCAG AAA. Needs review: APCA". */
@@ -283,10 +295,7 @@ export const checksSummary = (n) => (n === 0
 export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn on at least one check, then press Check images again.';
 
 /** The results screen. Reports keep their own, longer wording. */
-export const screenScope = (ids) => (ids.length >= CHECK_OPTIONS.length
-  ? 'All six checks run.'
-  : `Only these checks run: ${CHECK_OPTIONS.filter((o) => ids.includes(o.id)).map((o) => o.label).join(', ')}.`)
-  + ' Automated results: check by hand before you cite them.';
+export const screenScope = (ids) => `${scopeSentence(ids)} Automated results: check by hand before you cite them.`;
 
 /** The limit of any pass, on the results screen and in both reports. */
 export const passScopeNote = () => 'A pass covers only the text that was found. Very faint or small text may be missed.';
@@ -298,7 +307,6 @@ export const summaryCount = (status, count, total) => {
   }[status];
   return `${count} of ${total} colour ${total === 1 ? 'pair' : 'pairs'} ${count === 1 ? one : many}`;
 };
-export const SWITCHED_OFF = 'Switched off';
 export const INCOMPLETE = 'Incomplete';
 /** Text that was found but could not be checked: heading, note and each item. */
 export const uncheckedHeading = (n) => `${n} text ${n === 1 ? 'item' : 'items'} could not be checked`;

@@ -13,8 +13,8 @@ import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
 import { thresholdsFor } from '../core/contrast.js';
 import {
   sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
-  aaaFailBits, batchAnnouncement, shortfall, RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT,
-  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, SWITCHED_OFF, INCOMPLETE, noTextNote, failedHeading,
+  aaaFailBits, batchAnnouncement, shortfall, NO_TEXT,
+  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, INCOMPLETE, noTextNote, failedHeading,
   uncheckedHeading
 } from './strings.js';
 
@@ -33,7 +33,7 @@ export const isReduced = (report) => reportChecks(report).length < CHECK_IDS.len
  */
 export function reportScope(entries) {
   const ids = reportChecks(entries[0]?.report);
-  return { sentence: scopeSentence(ids, entries.length > 1) };
+  return { sentence: scopeSentence(ids) };
 }
 
 /**
@@ -144,24 +144,22 @@ export function orderedPairs(entry) {
 }
 
 /**
- * The three result cells of a table row, in column order, shared by the screen
- * and both exports. Without a pair they are the whole image's results.
+ * The result cells of a table row, one for each group that was run, shared by
+ * the screen and both exports. Without a pair they are the whole image's results.
  *
  * @param {import('../core/schema.js').ReportData} report
  * @param {import('../core/schema.js').ColourPair} [pair]
- * @returns {Array<{ text:string, status:string|null, depends:boolean }>}
+ * @returns {Array<{ short:string, text:string, status:string|null, depends:boolean }>}
  */
 export function resultCells(report, pair) {
-  const on      = reportChecks(report);
-  const pairs   = pair ? [pair] : report.colourPairs;
-  const badges  = pair ? pairBadges(pair, on) : imageBadges(report);
-  const hasText = Boolean(pair) || (report.hasText && pairs.length > 0);
-  return RESULT_COLUMN_IDS.map((id) => {
+  const on     = reportChecks(report);
+  const pairs  = pair ? [pair] : report.colourPairs;
+  const badges = pair ? pairBadges(pair, on) : imageBadges(report);
+  return resultGroups(on).map(({ id, short }) => {
     const b = badges.find((x) => x.id === id);
-    if (b) return { text: badgeWord(b), status: b.status, depends: dependsOnSize(pairs, id, on) };
-    // Never a dash: say whether the check was off or there was no text for it.
-    const noText = !hasText && resultGroups(on).some((g) => g.id === id);
-    return { text: noText ? NO_TEXT : NOT_RUN, status: null, depends: false };
+    // No badges means there was no text to judge: say so, never a dash.
+    if (!b) return { short, text: NO_TEXT, status: null, depends: false };
+    return { short, text: badgeWord(b), status: b.status, depends: dependsOnSize(pairs, id, on) };
   });
 }
 
@@ -386,16 +384,16 @@ export function imageBadges(report) {
 }
 
 /**
- * What a Pass on a badge covers, named; null on a full run. A group badge
- * names only the checks of that group that are on.
+ * What a Pass on a badge still has to name. WCAG AA and AAA are named beside
+ * their result; a part-run Advanced group is not, so its pass lists its checks.
  */
 export function badgeScope(id, on) {
-  if (on.length >= CHECK_IDS.length) return null;
-  const ids = id === 'advanced' ? on.filter((c) => ADVANCED_IDS.includes(c)) : [id];
-  return passNote(ids);
+  if (id !== 'advanced') return null;
+  const ids = on.filter((c) => ADVANCED_IDS.includes(c));
+  return ids.length < ADVANCED_IDS.length ? passNote(ids) : null;
 }
 
-/** Badge text word: "Pass", or "Pass: WCAG AA only" on a reduced run. */
+/** Badge text word: "Pass", or "Pass: APCA only" for a part-run Advanced group. */
 export const badgeWord = (b) => statusWord(b.status) + (b.scope && b.status === 'PASS' ? `: ${b.scope}` : '');
 
 /**
@@ -449,8 +447,8 @@ export function checkLine(c) {
 }
 
 /**
- * The three verdict cards at the top of the results screen, over every checked
- * image. A Pass never stands while an image could not be checked.
+ * The verdict cards at the top of the results screen, one for each group that
+ * was run, over every checked image. A Pass never stands while an image could not be checked.
  *
  * @param {import('../core/schema.js').ReportData[]} reports
  * @param {number} failed  images that could not be checked
@@ -460,10 +458,8 @@ export function summaryCards(reports, failed) {
   const pairs  = reports.flatMap((r) => (r.hasText ? r.colourPairs : []));
   const missed = reports.reduce((n, r) => n + (r.unchecked?.length ?? 0), 0);
   const noText = reports.filter((r) => !(r.hasText && r.colourPairs.length) && !r.unchecked?.length).length;
-  const groups = resultGroups(CHECK_IDS);
-  return groups.map(({ id, label }) => {
-    const card = { id, label, word: NOT_RUN, status: null, note: SWITCHED_OFF, depends: false };
-    if (!resultGroups(on).some((g) => g.id === id)) return card;
+  return resultGroups(on).map(({ id, label }) => {
+    const card = { id, label, status: null, depends: false };
     const notes = (...first) => [...first, noText ? noTextNote(noText) : ''].filter(Boolean).join('. ');
     const listed = missed ? uncheckedHeading(missed) : '';
     if (!pairs.length) {

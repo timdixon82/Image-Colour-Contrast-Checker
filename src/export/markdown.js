@@ -16,7 +16,7 @@ import {
 } from './strings.js';
 import {
   pairChecks, wcagLine, advancedLine, badgeWord, statusWord, CHECK_GROUPS,
-  reportChecks, reportScope, imageBadges, resultDetail, resultCells, orderedPairs, dependsOnSize
+  reportChecks, reportScope, imageBadges, resultDetail, resultCells, resultGroups, orderedPairs, dependsOnSize
 } from './checks.js';
 import { logoDataUrl } from './logo.js';
 
@@ -41,6 +41,9 @@ const table = (columns, rows) => [
 
 /** A result cell in the screen's words. */
 const mdCell = (c) => (c.status ? `**${c.text}**` : c.text) + (c.depends ? `<br>${DEPENDS_ON_SIZE}` : '');
+
+/** A table's columns: the fixed ones, then one for each group that was run. */
+const columnsFor = (fixed, report) => [...fixed, ...resultGroups(reportChecks(report)).map((g) => g.label)];
 
 /** The image's result line: each group named, as the screen's badges are. */
 function resultLine(report) {
@@ -70,7 +73,7 @@ function pairSection(report, p, asset) {
   const words = p.examples.map((e) => `"${esc(e)}"`).join(', ');
 
   const lines = [`##### ${pairHeading(p, twin)}`, ''];
-  lines.push(...table(PAIR_COLUMNS, [[
+  lines.push(...table(columnsFor(PAIR_COLUMNS, report), [[
     `${swatch(p.fgHex, p.bgHex)}${textColourLabel(p.fgHex)}<br>${backgroundLabel(p.bgHex)}`,
     [words, textItems(p.bboxes.length), sizeLine(p)].filter(Boolean).join('<br>'),
     ...resultCells(report, p).map(mdCell)
@@ -154,7 +157,7 @@ export function buildMarkdown(entries, timestamp, failed = []) {
   }
 
   lines.push(`## ${SUMMARY_HEADING}`, '');
-  lines.push(...table(SUMMARY_COLUMNS, entries.map((e) => [
+  lines.push(...table(columnsFor(SUMMARY_COLUMNS, entries[0]?.report), entries.map((e) => [
     `[${esc(e.filename)}](#${anchor(e.filename)})`,
     ...resultCells(e.report).map(mdCell)
   ])), '');
