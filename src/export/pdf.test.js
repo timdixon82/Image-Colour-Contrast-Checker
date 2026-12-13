@@ -185,6 +185,18 @@ describe.skipIf(!veraPdfAvailable)('pdf export — veraPDF PDF/UA-1 compliance',
   });
 });
 
+describe.skipIf(!veraPdfAvailable)('pdf export — long lines and missing characters', () => {
+  it('stays compliant when a line runs over pages and holds characters the font lacks', async () => {
+    const odd = { ...pairFail, examples: ['\u2605 \u4E2D \u{1F600}'] };
+    const e = {
+      ...entries[0], filename: '\u4E2D.png', report: { ...entries[0].report, colourPairs: [odd, pairPass] },
+      pairAssets: [{ pair: odd, lineSlices: Array(40).fill(PNG_1X1) }],
+    };
+    const xml = verapdfXml(await buildPdf([e], '1 June 2026 at 10:00'), 'pdf-long-line-test');
+    expect(xml).toContain('isCompliant="true"');
+  });
+});
+
 describe('PDF palette contrast (WCAG 2.2 AAA)', () => {
   const lum = (hex) => luminance(...hexToRgb(hex));
 

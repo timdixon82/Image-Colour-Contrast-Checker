@@ -125,7 +125,7 @@
  * @property {ColourPair} pair
  * @property {string}     [cropDataUrl]  PNG data URL of the row's picture of the text
  * @property {boolean}    [cut]          The picture shows only the start of its line
- * @property {string}     [lineDataUrl]  PNG data URL of the whole line
+ * @property {string[]}   [lineSlices]   PNG data URLs of the whole line, left to right
  */
 
 /**

@@ -13,7 +13,7 @@ import {
   IMAGE_COLUMNS, PAIR_COLUMNS, UNCHECKED_COLUMNS, CHECK_COLUMNS, NO_TEXT, DEPENDS_ON_SIZE,
   REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt, wholeLineAlt, wholeAreaAlt,
   SIZE_OPTIONS, effectiveLarge, isOverridden, screenSizeStatus, swatchText, swatchBackground,
-  screenScope, passScopeNote, pairHeading, detailsHeading, failedHeading, failedItem,
+  screenScope, passScopeNote, pairHeading, pairBlockHeading, failedHeading, failedItem,
   uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE
 } from './strings.js';
 import {
@@ -77,29 +77,30 @@ function imageHead(entry) {
   ]], cells.length);
 }
 
-/** The screen's rows, one per colour pair. Each line's picture is under its details heading, at full width. */
-function pairTable(entry) {
-  const { report } = entry;
+/** One pair's row under its column headings, so its block reads alone. */
+function pairSummary(report, p) {
   const on = reportChecks(report);
   const groups = resultGroups(on);
-  return table([...PAIR_COLUMNS.slice(1), ...groups.map((g) => g.short)], orderedPairs(entry).map((p) => {
-    const size = SIZE_OPTIONS[effectiveLarge(p) ? 1 : 0].label;
-    return [
-      p.examples.map(esc).join(', '),
-      isOverridden(p) ? `${size}<br>${screenSizeStatus(p, reliesOnChoice(p, on))}` : size,
-      `${swatch(p.fgHex, p.bgHex)}${swatchText(p.fgHex)}<br>${swatchBackground(p.bgHex)}`,
-      ...resultCells(report, p).map(mdCell)
-    ];
-  }), groups.length);
+  const size = SIZE_OPTIONS[effectiveLarge(p) ? 1 : 0].label;
+  return table([...PAIR_COLUMNS.slice(1), ...groups.map((g) => g.short)], [[
+    p.examples.map(esc).join(', '),
+    isOverridden(p) ? `${size}<br>${screenSizeStatus(p, reliesOnChoice(p, on))}` : size,
+    `${swatch(p.fgHex, p.bgHex)}${swatchText(p.fgHex)}<br>${swatchBackground(p.bgHex)}`,
+    ...resultCells(report, p).map(mdCell)
+  ]], groups.length);
 }
 
-/** What the screen shows behind a row's details button: the checks and the two links. */
-function pairDetails(report, p, line) {
+/**
+ * One pair's block: the picture of its line, its row, then what the screen shows
+ * behind its details button.
+ */
+function pairBlock(report, p, slices = []) {
   const on    = reportChecks(report);
   const twin  = report.colourPairs.some((q) => q !== p && q.fgHex === p.fgHex && q.bgHex === p.bgHex);
 
-  const lines = [`##### ${detailsHeading(pairHeading(p, twin), p.examples.map(esc).join(', '))}`, ''];
-  if (line) lines.push(image(wholeLineAlt(p.examples.join(', ')), line), '');
+  const lines = [`##### ${pairBlockHeading(pairHeading(p, twin), p.examples.map(esc).join(', '))}`, ''];
+  slices.forEach((src, i) => lines.push(image(i ? '' : wholeLineAlt(p.examples.join(', ')), src), ''));
+  lines.push(...pairSummary(report, p), '');
   const checks = pairChecks(p, on);
   const rows = [];
   for (const grp of CHECK_GROUPS) {
@@ -140,9 +141,9 @@ function imageSection(entry) {
   }
 
   if (report.hasText && report.colourPairs.length) {
-    lines.push(`#### ${PAIRS_HEADING}`, '', ...pairTable(entry), '');
+    lines.push(`#### ${PAIRS_HEADING}`, '');
     for (const p of orderedPairs(entry)) {
-      lines.push(...pairDetails(report, p, entry.pairAssets?.find((a) => a.pair === p)?.lineDataUrl));
+      lines.push(...pairBlock(report, p, entry.pairAssets?.find((a) => a.pair === p)?.lineSlices));
     }
   }
   return lines;

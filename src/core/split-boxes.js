@@ -91,6 +91,31 @@ export function lineStartWidth(img, max, margin) {
 }
 
 /**
+ * The whole of a long line as slices no wider than `max`, so each can be shown
+ * at a legible height. Cuts fall in a word gap, else a letter gap, else at `max`.
+ * Nothing is left out: the slices join up, with `margin` of blank at each end.
+ *
+ * @param {ImageData} img  the line's box only
+ * @returns {Array<{ x: number, w: number }>}  in pixels from the box's left
+ */
+export function lineSlices(img, max, margin) {
+  const gaps = interiorGaps(img, { x: 0, y: 0, w: img.width, h: img.height });
+  const end = img.width + margin;
+  const out = [];
+  let start = -margin;
+  while (end - start > max) {
+    const limit = start + max;
+    const fits = gaps.filter((g) => g.start < limit && g.start >= start + max / 3);
+    const gap = fits.filter((g) => g.end - g.start >= WORD_HEIGHTS * img.height).pop() ?? fits.pop();
+    const cut = gap ? Math.min(Math.floor((gap.start + gap.end) / 2), limit) : limit;
+    out.push({ x: start, w: cut - start });
+    start = cut;
+  }
+  out.push({ x: start, w: end - start });
+  return out;
+}
+
+/**
  * Split OCR words at clearly wide ink-free gaps.
  *
  * Text: with one whitespace-separated token per part, each part gets its

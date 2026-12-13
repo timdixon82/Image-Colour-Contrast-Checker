@@ -21,11 +21,13 @@ import {
   pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice, imageBadges
 }                                                                   from '../export/checks.js';
 import { densityControl, scaleSource } from './settings.js';
-import { lineStartWidth } from '../core/split-boxes.js';
+import { lineStartWidth, lineSlices } from '../core/split-boxes.js';
 import { iconButton, disclosure, pictureButton } from './icons.js';
 
 /** Widest row crop, in crop heights: under 10rem at the 2.75rem set in styles.css. */
 const CROP_RATIO = 3.6;
+/** Widest slice of an opened line: about 3rem tall across a 320 px screen. */
+const SLICE_RATIO = 5.5;
 
 const make = (tag, className = '', text = '') => {
   const node = document.createElement(tag);
@@ -204,7 +206,8 @@ function tiles(report, pair) {
 /**
  * The first line of a pair, drawn at one height so its letters stay readable.
  * A long line shows its start, with three dots beside it that a note explains.
- * The picture is a button that opens the whole line under the row.
+ * The picture is a button that opens the whole line under the row, in slices
+ * when it is too long to be legible as one.
  */
 function rowCrop(sourceCanvas, box, { id, words, name }) {
   // The margin grows with the text: a read box can sit tight on, or inside, the letters.
@@ -212,8 +215,9 @@ function rowCrop(sourceCanvas, box, { id, words, name }) {
   const max    = Math.floor(CROP_RATIO * (box.h + 2 * margin)) - margin;
   const cut    = box.w + margin > max;
   let shown = box;
+  let pixels;
   if (cut) {
-    const pixels = sourceCanvas.getContext('2d').getImageData(box.x, box.y, box.w, box.h);
+    pixels = sourceCanvas.getContext('2d').getImageData(box.x, box.y, box.w, box.h);
     // makeClip pads both sides alike, so take the right-hand padding off first.
     shown = { ...box, w: lineStartWidth(pixels, max, margin) - margin };
   }
@@ -225,20 +229,24 @@ function rowCrop(sourceCanvas, box, { id, words, name }) {
     mark.setAttribute('aria-hidden', 'true');
     line.append(mark);
   }
-  // The screen opens this, and the Markdown report embeds it.
-  const lineDataUrl = cut ? makeClip(sourceCanvas, [box], margin, false).dataUrl : dataUrl;
+  // The screen opens these, and both reports embed them.
+  const height = box.h + 2 * margin;
+  const slices = cut
+    ? lineSlices(pixels, Math.floor(SLICE_RATIO * height), margin).map(({ x, w }) =>
+      makeClip(sourceCanvas, [{ x: box.x + x, y: box.y - margin, w, h: height }], 0, false).dataUrl)
+    : [dataUrl];
   const [open, whole] = pictureButton({
     shown: line,
     name: showLine(name),
     alt: wholeLineAlt(words),
-    full: () => lineDataUrl,
+    full: () => slices,
     id: `whole-${id}`
   });
   whole.className += ' whole-line';
   const crop = make('div', 'crop');
   crop.append(open);
   if (cut) crop.append(make('span', 'sr-only', CROP_CUT_HIDDEN));
-  return { crop, whole, dataUrl, lineDataUrl, cut };
+  return { crop, whole, dataUrl, lineSlices: slices, cut };
 }
 
 /** One colour pair: crop, words, text size, colours, verdicts and the details button. */
@@ -257,10 +265,10 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   override.id = `override-${id}`;
   wordsBox.append(make('h4', '', words), override);
 
-  const { crop, whole, dataUrl, lineDataUrl, cut } = rowCrop(sourceCanvas, p.bboxes[0], {
+  const { crop, whole, dataUrl, lineSlices: slices, cut } = rowCrop(sourceCanvas, p.bboxes[0], {
     id, words, name: twin ? `${words}, text ${p.fgHex} on ${p.bgHex}` : words
   });
-  entry.pairAssets.push({ pair: p, cropDataUrl: dataUrl, lineDataUrl, cut });
+  entry.pairAssets.push({ pair: p, cropDataUrl: dataUrl, lineSlices: slices, cut });
 
   const sizeBox = make('div', 'pair-size');
   const label   = make('label', '', SIZE_LABEL);

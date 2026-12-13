@@ -33,7 +33,7 @@ describe('Markdown report pictures of text', () => {
   };
   const md = buildMarkdown([{
     filename: 'shot.png', screenshotScale: 1,
-    pairAssets: [{ pair, cropDataUrl: 'data:start', lineDataUrl: 'data:line', cut: true }],
+    pairAssets: [{ pair, cropDataUrl: 'data:start', lineSlices: ['data:line', 'data:rest'], cut: true }],
     uncheckedAssets: ['data:area'],
     report: {
       hasText: true, verdict: 'FAIL', flag: true, detail: '', colourPairs: [pair],
@@ -41,8 +41,9 @@ describe('Markdown report pictures of text', () => {
     }
   }], 'now');
 
-  it('shows the whole line under the pair details heading, with safe alt text', () => {
-    expect(md).toContain('##### Details: [a]. Text #888888 on #FFFFFF, small text\n\n![The whole line: \\[a\\]](data:line)');
+  it('puts each pair in one block: line picture, its row with headings, then its checks', () => {
+    expect(md).toContain('##### [a]. Text #888888 on #FFFFFF, small text\n\n![The whole line: \\[a\\]](data:line)\n\n![](data:rest)\n\n| Text | Text size | Colours | AA | AAA | Advanced |');
+    expect(md.indexOf('| Check | Value |')).toBeGreaterThan(md.indexOf('| Text | Text size |'));
     expect(md).not.toContain('data:start');
   });
 

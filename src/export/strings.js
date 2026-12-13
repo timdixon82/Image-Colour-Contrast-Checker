@@ -121,9 +121,10 @@ export const showArea = ({ text }, i) => `Show the whole of area ${i + 1}${text 
 export const wholeAreaAlt = ({ place }) => `The whole area near the ${place} that could not be checked`;
 export const showPicture = (filename) => `Show the whole picture: ${filename}`;
 export const wholePictureAlt = (filename) => `The whole of ${filename}`;
-export const cropAlt = (words, cut) => `Picture of ${cut ? 'the start of ' : ''}the text ${words}`;
 /** A report's heading over one pair's checks, which the screen keeps behind a button. */
-export const detailsHeading = (pair, words) => `Details: ${words}. ${pair}`;
+export const pairBlockHeading = (pair, words) => `${words}. ${pair}`;
+/** Said in the PDF when its font has no shape for a character that was read. */
+export const MISSING_GLYPH_NOTE = 'The PDF font cannot show some characters. Each of those is written as its Unicode number in square brackets, for example [U+2605] for a star.';
 export const cbSimAlt = (filename, t) => `${filename} simulated for ${t.label} (${t.note})`;
 export const previewAlt = (filename) => `Preview of ${filename}`;
 

@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { splitWordsAtGaps, interiorGaps, lineStartWidth, MIN_GAP_HEIGHTS } from './split-boxes.js';
+import { splitWordsAtGaps, interiorGaps, lineStartWidth, lineSlices, MIN_GAP_HEIGHTS } from './split-boxes.js';
 import { analyseImage } from './analyse.js';
 import { worstStripContrast } from './contrast.js';
 import { decodePng } from './__fixtures__/decode-png.js';
@@ -207,5 +207,30 @@ describe('lineStartWidth', () => {
     expect(lineStartWidth(img, 20, 5)).toBe(20);
     expect(lineStartWidth(img, 80, 5)).toBe(59);
     expect(lineStartWidth(canvas(85, H, [255, 255, 255]), 70, 5)).toBe(70);
+  });
+});
+
+describe('lineSlices', () => {
+  const img = canvas(85, H, [255, 255, 255]);
+  line(img, 0, 0, [5, 5, 5], [8, 8]);
+  const covers = (slices, max) => {
+    let at = slices[0].x;
+    for (const s of slices) {
+      expect(s.x).toBe(at);
+      expect(s.w).toBeGreaterThan(0);
+      expect(s.w).toBeLessThanOrEqual(max);
+      at += s.w;
+    }
+    return [slices[0].x, at];
+  };
+
+  it('cuts in the gaps and leaves nothing out', () => {
+    const slices = lineSlices(img, 45, 5);
+    expect(covers(slices, 45)).toEqual([-5, 90]);
+    expect(slices.map((s) => s.x + s.w)).toEqual([27, 58, 90]);
+  });
+
+  it('still covers a line with no gaps to cut in', () => {
+    expect(covers(lineSlices(canvas(85, H, [255, 255, 255]), 40, 5), 40)).toEqual([-5, 90]);
   });
 });

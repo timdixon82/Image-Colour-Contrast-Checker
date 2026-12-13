@@ -466,38 +466,14 @@ function repeatRow(doc, row, colWidths, y, height, padding) {
 }
 
 /**
- * Add a PDF/UA-1 compliant table with optional inline hyperlinks in cells.
- *
- * PDFKit's native `doc.table()` renders each cell with a single hard-coded
- * `doc.text(cell.text)` call and provides no per-cell renderer hook — so a
- * cell cannot contain a `Link` structure element. Any link annotation added
- * inside a `doc.table()` cell is untagged and fails veraPDF clause 7.18.
- *
- * `addTable` authors the full Table/TR/TH/TD structure tree using the
- * low-level struct API (mirroring what PDFKit's `accessibleCell` function does
- * internally), and wraps linked spans in `Link` child structs using the same
- * `_withLinkContents` trick as `addLink`.
- *
- * Scope and Headers attributes are injected directly into the struct's
- * attribute dictionary (as a `doc.ref()` object), bypassing the PDFKit
- * PDFKit bug (seen in 0.18.0; workaround kept for 0.20.2) where `doc.struct('TH', { scope })` silently drops those values.
+ * Column widths and row heights of a table as `addTable` draws it, so a caller
+ * can keep a block of content on one page.
  *
  * @param {import('pdfkit')} doc
  * @param {AddTableOptions} options
- * @returns {void}
  */
-export function addTable(doc, options) {
-  const {
-    rows = [],
-    columnStyles = [],
-    borderColor = '#cccccc',
-    borderWidth = 0.5,
-    padding = 4,
-    flow = false,
-  } = options || {};
-
-  const margins     = doc.page.margins;
-  const contentWidth = doc.page.width - margins.left - margins.right;
+export function tableLayout(doc, { rows = [], columnStyles = [], padding = 4 } = {}) {
+  const contentWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
 
   // ── Resolve column widths ─────────────────────────────────────────────────
   const numCols   = rows.length > 0 ? rows[0].length : 0;
@@ -560,6 +536,42 @@ export function addTable(doc, options) {
     });
     return maxCellH + 2 * padding;
   });
+
+  return { colWidths, rowHeights };
+}
+
+/**
+ * Add a PDF/UA-1 compliant table with optional inline hyperlinks in cells.
+ *
+ * PDFKit's native `doc.table()` renders each cell with a single hard-coded
+ * `doc.text(cell.text)` call and provides no per-cell renderer hook — so a
+ * cell cannot contain a `Link` structure element. Any link annotation added
+ * inside a `doc.table()` cell is untagged and fails veraPDF clause 7.18.
+ *
+ * `addTable` authors the full Table/TR/TH/TD structure tree using the
+ * low-level struct API (mirroring what PDFKit's `accessibleCell` function does
+ * internally), and wraps linked spans in `Link` child structs using the same
+ * `_withLinkContents` trick as `addLink`.
+ *
+ * Scope and Headers attributes are injected directly into the struct's
+ * attribute dictionary (as a `doc.ref()` object), bypassing the PDFKit
+ * PDFKit bug (seen in 0.18.0; workaround kept for 0.20.2) where `doc.struct('TH', { scope })` silently drops those values.
+ *
+ * @param {import('pdfkit')} doc
+ * @param {AddTableOptions} options
+ * @returns {void}
+ */
+export function addTable(doc, options) {
+  const {
+    rows = [],
+    borderColor = '#cccccc',
+    borderWidth = 0.5,
+    padding = 4,
+    flow = false,
+  } = options || {};
+
+  const margins = doc.page.margins;
+  const { colWidths, rowHeights } = tableLayout(doc, options);
 
   // ── Keep-together guard ───────────────────────────────────────────────────
   // If the entire table fits on one page but won't fit in the remaining

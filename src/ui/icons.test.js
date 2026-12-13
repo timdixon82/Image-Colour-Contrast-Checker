@@ -38,4 +38,11 @@ describe('a picture button', () => {
     expect(panel.children).toHaveLength(1);
     expect(full).toHaveBeenCalledTimes(1);
   });
+
+  it('stacks the slices of a long line, naming the picture once', () => {
+    vi.stubGlobal('document', { createElement: el, createElementNS: (_, tag) => el(tag) });
+    const [button, panel] = pictureButton({ shown: el('img'), name: 'n', alt: 'The whole line: Hi', full: () => ['data:1', 'data:2'], id: 'w' });
+    button.click();
+    expect(panel.children.map((img) => [img.src, img.alt])).toEqual([['data:1', 'The whole line: Hi'], ['data:2', '']]);
+  });
 });

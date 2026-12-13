@@ -47,8 +47,8 @@ const inOrder = (text, parts) => {
 const ORDER = [
   'Image Colour Contrast Audit', 'All checks have been included', 'Automated results', 'very pale text',
   'Summary', '1 image could not be checked', 'Text size is detected', 'Results for each image', 'shot.png',
-  'Image scale: 1x', 'Colour combinations', 'Manual override. A pass here relies on it.', 'Depends on your text size',
-  'on #FFFFFF, large text', 'Check elsewhere',
+  'Image scale: 1x', 'Colour combinations', 'on #FFFFFF, large text', 'Manual override. A pass here relies on it.',
+  'Depends on your text size', 'Check elsewhere',
   'WebAIM', 'VADchecker', 'What the checks mean'
 ];
 
@@ -62,7 +62,7 @@ describe('reports match the screen', () => {
     expect(md).toContain('| WCAG AA | WCAG AAA | Advanced checks |\n|:---:|:---:|:---:|');
     expect(md).toContain('| Image | File | AA | AAA | Advanced |\n|---|---|:---:|:---:|:---:|');
     expect(md).toContain('| Text | Text size | Colours | AA | AAA | Advanced |\n|---|---|---|:---:|:---:|:---:|');
-    expect(md).toContain('##### Details: &lt;bb&gt;&#124;. Text #888888 on #FFFFFF, large text');
+    expect(md).toContain('##### &lt;bb&gt;&#124;. Text #888888 on #FFFFFF, large text');
     expect(md).toContain('aria-label="WebAIM Contrast Checker, text #888888 on #FFFFFF">WebAIM</a>');
     expect(md).not.toMatch(/\[REVIEW\]|<details/);
   });
@@ -88,6 +88,17 @@ describe('reports match the screen', () => {
     const text = pdfText.join('\n');
     // The failed list is drawn by doc.list, which the spy sees as item text.
     inOrder(text.slice(text.indexOf('Image Colour Contrast Audit')), ORDER);
+  });
+
+  it('PDF: names a character its font lacks, and says why', async () => {
+    const odd = entry();
+    odd.report.colourPairs[0].examples = ['Rated \u2605 \u4E2D'];
+    pdfText.length = 0;
+    await buildPdf([odd], 'now');
+    const text = pdfText.join('\n');
+    expect(text).toContain('Rated [U+2605] [U+4E2D]');
+    expect(text).toContain('cannot show some characters');
+    expect(text).not.toContain('\u2605 \u4E2D');
   });
 
   it('says Harsh, not Review, where the screen does', () => {

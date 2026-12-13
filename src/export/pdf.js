@@ -21,6 +21,7 @@ import {
   addFigure,
   addLink,
   addTable,
+  tableLayout,
   normaliseImageSrc,
   artifact,
   toBlob,
@@ -34,9 +35,9 @@ import {
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
   IMAGE_COLUMNS, PAIR_COLUMNS, UNCHECKED_COLUMNS, CHECK_COLUMNS, DEPENDS_ON_SIZE,
   uncheckedHeading, uncheckedItem, uncheckedColours, uncheckedAlt, UNCHECKED_NOTE,
-  REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt, CROP_MARK, CROP_NOTE, cropAlt,
+  REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt, wholeLineAlt, MISSING_GLYPH_NOTE,
   SIZE_OPTIONS, effectiveLarge, isOverridden, screenSizeStatus, swatchText, swatchBackground,
-  pairHeading, detailsHeading, failedHeading, failedItem, NO_TEXT,
+  pairHeading, pairBlockHeading, failedHeading, failedItem, NO_TEXT,
 } from './strings.js';
 
 import {
@@ -112,13 +113,14 @@ async function loadFonts() {
 
 // Available page width for A4 with 40 pt left/right margins
 const PAGE_W = 515;
-// One column widths for both tables of an image, so its results sit directly above
-// the same columns of its rows: picture, then text, size and colours, then a column
-// for each result.
+// Shared widths, so the results of an image and of each of its pairs line up:
+// picture and text, then size and colours, then a column for each result.
 const PICTURE_W = 108;
 const SIZE_COL_W = 58;
 const COLOURS_COL_W = 102;
 const RESULT_COL_W = 52;
+/** Height of one slice of a line's picture. */
+const LINE_H = 30;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -342,54 +344,29 @@ function drawUnchecked(doc, entry) {
   doc.moveDown(0.5);
 }
 
-/** The screen's rows, one per colour pair, in one table. */
-function drawRows(doc, entry) {
-  const { report } = entry;
+/** One pair's row under its column headings, so its block reads alone. */
+function pairSummary(report, pair) {
   const on = reportChecks(report);
   const groups = resultGroups(on);
-  const textW = PAGE_W - PICTURE_W - SIZE_COL_W - COLOURS_COL_W - RESULT_COL_W * groups.length;
-  const assets = new Map((entry.pairAssets || []).map((a) => [a.pair, a]));
-
-  ensureSpace(doc, 120);
-  heading(doc, 4, PAIRS_HEADING, 12);
-  if ([...assets.values()].some((a) => a.cut)) {
-    body(doc, CROP_NOTE, { fontSize: 9, fillColor: '#444B55' }); /* Muted Light --fg-muted */
-    doc.moveDown(0.3);
-  }
-  addTable(doc, {
-    flow: true,
-    columnStyles: [PICTURE_W, textW, SIZE_COL_W, COLOURS_COL_W, ...groups.map(() => RESULT_COL_W)].map((width) => ({ width })),
+  const textW = PAGE_W - SIZE_COL_W - COLOURS_COL_W - RESULT_COL_W * groups.length;
+  const size = SIZE_OPTIONS[effectiveLarge(pair) ? 1 : 0].label;
+  return {
+    columnStyles: [textW, SIZE_COL_W, COLOURS_COL_W, ...groups.map(() => RESULT_COL_W)].map((width) => ({ width })),
     rows: [
-      [...PAIR_COLUMNS.map((c) => th(c)), ...groups.map((g) => th(g.short, 'center'))],
-      ...orderedPairs(entry).map((pair) => {
-        const asset = assets.get(pair);
-        const words = pair.examples.join(', ');
-        const size = SIZE_OPTIONS[effectiveLarge(pair) ? 1 : 0].label;
-        return [
-          asset?.cropDataUrl
-            ? { content: asset.cut ? CROP_MARK : '', align: 'right', image: { src: asset.cropDataUrl, alt: cropAlt(words, asset.cut), box: [PICTURE_W, 32] } }
-            : { content: '' },
-          { type: 'TH', scope: 'row', fontSize: 9, content: words },
-          { fontSize: 8, content: isOverridden(pair) ? `${size}\n${screenSizeStatus(pair, reliesOnChoice(pair, on))}` : size },
-          { fontSize: 8, swatches: [pair.fgHex, pair.bgHex], content: `${swatchText(pair.fgHex)}\n${swatchBackground(pair.bgHex)}` },
-          ...resultCells(report, pair).map(resultCell),
-        ];
-      }),
+      [...PAIR_COLUMNS.slice(1).map((c) => th(c)), ...groups.map((g) => th(g.short, 'center'))],
+      [
+        { type: 'TH', scope: 'row', fontSize: 9, content: pair.examples.join(', ') },
+        { fontSize: 8, content: isOverridden(pair) ? `${size}\n${screenSizeStatus(pair, reliesOnChoice(pair, on))}` : size },
+        { fontSize: 8, swatches: [pair.fgHex, pair.bgHex], content: `${swatchText(pair.fgHex)}\n${swatchBackground(pair.bgHex)}` },
+        ...resultCells(report, pair).map(resultCell),
+      ],
     ],
-  });
-  doc.moveDown(0.5);
+  };
 }
 
-/** What the screen shows behind a row's details button: the checks and the two links. */
-function drawDetails(doc, report, pair) {
-  const on   = reportChecks(report);
-  const twin = report.colourPairs.some((q) => q !== pair && q.fgHex === pair.fgHex && q.bgHex === pair.bgHex);
-
-  doc.moveDown(0.5);
-  ensureSpace(doc, 150);
-  heading(doc, 5, detailsHeading(pairHeading(pair, twin), pair.examples.join(', ')), 11);
-
-  const checks = pairChecks(pair, on);
+/** The checks behind a row's details button. */
+function checksTable(report, pair) {
+  const checks = pairChecks(pair, reportChecks(report));
   const rows = [CHECK_COLUMNS.map((c) => th(c))];
   for (const grp of CHECK_GROUPS) {
     if (!checks.some((ch) => ch.group === grp.id)) continue;
@@ -408,10 +385,45 @@ function drawDetails(doc, report, pair) {
       ]);
     }
   }
-  addTable(doc, { rows, columnStyles: [{ width: 110 }, { width: 80 }, { width: 80 }, { width: 245 }] });
+  return { rows, columnStyles: [{ width: 110 }, { width: 80 }, { width: 80 }, { width: 245 }] };
+}
 
-  doc.moveDown(0.5);
-  ensureSpace(doc, 45);
+/** The slices of a line's picture, opened and sized for the page. */
+function fitSlices(doc, slices) {
+  return slices.map((src) => {
+    const img = doc.openImage(normaliseImageSrc(src));
+    const scale = Math.min(LINE_H / img.height, PAGE_W / img.width);
+    return { img, width: img.width * scale, height: img.height * scale };
+  });
+}
+
+/** The whole line, its slices stacked: one Figure, or one for each page it runs onto. */
+function drawLine(doc, slices, alt) {
+  let next = 0;
+  while (next < slices.length) {
+    ensureSpace(doc, slices[next].height);
+    const room = doc.page.height - doc.page.margins.bottom - doc.y;
+    const here = [];
+    let used = 0;
+    while (next < slices.length && (!here.length || used + slices[next].height <= room)) {
+      here.push({ ...slices[next], y: doc.y + used });
+      used += slices[next].height + 3;
+      next += 1;
+    }
+    const top = doc.y;
+    const figure = doc.struct('Figure', { alt: here.length < next ? `${alt} (continued)` : alt });
+    doc.addStructure(figure);
+    figure.add(() => {
+      for (const s of here) doc.image(s.img, doc.page.margins.left, s.y, { width: s.width, height: s.height, link: null });
+    });
+    figure.end();
+    doc.x = doc.page.margins.left;
+    doc.y = top + used;
+  }
+}
+
+/** The two outside checkers, under a pair's checks. */
+function drawCheckerLinks(doc, pair) {
   body(doc, CHECK_ELSEWHERE, { font: 'Medium', fontSize: 9 });
   for (const [tool, url] of [
     [WEBAIM_LABEL, webaimCheckerUrl(pair.fgHex, pair.bgHex)],
@@ -425,6 +437,40 @@ function drawDetails(doc, report, pair) {
     });
     p.end();
   }
+}
+
+/**
+ * One pair's block: the picture of its line, its row, then its checks. It starts
+ * a new page rather than split, when it can fit on one.
+ */
+function drawPair(doc, report, pair, slices, intro) {
+  const twin  = report.colourPairs.some((q) => q !== pair && q.fgHex === pair.fgHex && q.bgHex === pair.bgHex);
+  const title = pairBlockHeading(pairHeading(pair, twin), pair.examples.join(', '));
+  const summary = pairSummary(report, pair);
+  const checks  = checksTable(report, pair);
+  const picture = fitSlices(doc, slices);
+  const tall = (table) => tableLayout(doc, table).rowHeights.reduce((sum, h) => sum + h, 0);
+
+  const pictureH = picture.reduce((sum, s) => sum + s.height + 3, 0);
+  const summaryH = tall(summary);
+  const checksH  = tall(checks);
+  const titleH   = doc.font('Medium').fontSize(11).heightOfString(title, { width: PAGE_W }) + 8;
+  const height   = (intro ? 40 : 0) + titleH + pictureH + summaryH + checksH + 75;
+  const page     = doc.page.height - doc.page.margins.top - doc.page.margins.bottom;
+  // Too long for one page: keep at least the heading with the start of its picture and row.
+  ensureSpace(doc, height <= page ? height : Math.min(page, titleH + pictureH + summaryH + 40));
+
+  if (intro) heading(doc, 4, PAIRS_HEADING, 12);
+  heading(doc, 5, title, 11);
+  drawLine(doc, picture, wholeLineAlt(pair.examples.join(', ')));
+  doc.moveDown(0.3);
+  addTable(doc, summary);
+  doc.moveDown(0.5);
+  addTable(doc, checks);
+  doc.moveDown(0.5);
+  ensureSpace(doc, 45);
+  drawCheckerLinks(doc, pair);
+  doc.moveDown();
 }
 
 /** The four colour-blindness pictures, two to a row. */
@@ -477,9 +523,26 @@ function drawImage(doc, entry, first) {
   if (entry.cbSimAssets?.length) drawSimulations(doc, entry);
   drawUnchecked(doc, entry);
   if (report.hasText && report.colourPairs.length) {
-    drawRows(doc, entry);
-    for (const pair of orderedPairs(entry)) drawDetails(doc, report, pair);
+    orderedPairs(entry).forEach((pair, i) => {
+      drawPair(doc, report, pair, entry.pairAssets?.find((a) => a.pair === pair)?.lineSlices ?? [], i === 0);
+    });
   }
+}
+
+/**
+ * A character the font has no shape for prints as an empty box and breaks
+ * PDF/UA: every line of text names it by its number instead.
+ */
+function nameMissingGlyphs(doc) {
+  const { font } = doc._font; // the registered Roboto; Medium covers the same characters
+  const readable = (text) => Array.from(String(text), (c) => (/\s/.test(c) || font.hasGlyphForCodePoint(c.codePointAt(0))
+    ? c
+    : `[U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}]`)).join('');
+  for (const method of ['text', 'heightOfString']) {
+    const draw = doc[method].bind(doc);
+    doc[method] = (text, ...rest) => draw(typeof text === 'string' ? readable(text) : text, ...rest);
+  }
+  return (text) => readable(text) !== String(text);
 }
 
 // ── Document builder ─────────────────────────────────────────────────────────
@@ -494,6 +557,16 @@ async function buildDocument(entries, timestamp, failed) {
     margins: { top: 50, bottom: 50, left: 40, right: 40 },
   });
 
+  const missing = nameMissingGlyphs(doc);
+  const read = [
+    ...failed.flatMap((f) => [f.filename, f.error]),
+    ...entries.flatMap((e) => [
+      e.filename,
+      ...e.report.colourPairs.flatMap((p) => p.examples),
+      ...(e.report.unchecked ?? []).map((u) => u.text ?? ''),
+    ]),
+  ];
+
   drawHeader(doc);
   heading(doc, 2, REPORT_TITLE, 14);
   body(doc, timestamp, { fontSize: 9, fillColor: '#444B55' });
@@ -502,6 +575,7 @@ async function buildDocument(entries, timestamp, failed) {
   const checks = reportChecks(entries[0]?.report);
   body(doc, screenScope(checks));
   body(doc, passScopeNote());
+  if (read.some(missing)) body(doc, MISSING_GLYPH_NOTE);
   doc.moveDown(0.5);
 
   if (entries.length) {

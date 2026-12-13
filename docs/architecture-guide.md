@@ -100,7 +100,7 @@ ReportData      { hasText, colourPairs[], unchecked[], verdict, flag, detail, ch
                   check ids that were run (CHECK_IDS in core/analyse.js); a report
                   without it ran all six.
 
-PairAsset       { pair, cropDataUrl?, lineDataUrl?, cut? }
+PairAsset       { pair, cropDataUrl?, lineSlices?, cut? }
                 — canvas assets built during DOM rendering
 
 CbSimAsset      { key, label, note, dataUrl }
@@ -205,13 +205,18 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
   scope and pass lines, Summary (the verdict cards as a table), failed images,
   the text size note, Results for each image, What the checks mean. Each image
   has its header table (thumbnail, image scale, results), Colour-blindness
-  views, unchecked areas, one Colour combinations table (a row per pair), then
-  "Details" for each pair. Change the screen and both exports together.
-- In the PDF the header table and the rows table use the same result column
+  views, unchecked areas, then Colour combinations: one block per pair, holding
+  the picture of its whole line, its row under its own column headings, then
+  its checks. Change the screen and both exports together.
+- A long line is cut into `lineSlices` (`lineSlices()` in
+  `core/split-boxes.js`), so the screen and both exports show all of it legibly.
+- A character the PDF font lacks is written as its Unicode number
+  (`nameMissingGlyphs()` in `pdf.js`), or the file would fail PDF/UA.
+- In the PDF the header table and each pair's row use the same result column
   widths, so results line up. Cell pictures are tagged Figures
   (`cell.image` in `lib/pdf-ua`), and `flow: true` repeats the header row as an
-  Artifact on a new page. Markdown has the same order and column names, and no
-  pictures of the text or of unchecked areas.
+  Artifact on a new page. `tableLayout()` measures a pair's block so it is not
+  split across pages. Markdown has the same order, column names and pictures.
 - File names, error messages and OCR words are untrusted: escape them in
   Markdown (`esc()`). In the PDF, keep headings with their content using
   `ensureSpace()`, and never let PDFKit break a page inside a Figure.

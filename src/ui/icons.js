@@ -55,7 +55,8 @@ export function disclosure(button, panel) {
  * @param {Node} opts.shown      what the closed button shows; its images need no alt
  * @param {string} opts.name     the button's name
  * @param {string} opts.alt      alt text of the whole picture
- * @param {() => string} opts.full  its source, drawn only when first opened
+ * @param {() => string|string[]} opts.full  its source, or the slices of it in
+ *   order, drawn only when first opened; the first one carries the alt text
  * @param {string} opts.id       id of the panel
  * @returns {[HTMLButtonElement, HTMLDivElement]}  the button and its panel
  */
@@ -72,10 +73,12 @@ export function pictureButton({ shown, name, alt, full, id }) {
   button.addEventListener('click', () => {
     if (drawn) return;
     drawn = true;
-    const img = document.createElement('img');
-    img.src = full();
-    img.alt = alt;
-    panel.append(img);
+    [full()].flat().forEach((src, i) => {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = i ? '' : alt;
+      panel.append(img);
+    });
   });
   return [button, panel];
 }
