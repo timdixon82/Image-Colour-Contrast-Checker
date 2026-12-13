@@ -25,11 +25,13 @@ import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
   DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
   STEPS_BUSY, APP_NAME, stepTitle, RESULTS_SIZE_NOTE,
+  PDF_BUSY_LABEL, PDF_STARTED, PDF_READY, pdfFailed,
   uncheckedHeading
 }                                     from './export/strings.js';
 import { wcagLine, advancedLine, overallLine, reportChecks, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
+import { whileBusy }                  from './ui/busy-button.js';
 
 // OCR is lazy-loaded on first use to keep the initial page weight low.
 let ocrModulePromise = null;
@@ -424,18 +426,15 @@ downloadPdfBtn.addEventListener('click', async () => {
   if (downloadPdfBtn.getAttribute('aria-disabled') === 'true') return;
   const entries = entriesForExport();
   if (!entries.length) return;
-  downloadPdfBtn.setAttribute('aria-disabled', 'true');
-  downloadPdfBtn.style.pointerEvents = 'none';
-  say('Generating PDF report…');
+  // The button shows the progress, so these two are for screen readers only.
+  say(PDF_STARTED, true);
   try {
-    await downloadPdf(entries, state.batchTimestamp, `contrast-audit-${stamp()}.pdf`, failedForExport());
-    say('PDF report ready — downloading.');
+    await whileBusy(downloadPdfBtn, PDF_BUSY_LABEL,
+      () => downloadPdf(entries, state.batchTimestamp, `contrast-audit-${stamp()}.pdf`, failedForExport()));
+    say(PDF_READY, true);
   } catch (e) {
     say('');
-    alert(`Could not generate PDF: ${e.message}`);
-  } finally {
-    downloadPdfBtn.removeAttribute('aria-disabled');
-    downloadPdfBtn.style.pointerEvents = '';
+    alert(pdfFailed(e.message));
   }
 });
 
