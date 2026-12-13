@@ -27,7 +27,9 @@ describe('verdict cards', () => {
   });
   it('read "Incomplete", not "Pass", while an image was not checked', () => {
     expect(card(summaryCards([report(0)], 0), 'wcag-aa').word).toBe('Pass');
-    expect(card(summaryCards([report(0)], 1), 'wcag-aa')).toMatchObject({ word: 'Incomplete', status: 'WARN' });
+    expect(card(summaryCards([report(0)], 1), 'wcag-aa')).toMatchObject({
+      word: 'Incomplete', status: 'WARN', note: '1 image could not be checked. 1 of 1 colour pair passes'
+    });
     expect(card(summaryCards([report(136)], 1), 'wcag-aa').word).toBe('Fail');
   });
   it('name the checks behind a Pass on a reduced run, and say what was off', () => {

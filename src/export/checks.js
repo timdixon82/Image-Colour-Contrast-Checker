@@ -14,7 +14,7 @@ import { thresholdsFor } from '../core/contrast.js';
 import {
   sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
   aaaFailBits, batchAnnouncement, shortfall, RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT,
-  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, SWITCHED_OFF, INCOMPLETE, noTextNote
+  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, SWITCHED_OFF, INCOMPLETE, noTextNote, failedHeading
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -454,7 +454,9 @@ export function summaryCards(reports, failed) {
     if (noText) note = `${note}. ${noTextNote(noText)}`;
     const word = badgeWord({ status, scope: badgeScope(id, on) });
     const depends = dependsOnSize(pairs, id, on);
-    if (status === 'PASS' && failed) return { ...card, word: INCOMPLETE, status: 'WARN', note, depends };
+    if (status === 'PASS' && failed) {
+      return { ...card, word: INCOMPLETE, status: 'WARN', note: `${failedHeading(failed)}. ${note}`, depends };
+    }
     return { ...card, word, status, note, depends };
   });
 }

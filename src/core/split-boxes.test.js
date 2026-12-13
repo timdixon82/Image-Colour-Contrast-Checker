@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { splitWordsAtGaps, interiorGaps, MIN_GAP_HEIGHTS } from './split-boxes.js';
+import { splitWordsAtGaps, interiorGaps, lineStartWidth, MIN_GAP_HEIGHTS } from './split-boxes.js';
 import { analyseImage } from './analyse.js';
 import { worstStripContrast } from './contrast.js';
 import { decodePng } from './__fixtures__/decode-png.js';
@@ -175,5 +175,22 @@ describe('splitWordsAtGaps on real OCR boxes', () => {
     const [x, y, w, h] = c.box;
     const parts = splitWordsAtGaps(imageFor(c), [ocr(c.label, { x, y, w, h })]);
     expect(parts.map((p) => p.text)).toEqual(['24.69%', '63.33']);
+  });
+});
+
+describe('lineStartWidth', () => {
+  // Three 5-letter words (23 px each) with 8 px spaces: ink at 0-23, 31-54, 62-85.
+  const img = canvas(85, H, [255, 255, 255]);
+  line(img, 0, 0, [5, 5, 5], [8, 8]);
+
+  it('ends inside the last word gap that fits', () => {
+    expect(lineStartWidth(img, 70, 5)).toBe(59);
+    expect(lineStartWidth(img, 40, 5)).toBe(28);
+  });
+
+  it('cuts at the widest allowed point when no useful gap fits', () => {
+    expect(lineStartWidth(img, 20, 5)).toBe(20);
+    expect(lineStartWidth(img, 80, 5)).toBe(59);
+    expect(lineStartWidth(canvas(85, H, [255, 255, 255]), 70, 5)).toBe(70);
   });
 });

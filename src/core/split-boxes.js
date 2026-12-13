@@ -31,6 +31,8 @@ export const MIN_GAP_HEIGHTS = 3.5;
  */
 export const DOMINANCE = 3;
 const SPACE_HEIGHTS = 0.25;
+/** Narrower than a split needs: letters sit closer than this, words do not. */
+const WORD_HEIGHTS = 0.18;
 
 /** Each part keeps this many box heights of margin beside its ink. */
 const MARGIN_HEIGHTS = 0.25;
@@ -69,6 +71,23 @@ export function interiorGaps(img, box) {
     if (!flat[i] && s >= 0) { gaps.push({ start: x0 + s, end: x0 + i }); s = -1; }
   }
   return gaps;
+}
+
+/**
+ * Where to end a crop that shows only the start of a long line: inside the last
+ * word-sized gap that fits, or at `max` when no gap can be told apart.
+ *
+ * @param {ImageData} img  the line's box only
+ * @param {number} max     widest crop allowed, in pixels from the box's left
+ * @param {number} margin  blank kept after the last whole word
+ * @returns {number} width in pixels
+ */
+export function lineStartWidth(img, max, margin) {
+  const gap = interiorGaps(img, { x: 0, y: 0, w: img.width, h: img.height })
+    .filter((g) => g.end - g.start >= WORD_HEIGHTS * img.height && g.start + margin <= max)
+    .pop();
+  // A gap close to the start would leave a letter or two: cut mid-word instead.
+  return gap && gap.start >= max / 3 ? Math.min(gap.start + margin, gap.end) : max;
 }
 
 /**

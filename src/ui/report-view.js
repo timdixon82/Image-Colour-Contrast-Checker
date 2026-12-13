@@ -18,10 +18,14 @@ import {
   pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice
 }                                                                   from '../export/checks.js';
 import { densityControl } from './settings.js';
+import { lineStartWidth } from '../core/split-boxes.js';
 import { iconButton, disclosure } from './icons.js';
 
 /** The column labels of the small verdict tiles, in resultCells() order. */
 const TILE_LABELS = ['AA', 'AAA', 'Advanced'];
+
+/** Widest row crop, in crop heights: 10.5rem at the 2.75rem set in styles.css. */
+const CROP_RATIO = 3.8;
 
 const make = (tag, className = '', text = '') => {
   const node = document.createElement(tag);
@@ -151,6 +155,31 @@ function tiles(report, pair) {
   return list;
 }
 
+/**
+ * The first line of a pair, drawn at one height so its letters stay readable.
+ * A long line shows its start, with a mark beside it to say there is more.
+ */
+function rowCrop(sourceCanvas, box) {
+  // The margin grows with the text: a read box can sit tight on, or inside, the letters.
+  const margin = Math.ceil(box.h / 4);
+  const max    = Math.floor(CROP_RATIO * (box.h + 2 * margin)) - margin;
+  const cut    = box.w + margin > max;
+  let shown = box;
+  if (cut) {
+    const line = sourceCanvas.getContext('2d').getImageData(box.x, box.y, box.w, box.h);
+    // makeClip pads both sides alike, so take the right-hand padding off first.
+    shown = { ...box, w: lineStartWidth(line, max, margin) - margin };
+  }
+  const crop = make('div', 'crop');
+  crop.append(picture(makeClip(sourceCanvas, [shown], margin, false).dataUrl, '', 'crop-picture'));
+  if (cut) {
+    const mark = make('span', 'crop-more', '\u2026');
+    mark.setAttribute('aria-hidden', 'true');
+    crop.append(mark);
+  }
+  return crop;
+}
+
 /** One colour pair: crop, words, text size, colours, verdicts and the details button. */
 export function pairRow(entry, p, index, onSizeChange, afterSize) {
   const { sourceCanvas, report } = entry;
@@ -169,9 +198,7 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   override.id = `override-${id}`;
   wordsBox.append(make('h4', '', words), override);
 
-  // The margin grows with the text: a read box can sit tight on, or inside, the letters.
-  const margin = Math.ceil(p.bboxes[0].h / 4);
-  const crop = picture(makeClip(sourceCanvas, p.bboxes.slice(0, 1), margin, false).dataUrl, '', 'crop');
+  const crop = rowCrop(sourceCanvas, p.bboxes[0]);
 
   const sizeBox = make('div', 'pair-size');
   const label   = make('label', '', SIZE_LABEL);
