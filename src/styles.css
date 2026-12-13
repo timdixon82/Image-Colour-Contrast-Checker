@@ -543,10 +543,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   text-underline-offset: 4px;
 }
 .help-bar { margin-bottom: var(--space-3); }
-/* One third of the step bar, so it lines up under step 1; the full width where a third is too thin to read. */
-.help-bar .button { width: calc(100% / 3); padding-inline: var(--space-2); }
-
-@media (width <= 30rem) { .help-bar .button { width: 100%; } }
+/* The full width of the step bar, with its label on the left. */
+.help-bar .button { width: 100%; justify-content: flex-start; text-align: start; }
 .status { margin: var(--space-3) 0 0; font-weight: var(--weight-bold); text-align: center; overflow-wrap: anywhere; }
 /* No space, but still in the accessibility tree so the next message is announced. */
 .status:empty { margin: 0; }
