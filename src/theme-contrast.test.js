@@ -43,7 +43,7 @@ describe.each(THEMES)('%s theme: small accent text reaches AAA on its real surfa
     expect(t['--accent-small']).toBeDefined();
   });
 
-  it('info icon (--accent-small) is at least 7:1 on every surface', () => {
+  it('small accent text (--accent-small) is at least 7:1 on every surface', () => {
     for (const s of ['--bg', '--bg-card', '--neutral-bg']) {
       expect(ratio(t['--accent-small'], t[s]), s).toBeGreaterThanOrEqual(7);
     }
@@ -106,8 +106,8 @@ describe('small text on --neutral-bg never uses --accent', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the check-group label uses --accent-small on --neutral-bg', () => {
-    expect(css).toMatch(/\.check-group-row th\s*\{[^}]*color:\s*var\(--accent-small\)/);
+  it('the checker links on the detail panel use --accent-small', () => {
+    expect(css).toMatch(/\.checker-links a\s*\{[^}]*color:\s*var\(--accent-small\)/);
   });
 });
 
@@ -127,10 +127,14 @@ describe('dropzone keeps the global focus ring (WCAG 2.4.13)', () => {
   });
 });
 
-describe('info links inside text are not distinguished by colour alone (axe link-in-text-block)', () => {
-  it('.check-info is underlined at rest', () => {
-    const m = css.match(/\.check-info\s*\{([^}]*)\}/);
-    expect(m[1]).toMatch(/text-decoration:\s*underline/);
+describe('one button height (--button-height)', () => {
+  it('is 44 pixels', () => {
+    expect(css).toMatch(/--button-height: 2\.75rem;/);
+  });
+
+  it.each(['.button', '.glossary-item > summary'])('%s uses it', (selector) => {
+    const rule = css.slice(css.indexOf(`\n${selector} {`));
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/min-height:\s*var\(--button-height\)/);
   });
 });
 

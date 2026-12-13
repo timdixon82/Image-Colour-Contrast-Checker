@@ -8,8 +8,6 @@
 
 import { CVD_MATRICES, SRGB_TO_LINEAR, linearToSrgb8 } from '../core/colour-vision.js';
 
-const SWATCH_W    = 80;
-const SWATCH_H    = 20;
 const CLIP_PADDING = 32;
 
 function newCanvas(w, h) {
@@ -19,33 +17,16 @@ function newCanvas(w, h) {
 }
 
 /**
- * Side-by-side colour swatch: left half = background, right half = foreground.
- *
- * @param {string} fgHex
- * @param {string} bgHex
- * @returns {{ canvas: HTMLCanvasElement, dataUrl: string }}
- */
-export function makeSwatch(fgHex, bgHex) {
-  const canvas = newCanvas(SWATCH_W, SWATCH_H);
-  const ctx    = canvas.getContext('2d');
-  const half   = SWATCH_W / 2;
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, half, SWATCH_H);
-  ctx.fillStyle = fgHex;
-  ctx.fillRect(half, 0, SWATCH_W - half, SWATCH_H);
-  return { canvas, dataUrl: canvas.toDataURL('image/png') };
-}
-
-/**
  * Crop the source canvas to the union of bboxes plus padding, outlining each
  * bbox in red. Useful for highlighting failing text regions in a report.
  *
  * @param {HTMLCanvasElement} sourceCanvas
  * @param {import('../core/schema.js').BBox[]} bboxes
  * @param {number} [padding]
+ * @param {boolean} [outline] draw the red boxes
  * @returns {{ canvas: HTMLCanvasElement, dataUrl: string }}
  */
-export function makeClip(sourceCanvas, bboxes, padding = CLIP_PADDING) {
+export function makeClip(sourceCanvas, bboxes, padding = CLIP_PADDING, outline = true) {
   if (!bboxes || bboxes.length === 0) {
     const c = newCanvas(10, 10);
     return { canvas: c, dataUrl: c.toDataURL('image/png') };
@@ -70,7 +51,7 @@ export function makeClip(sourceCanvas, bboxes, padding = CLIP_PADDING) {
   ctx.drawImage(sourceCanvas, x1, y1, w, h, 0, 0, w, h);
   ctx.lineWidth   = 2;
   ctx.strokeStyle = 'rgb(220,38,38)';
-  for (const b of bboxes) ctx.strokeRect(b.x - x1, b.y - y1, b.w, b.h);
+  if (outline) for (const b of bboxes) ctx.strokeRect(b.x - x1, b.y - y1, b.w, b.h);
   return { canvas, dataUrl: canvas.toDataURL('image/png') };
 }
 
@@ -140,6 +121,24 @@ export function makeThumb(sourceCanvas, size = 40) {
   const h = Math.max(1, Math.round(sourceCanvas.height * scale));
   const canvas = newCanvas(w, h);
   canvas.getContext('2d').drawImage(sourceCanvas, 0, 0, w, h);
+  return { canvas, dataUrl: canvas.toDataURL('image/png') };
+}
+
+/**
+ * The two colours of a pair as one picture, text above background, touching.
+ * A picture keeps its colours when a browser or extension restyles the page.
+ *
+ * @param {string} fgHex
+ * @param {string} bgHex
+ * @returns {{ canvas: HTMLCanvasElement, dataUrl: string }}
+ */
+export function makeSwatch(fgHex, bgHex) {
+  const canvas = newCanvas(56, 88);
+  const ctx    = canvas.getContext('2d');
+  ctx.fillStyle = fgHex;
+  ctx.fillRect(0, 0, 56, 44);
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 44, 56, 44);
   return { canvas, dataUrl: canvas.toDataURL('image/png') };
 }
 

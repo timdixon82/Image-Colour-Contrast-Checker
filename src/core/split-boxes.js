@@ -31,6 +31,8 @@ export const MIN_GAP_HEIGHTS = 3.5;
  */
 export const DOMINANCE = 3;
 const SPACE_HEIGHTS = 0.25;
+/** Narrower than a split needs: letters sit closer than this, words do not. */
+const WORD_HEIGHTS = 0.18;
 
 /** Each part keeps this many box heights of margin beside its ink. */
 const MARGIN_HEIGHTS = 0.25;
@@ -69,6 +71,48 @@ export function interiorGaps(img, box) {
     if (!flat[i] && s >= 0) { gaps.push({ start: x0 + s, end: x0 + i }); s = -1; }
   }
   return gaps;
+}
+
+/**
+ * Where to end a crop that shows only the start of a long line: inside the last
+ * word-sized gap that fits, or at `max` when no gap can be told apart.
+ *
+ * @param {ImageData} img  the line's box only
+ * @param {number} max     widest crop allowed, in pixels from the box's left
+ * @param {number} margin  blank kept after the last whole word
+ * @returns {number} width in pixels
+ */
+export function lineStartWidth(img, max, margin) {
+  const gap = interiorGaps(img, { x: 0, y: 0, w: img.width, h: img.height })
+    .filter((g) => g.end - g.start >= WORD_HEIGHTS * img.height && g.start + margin <= max)
+    .pop();
+  // A gap close to the start would leave a letter or two: cut mid-word instead.
+  return gap && gap.start >= max / 3 ? Math.min(gap.start + margin, gap.end) : max;
+}
+
+/**
+ * The whole of a long line as slices no wider than `max`, so each can be shown
+ * at a legible height. Cuts fall in a word gap, else a letter gap, else at `max`.
+ * Nothing is left out: the slices join up, with `margin` of blank at each end.
+ *
+ * @param {ImageData} img  the line's box only
+ * @returns {Array<{ x: number, w: number }>}  in pixels from the box's left
+ */
+export function lineSlices(img, max, margin) {
+  const gaps = interiorGaps(img, { x: 0, y: 0, w: img.width, h: img.height });
+  const end = img.width + margin;
+  const out = [];
+  let start = -margin;
+  while (end - start > max) {
+    const limit = start + max;
+    const fits = gaps.filter((g) => g.start < limit && g.start >= start + max / 3);
+    const gap = fits.filter((g) => g.end - g.start >= WORD_HEIGHTS * img.height).pop() ?? fits.pop();
+    const cut = gap ? Math.min(Math.floor((gap.start + gap.end) / 2), limit) : limit;
+    out.push({ x: start, w: cut - start });
+    start = cut;
+  }
+  out.push({ x: start, w: end - start });
+  return out;
 }
 
 /**

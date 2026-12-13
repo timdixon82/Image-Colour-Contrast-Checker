@@ -81,10 +81,13 @@ export default defineConfig({
     // js-clipper: contains a Latin-1 byte that Rolldown rejects; handled by the
     //   fix-non-utf8-deps plugin during build but excluded from pre-bundling so
     //   Rolldown never touches it during dep optimisation.
-    exclude: ['onnxruntime-web', 'js-clipper'],
-    // blob-stream is a CJS module; include it so Vite transforms it to ESM,
-    // making the default import work in the browser.
-    include: ['blob-stream'],
+    // The OCR packages: src/adapters/paddle-ocr.js imports two files from
+    // ocr-common by path. Pre-bundling would make a second, unregistered copy
+    // of the library in dev, and no text would be read.
+    exclude: ['onnxruntime-web', 'js-clipper', '@gutenye/ocr-browser', '@gutenye/ocr-common'],
+    // blob-stream and opencv-js are CJS modules; include them so Vite transforms
+    // them to ESM, making the default import work in the browser.
+    include: ['blob-stream', '@gutenye/ocr-common > @techstark/opencv-js'],
   },
   worker: {
     format: 'es'

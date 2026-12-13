@@ -9,10 +9,10 @@ import {
   CHECK_OPTIONS, scopeSentence, checksSummary, namesForPass, groupAllPass
 } from './strings.js';
 import {
-  pairChecks, pairBadges, badgeWord, wcagLine, advancedLine, resultDetail, verdictWord, reportScope, overallLine
+  pairChecks, pairBadges, badgeWord, wcagLine, advancedLine, imageBadges, overallLine
 } from './checks.js';
 import { buildMarkdown } from './markdown.js';
-import { buildPdf } from './pdf.js';
+import { buildPdf, summaryTable } from './pdf.js';
 import { loadChecks, saveChecks, CHECKS_STORAGE_KEY } from '../ui/check-options.js';
 
 // Grey bars on white: 3.54:1, small text, so AA and AAA fail.
@@ -40,22 +40,21 @@ describe('check ids', () => {
 });
 
 describe('scope sentence', () => {
-  it('reads grammatically for 1 to 6 checks', () => {
-    expect(scopeSentence(['wcag-aa'])).toBe('This report checks the image for WCAG AA only.');
-    expect(scopeSentence(['wcag-aa', 'apca'])).toBe('This report checks the image for WCAG AA and APCA only.');
-    expect(scopeSentence(['wcag-aa', 'wcag-aaa', 'cvd'])).toBe('This report checks the image for WCAG AA, WCAG AAA and colour vision only.');
-    expect(scopeSentence(CHECK_IDS.slice(0, 4))).toBe('This report checks the image for WCAG AA, WCAG AAA, APCA and colour vision only.');
-    expect(scopeSentence(CHECK_IDS.slice(0, 5))).toContain('and vestibular only.');
-    expect(scopeSentence(CHECK_IDS)).toBe('This report checks the image for all six checks.');
-  });
-  it('uses the plural for several images', () => {
-    expect(scopeSentence(['apca'], true)).toBe('This report checks the images for APCA only.');
+  it('says what was and was not included', () => {
+    expect(scopeSentence(['wcag-aa']))
+      .toBe('The following checks have been included: WCAG AA. Not included: WCAG AAA and Advanced checks.');
+    expect(scopeSentence(['wcag-aa', 'apca']))
+      .toBe('The following checks have been included: WCAG AA and APCA. Not included: WCAG AAA, colour vision, vestibular and cognitive.');
+    expect(scopeSentence(CHECK_IDS.slice(2)))
+      .toBe('The following checks have been included: Advanced checks. Not included: WCAG AA and WCAG AAA.');
+    expect(scopeSentence(CHECK_IDS))
+      .toBe('All checks have been included: WCAG AA, WCAG AAA and Advanced checks.');
   });
   it('names the checks a pass covers, with correct grammar for 1, 2 and 3 or more', () => {
     expect(namesForPass(['wcag-aa'])).toBe('WCAG AA only');
     expect(namesForPass(['wcag-aa', 'cvd'])).toBe('WCAG AA and colour vision');
     expect(namesForPass(['wcag-aa', 'apca', 'cvd'])).toBe('WCAG AA, APCA and colour vision');
-    expect(groupAllPass(['cvd'])).toBe('all pass colour vision');
+    expect(groupAllPass(['cvd'])).toBe('all pass colour vision only');
     expect(groupAllPass(['wcag-aa', 'wcag-aaa'])).toBe('all pass WCAG AA and WCAG AAA');
   });
   it('summary text for the live region', () => {
@@ -78,12 +77,10 @@ describe('default is unchanged', () => {
     const report = greyReport();
     expect(report.checks).toEqual(CHECK_IDS);
     expect(report.verdict).toBe('FAIL');
-    expect(report.detail).toMatch(/fail WCAG 2.2 AA/);
-    expect(resultDetail(report)).toBe(report.detail);
-    expect(verdictWord(report)).toBe('FAIL');
+    expect(report.detail).toMatch(/fails WCAG 2.2 AA/);
+    expect(imageBadges(report).map(badgeWord).slice(0, 2)).toEqual(['Fail', 'Fail']);
     expect(wcagLine(report)).toMatch(/^WCAG contrast/);
     expect(advancedLine(report)).toMatch(/^Advanced checks/);
-    expect(reportScope([entryFor(report)])).toEqual({ sentence: 'This report checks the image for all six checks.' });
   });
 });
 
@@ -103,11 +100,10 @@ describe('reduced runs count only the checks that were run', () => {
     const pair = report.colourPairs[0];
     setPairSize(report, pair, 'large', 1); // 3.54:1 now passes AA
     expect(report.verdict).toBe('PASS');
-    expect(verdictWord(report)).toBe('PASS: WCAG AA only');
-    expect(resultDetail(report)).toBe('Passes: WCAG AA only. (1 colour combination)');
+    expect(imageBadges(report).map(badgeWord)).toEqual(['Pass']);
     expect(report.detail).not.toMatch(/range/);
     expect(overallLine(report)).toContain('all pass WCAG AA');
-    expect(wcagLine(report)).toBe('WCAG contrast, 1 colour combination, all pass WCAG AA only'.replace(' only', ''));
+    expect(wcagLine(report)).toBe('WCAG contrast, 1 colour combination, all pass WCAG AA only. Depends on your text size');
   });
   it('AA off, AAA on: AAA decides the verdict', () => {
     const report = greyReport(['wcag-aaa']);
@@ -131,27 +127,28 @@ describe('reduced run wording: pass is never overclaimed', () => {
     const report = g727272(['wcag-aa', 'wcag-aaa']);
     expect(report.colourPairs[0].pass).toBe(true);
     expect(report.colourPairs[0].passAaa).toBe(false);
-    expect(verdictWord(report)).toBe('PASS: WCAG AA only. Needs review: WCAG AAA');
-    expect(resultDetail(report)).toBe('Passes: WCAG AA only. Needs review: WCAG AAA. (1 colour combination)');
+    expect(imageBadges(report).map(badgeWord)).toEqual(['Pass', 'Fail']);
   });
-  it('every pair badge in Markdown names its checks on a pass', async () => {
-    const report = g727272(['wcag-aa']);
-    expect(badgeWord(pairBadges(report.colourPairs[0], report.checks)[0])).toBe('Pass: WCAG AA only');
-    const md = buildMarkdown([entryFor(report)], 'now');
-    expect(md).toContain('[AA PASS: WCAG AA ONLY]');
-    expect(md).not.toContain('[AA PASS]');
+  it('Markdown has a column for each check run, with a plain pass beside its name', async () => {
+    const md = buildMarkdown([entryFor(g727272(['wcag-aa']))], 'now');
+    expect(md).toContain('| Image | File | AA |\n');
+    expect(md).toContain('| Text | Text size | Colours | AA |\n');
+    expect(md).toContain('| WCAG AA |\n|:---:|\n| **Pass** |');
     const both = buildMarkdown([entryFor(g727272(['wcag-aa', 'wcag-aaa']))], 'now');
-    expect(both).toContain('Passes: WCAG AA only. Needs review: WCAG AAA.');
-    expect(both).toContain('[AA PASS: WCAG AA ONLY]');
-    expect(both).toContain('[AAA FAIL]');
+    expect(both).toContain('| **Pass** | **Fail** |');
+    expect(both).not.toContain('Not run');
     expect(await buildPdf([entryFor(g727272(['wcag-aa', 'wcag-aaa']))], 'now')).toBeTruthy();
+  });
+  it('a part-run Advanced group still names its checks on a pass', () => {
+    const p = g727272().colourPairs[0];
+    p.apca.status = 'PASS';
+    expect(pairBadges(p, ['apca']).map(badgeWord)).toEqual(['Pass: APCA only']);
   });
   it('a full run keeps the original wording and plain badges', () => {
     const report = g727272();
-    expect(resultDetail(report)).toBe(report.detail);
     const md = buildMarkdown([entryFor(report)], 'now');
-    expect(md).toContain('[AA PASS]');
-    expect(md).not.toContain('PASS:');
+    expect(md).toContain('| **Pass** | **Fail** |');
+    expect(md).not.toContain('Pass:');
   });
 });
 
@@ -159,26 +156,59 @@ describe('exports', () => {
   it('markdown opens with the scope, and leaves out switched-off checks', () => {
     const report = greyReport(['wcag-aa', 'apca']);
     const md = buildMarkdown([entryFor(report)], 'now');
-    expect(md).toContain('**This report checks the image for WCAG AA and APCA only.**');
+    expect(md).toContain('\nThe following checks have been included: WCAG AA and APCA. Not included: WCAG AAA, colour vision, vestibular and cognitive. Automated results');
     expect(md).toContain('WCAG AA');
-    expect(md).not.toMatch(/WCAG AAA/);
-    expect(md).not.toMatch(/\| \[Vestibular\]|\| \[Cognitive\]|\| \[CVD contrast\]/);
+    expect(md).not.toMatch(/WCAG AAA:|\[WCAG AAA\]/);
+    expect(md).not.toMatch(/\| \[Vestibular\]|\| \[Cognitive\]|\| \[Colour vision\]/);
+    expect(md).toContain('| Image | File | AA | Advanced |');
     expect(md).not.toContain('Not run');
   });
   it('markdown with everything on has the full scope', () => {
     const md = buildMarkdown([entryFor(greyReport())], 'now');
-    expect(md).toContain('This report checks the image for all six checks.');
+    expect(md).toContain('All checks have been included: WCAG AA, WCAG AAA and Advanced checks.');
   });
-  it('markdown never prints a bare PASS for a reduced pass', () => {
+  it('a pass that stands alone stays scoped', () => {
     const report = greyReport(['wcag-aa']);
     setPairSize(report, report.colourPairs[0], 'large', 1);
     const md = buildMarkdown([entryFor(report)], 'now');
-    expect(md).toContain('**[PASS: WCAG AA only]**');
-    expect(md).not.toMatch(/\*\*Result:\*\* \*\*\[PASS\]|\.png\)[^\n]*\*\*\[PASS\]/); // the single-check row may say PASS: it is labelled
+    expect(md).toContain('| WCAG AA |\n|:---:|\n| **Pass**<br>Depends on your text size |');
   });
   it('the PDF builds for a reduced run', async () => {
     const doc = await buildPdf([entryFor(greyReport(['apca']))], 'now');
     expect(doc).toBeTruthy();
+  });
+});
+
+describe('separate results in exports', () => {
+  const header = (entries) => summaryTable(entries).rows[0].map((c) => c.content);
+  const row = (entries) => summaryTable(entries).rows[1].map((c) => c.content);
+
+  it('full run, AA pass and AAA fail: three results, never one PASS', () => {
+    const e = [entryFor(g727272())];
+    expect(header(e)).toEqual(['WCAG AA', 'WCAG AAA', 'Advanced checks']);
+    const [aa, aaa, adv] = row(e);
+    expect([aa, aaa]).toEqual(['Pass', 'Fail']);
+    expect(adv).toBe(badgeWord(imageBadges(e[0].report)[2]));
+    const md = buildMarkdown(e, 'now');
+    expect(md).toContain('| WCAG AA | WCAG AAA | Advanced checks |');
+    expect(md).toContain('| Image | File | AA | AAA | Advanced |');
+  });
+  it('reduced run: only the groups that ran have columns', () => {
+    const e = [entryFor(g727272(['wcag-aa', 'apca']))];
+    expect(header(e)).toEqual(['WCAG AA', 'Advanced checks']);
+    expect(row(e)[0]).toBe('Pass');
+    expect(buildMarkdown(e, 'now')).not.toContain('| AAA |');
+  });
+  it('an image with no text says so, not Review', () => {
+    const none = { hasText: false, colourPairs: [], checks: CHECK_IDS, verdict: 'NO_TEXT', flag: false, detail: 'No text detected by OCR' };
+    expect(row([entryFor(none)])).toEqual(['No text detected', 'No text detected', 'No text detected']);
+    expect(buildMarkdown([entryFor(none)], 'now')).toContain('| Image | File | Result |\n|---|---|:---:|');
+  });
+  it('the columns fill the page width', () => {
+    for (const checks of [['wcag-aa'], CHECK_IDS]) {
+      const { columnStyles } = summaryTable([entryFor(g727272(checks))]);
+      expect(columnStyles.reduce((sum, c) => sum + c.width, 0)).toBeCloseTo(515);
+    }
   });
 });
 
@@ -201,9 +231,10 @@ describe('remembered choices', () => {
     saveChecks([], s);
     expect(s.m.has(CHECKS_STORAGE_KEY)).toBe(false); // none on: no '[]' is stored
   });
-  it('pair badges carry a scope only when fewer than six checks ran', () => {
+  it('only a part-run Advanced group carries a scope', () => {
     const p = greyReport().colourPairs[0];
-    expect(pairBadges(p, ['apca']).every((b) => b.scope === 'APCA only')).toBe(true);
+    expect(pairBadges(p, ['apca']).map((b) => b.scope)).toEqual(['APCA only']);
+    expect(pairBadges(p, ['wcag-aa', 'wcag-aaa']).some((b) => b.scope)).toBe(false);
     expect(pairBadges(p).some((b) => b.scope)).toBe(false);
   });
   it('falls back to all on when the value is corrupt, empty or unknown', () => {

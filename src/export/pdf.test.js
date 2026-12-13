@@ -20,12 +20,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
 
 import { buildPdf, PDF_TEXT_PAIRS } from './pdf.js';
-import { sizeLine } from './strings.js';
+import { screenSizeStatus, passScopeNote } from './strings.js';
 
-// PDF text is compressed, so spy on the size line the PDF asks for instead.
+// PDF text is compressed, so spy on the lines the PDF asks for instead.
 vi.mock('./strings.js', async (orig) => {
   const m = await orig();
-  return { ...m, sizeLine: vi.fn(m.sizeLine) };
+  return { ...m, screenSizeStatus: vi.fn(m.screenSizeStatus), passScopeNote: vi.fn(m.passScopeNote) };
 });
 import { hexToRgb, luminance, wcagContrast } from '../core/contrast.js';
 import { veraPdfAvailable, verapdfXml } from '../lib/pdf-ua/verapdf-test-utils.js';
@@ -132,8 +132,8 @@ const entries = [
     },
     previewDataUrl: PNG_1X1,
     pairAssets: [
-      { pair: pairFail, swatchDataUrl: PNG_1X1, clipDataUrl: PNG_1X1 },
-      { pair: pairPass, swatchDataUrl: PNG_1X1, clipDataUrl: null     },
+      { pair: pairFail, cropDataUrl: PNG_1X1, cut: true },
+      { pair: pairPass, cropDataUrl: null     },
     ],
     cbSimAssets: [
       { key: 'deuteranopia',  label: 'Deuteranopia',  note: 'green-blind',            dataUrl: PNG_1X1 },
@@ -185,6 +185,18 @@ describe.skipIf(!veraPdfAvailable)('pdf export — veraPDF PDF/UA-1 compliance',
   });
 });
 
+describe.skipIf(!veraPdfAvailable)('pdf export — long lines and missing characters', () => {
+  it('stays compliant when a line runs over pages and holds characters the font lacks', async () => {
+    const odd = { ...pairFail, examples: ['\u2605 \u4E2D \u{1F600}'] };
+    const e = {
+      ...entries[0], filename: '\u4E2D.png', report: { ...entries[0].report, colourPairs: [odd, pairPass] },
+      pairAssets: [{ pair: odd, lineSlices: Array(40).fill(PNG_1X1) }],
+    };
+    const xml = verapdfXml(await buildPdf([e], '1 June 2026 at 10:00'), 'pdf-long-line-test');
+    expect(xml).toContain('isCompliant="true"');
+  });
+});
+
 describe('PDF palette contrast (WCAG 2.2 AAA)', () => {
   const lum = (hex) => luminance(...hexToRgb(hex));
 
@@ -200,10 +212,18 @@ describe('PDF palette contrast (WCAG 2.2 AAA)', () => {
 describe('pdf text size line', () => {
   it('prints the size line for each pair, including a hand-set choice', async () => {
     const set = { ...pairFail, sizeChoice: 'large', detectedLarge: false };
-    const e = { ...entries[0], report: { ...entries[0].report, colourPairs: [set] }, pairAssets: [{ pair: set, swatchDataUrl: PNG_1X1, clipDataUrl: null }] };
-    sizeLine.mockClear();
+    const e = { ...entries[0], report: { ...entries[0].report, colourPairs: [set] }, pairAssets: [{ pair: set, cropDataUrl: null }] };
+    screenSizeStatus.mockClear();
     await buildPdf([e], '1 June 2026 at 10:00');
-    expect(sizeLine).toHaveBeenCalledWith(set);
-    expect(sizeLine.mock.results[0].value).toBe('Text size: large. Manual override (detected: small)');
+    expect(screenSizeStatus).toHaveBeenCalledWith(set, false);
+    expect(screenSizeStatus.mock.results[0].value).toBe('Manual override (detected: under 24 px)');
+  });
+});
+
+describe('pdf pass limit line', () => {
+  it('asks for the line that says what a pass leaves out', async () => {
+    passScopeNote.mockClear();
+    await buildPdf([entries[0]], '1 June 2026 at 10:00');
+    expect(passScopeNote).toHaveBeenCalled();
   });
 });

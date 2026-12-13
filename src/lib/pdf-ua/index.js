@@ -67,7 +67,7 @@ const blobStream = _blobStreamModule.default ?? _blobStreamModule;
  * @param {string|Buffer|Uint8Array} src
  * @returns {string|Buffer|Uint8Array}
  */
-function normaliseImageSrc(src) {
+export function normaliseImageSrc(src) {
   if (typeof src !== 'string' || !src.startsWith('data:')) return src;
   const commaIdx = src.indexOf(',');
   if (commaIdx === -1) return src;
@@ -363,18 +363,19 @@ function _withLinkContents(doc, text, fn) {
  * @param {number}  [options.fontSize]  Font size in points.
  * @param {string}  [options.color]     Fill colour (hex or CSS name).
  * @param {boolean} [options.continued=false] Whether text continues on the same line after this link.
+ * @param {string}  [options.alt]       Spoken name, when it should say more than the visible text.
  * @returns {void}
  */
 export function addLink(doc, parentStruct, text, url, options = {}) {
-  const { font, fontSize, color, continued = false } = options;
+  const { font, fontSize, color, continued = false, alt = text } = options;
 
-  const linkEl = doc.struct('Link', { alt: text });
+  const linkEl = doc.struct('Link', { alt });
   parentStruct.add(linkEl);
   linkEl.add(() => {
     if (font)     doc.font(font);
     if (fontSize) doc.fontSize(fontSize);
     if (color)    doc.fillColor(color);
-    _withLinkContents(doc, text, () => {
+    _withLinkContents(doc, alt, () => {
       doc.text(text, { continued, link: url, underline: true, oblique: false });
     });
   });
@@ -396,6 +397,9 @@ export function addLink(doc, parentStruct, text, url, options = {}) {
  * @property {boolean} [italic=false]    Render this run obliqued/italic.
  */
 
+/** Width kept at the start of a cell for its colour swatches. */
+const SWATCH_W = 12;
+
 /**
  * One table cell. `content` is either a plain string (single default-styled
  * run) or an array of {@link TableSpan} for mixed styling / inline links.
@@ -409,6 +413,14 @@ export function addLink(doc, parentStruct, text, url, options = {}) {
  * @property {string}  [font]
  * @property {number}  [fontSize]
  * @property {'left'|'center'|'right'} [align='left']
+ * @property {{src:(string|Buffer), alt:string, box:[number,number]}} [image]  A picture,
+ *   tagged as a Figure in this cell, fitted into `box`. Any `content` is a short
+ *   mark set beside it, on its bottom line.
+ * @property {string[]} [swatches]  One colour per line of a string cell, drawn
+ *   beside that line as one block with a single outline and no line between the
+ *   colours. Decorative: the line's text carries the value.
+ * @property {{text:string, alt:string}} [warning]  Under the content: a warning
+ *   triangle tagged as a Figure named `alt`, and `text` beside it.
  */
 
 /**
@@ -423,40 +435,64 @@ export function addLink(doc, parentStruct, text, url, options = {}) {
  * @property {string}  [borderColor='#cccccc']
  * @property {number}  [borderWidth=0.5]
  * @property {number}  [padding=4]
+ * @property {boolean} [flow=false]  Let rows run on from the current page, and draw
+ *   the first row again (as an Artifact) at the top of each new page.
  */
 
+/** A warning's triangle and the room kept for it. */
+const WARN_SIZE = 8;
+const WARN_W = 11;
+
+/** Below this text width the triangle sits above its words, so no word is cut. */
+const WARN_STACK = 60;
+
+/** Height of a cell's warning, triangle and words, in the current font. */
+const warningHeight = (doc, { text }, textW) => (textW < WARN_STACK
+  ? WARN_SIZE + 2 + doc.heightOfString(text, { width: textW })
+  : doc.heightOfString(text, { width: textW - WARN_W }));
+
+/** Height of a plain-text cell's content in the current font. */
+const contentHeight = (doc, { content }, textW) => (typeof content === 'string' && content
+  ? doc.heightOfString(content, { width: textW })
+  : doc.currentLineHeight());
+
+/** Width kept beside a cell picture for its mark. */
+const MARK_W = 12;
+
+/** A cell picture's bytes and the size it takes inside its box and column. */
+function fitImage(doc, { src, box }, columnW) {
+  const data = normaliseImageSrc(src);
+  const img = doc.openImage(data);
+  const scale = Math.min(Math.min(box[0], columnW) / img.width, box[1] / img.height);
+  return { src: data, width: img.width * scale, height: img.height * scale };
+}
+
+/** The header row drawn again on a new page: decoration only, the table has it once. */
+function repeatRow(doc, row, colWidths, y, height, padding) {
+  let x = doc.page.margins.left;
+  artifact(doc, (d) => {
+    row.forEach((cell, i) => {
+      if (cell.backgroundColor) d.save().rect(x, y, colWidths[i], height).fill(cell.backgroundColor).restore();
+      d.save().lineWidth(0.5).rect(x, y, colWidths[i], height).stroke('#cccccc').restore();
+      d.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#000000')
+        .text(cell.content || ' ', x + padding, y + padding, {
+          width: colWidths[i] - 2 * padding, align: cell.align || 'left', link: null, underline: false, oblique: false, continued: false,
+        });
+      x += colWidths[i];
+    });
+  });
+  return y + height;
+}
+
 /**
- * Add a PDF/UA-1 compliant table with optional inline hyperlinks in cells.
- *
- * PDFKit's native `doc.table()` renders each cell with a single hard-coded
- * `doc.text(cell.text)` call and provides no per-cell renderer hook — so a
- * cell cannot contain a `Link` structure element. Any link annotation added
- * inside a `doc.table()` cell is untagged and fails veraPDF clause 7.18.
- *
- * `addTable` authors the full Table/TR/TH/TD structure tree using the
- * low-level struct API (mirroring what PDFKit's `accessibleCell` function does
- * internally), and wraps linked spans in `Link` child structs using the same
- * `_withLinkContents` trick as `addLink`.
- *
- * Scope and Headers attributes are injected directly into the struct's
- * attribute dictionary (as a `doc.ref()` object), bypassing the PDFKit
- * PDFKit bug (seen in 0.18.0; workaround kept for 0.20.2) where `doc.struct('TH', { scope })` silently drops those values.
+ * Column widths and row heights of a table as `addTable` draws it, so a caller
+ * can keep a block of content on one page.
  *
  * @param {import('pdfkit')} doc
  * @param {AddTableOptions} options
- * @returns {void}
  */
-export function addTable(doc, options) {
-  const {
-    rows = [],
-    columnStyles = [],
-    borderColor = '#cccccc',
-    borderWidth = 0.5,
-    padding = 4,
-  } = options || {};
-
-  const margins     = doc.page.margins;
-  const contentWidth = doc.page.width - margins.left - margins.right;
+export function tableLayout(doc, { rows = [], columnStyles = [], padding = 4 } = {}) {
+  const contentWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
 
   // ── Resolve column widths ─────────────────────────────────────────────────
   const numCols   = rows.length > 0 ? rows[0].length : 0;
@@ -483,7 +519,7 @@ export function addTable(doc, options) {
     let maxCellH = 0;
     row.forEach((cell, colIdx) => {
       const colW    = colWidths[colIdx] || 60;
-      const textW   = colW - 2 * padding;
+      const textW   = colW - 2 * padding - (cell.swatches ? SWATCH_W : 0);
       const fs      = cell.fontSize || 9;
       const content = cell.content;
       doc.fontSize(fs);
@@ -491,9 +527,7 @@ export function addTable(doc, options) {
 
       let cellTextH;
       if (typeof content === 'string') {
-        cellTextH = content
-          ? doc.heightOfString(content, { width: textW })
-          : doc.currentLineHeight();
+        cellTextH = contentHeight(doc, cell, textW);
       } else if (Array.isArray(content) && content.length > 0) {
         // For rich spans take the max height across spans
         cellTextH = content.reduce((acc, span) => {
@@ -508,6 +542,16 @@ export function addTable(doc, options) {
         cellTextH = doc.currentLineHeight();
       }
 
+      if (cell.image) {
+        const { height } = fitImage(doc, cell.image, textW - (content ? MARK_W : 0));
+        cellTextH = Math.max(height, content ? cellTextH : 0);
+      }
+
+      if (cell.warning) {
+        doc.font(cell.font || 'Regular').fontSize(fs);
+        cellTextH += warningHeight(doc, cell.warning, colW - 2 * padding) + 2;
+      }
+
       // Reset to default font/size after measurement
       doc.font('Regular').fontSize(9);
       maxCellH = Math.max(maxCellH, cellTextH);
@@ -515,13 +559,49 @@ export function addTable(doc, options) {
     return maxCellH + 2 * padding;
   });
 
+  return { colWidths, rowHeights };
+}
+
+/**
+ * Add a PDF/UA-1 compliant table with optional inline hyperlinks in cells.
+ *
+ * PDFKit's native `doc.table()` renders each cell with a single hard-coded
+ * `doc.text(cell.text)` call and provides no per-cell renderer hook — so a
+ * cell cannot contain a `Link` structure element. Any link annotation added
+ * inside a `doc.table()` cell is untagged and fails veraPDF clause 7.18.
+ *
+ * `addTable` authors the full Table/TR/TH/TD structure tree using the
+ * low-level struct API (mirroring what PDFKit's `accessibleCell` function does
+ * internally), and wraps linked spans in `Link` child structs using the same
+ * `_withLinkContents` trick as `addLink`.
+ *
+ * Scope and Headers attributes are injected directly into the struct's
+ * attribute dictionary (as a `doc.ref()` object), bypassing the PDFKit
+ * PDFKit bug (seen in 0.18.0; workaround kept for 0.20.2) where `doc.struct('TH', { scope })` silently drops those values.
+ *
+ * @param {import('pdfkit')} doc
+ * @param {AddTableOptions} options
+ * @returns {void}
+ */
+export function addTable(doc, options) {
+  const {
+    rows = [],
+    borderColor = '#cccccc',
+    borderWidth = 0.5,
+    padding = 4,
+    flow = false,
+  } = options || {};
+
+  const margins = doc.page.margins;
+  const { colWidths, rowHeights } = tableLayout(doc, options);
+
   // ── Keep-together guard ───────────────────────────────────────────────────
   // If the entire table fits on one page but won't fit in the remaining
   // space on the current page, start a fresh page before drawing.
   const totalTableH   = rowHeights.reduce((s, h) => s + h, 0);
   const fullPageH     = doc.page.height - doc.page.margins.top - doc.page.margins.bottom;
   const availableH    = (doc.page.height - doc.page.margins.bottom) - doc.y;
-  if (totalTableH <= fullPageH && totalTableH > availableH) {
+  if (flow ? (rowHeights[0] + (rowHeights[1] ?? 0)) > availableH : totalTableH <= fullPageH && totalTableH > availableH) {
     doc.addPage();
   }
 
@@ -551,7 +631,12 @@ export function addTable(doc, options) {
     if (rowY + rowH > pageBottom) {
       doc.addPage();
       rowY = doc.page.margins.top;
+      if (flow && rowIdx > 0) rowY = repeatRow(doc, rows[0], colWidths, rowY, rowHeights[0], padding);
     }
+
+    // A row header names every cell of its row, including those before it.
+    const headerCol = row.findIndex((c) => c.type === 'TH' && c.scope !== 'column');
+    if (headerCol >= 0) lastRowHeaderId = new String(`${tablePrefix}-r${rowIdx}-c${headerCol}`);
 
     const tr = doc.struct('TR');
     tr.dictionary.data.ID = new String(`${tablePrefix}-r${rowIdx}`);
@@ -611,11 +696,39 @@ export function addTable(doc, options) {
       });
 
       // ── Cell content closure ───────────────────────────────────────────
-      const textX = cellX + padding;
-      const textY = cellY + padding;
-      const textW = colW - 2 * padding;
+      const indent = cell.swatches ? SWATCH_W : 0;
+      const textX = cellX + padding + indent;
+      let textY = cellY + padding;
+      const textW = colW - 2 * padding - indent;
 
-      if (typeof content === 'string') {
+      if (cell.image) {
+        const room = textW - (content ? MARK_W : 0);
+        const { src, width, height } = fitImage(doc, cell.image, room);
+        const figure = doc.struct('Figure', { alt: cell.image.alt });
+        cellStruct.add(figure);
+        const at = { x: cellX + padding + (room - width) / 2, y: textY };
+        figure.add(() => { doc.image(src, at.x, at.y, { width, height, link: null }); });
+        figure.end();
+        doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
+        textY += Math.max(0, height - doc.currentLineHeight(true));
+      }
+
+      if (cell.swatches) {
+        doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
+        const line = doc.currentLineHeight(true);
+        artifact(doc, (d) => {
+          const x = cellX + padding;
+          const n = cell.swatches.length;
+          cell.swatches.forEach((fill, i) => {
+            d.save().rect(x, textY + i * line + 0.5, 8, line).fill(fill).restore();
+          });
+          d.save().lineWidth(0.5).rect(x, textY + 0.5, 8, n * line).stroke('#46505E').restore();
+        });
+      }
+
+      if (cell.image && !content) {
+        // The picture is the whole cell.
+      } else if (typeof content === 'string') {
         // Plain cell — single text run
         cellStruct.add(() => {
           doc.font(cell.font || 'Regular');
@@ -691,6 +804,30 @@ export function addTable(doc, options) {
           doc.font('Regular').fontSize(9).fillColor('#000000');
           doc.text(' ', textX, textY, {
             width: textW, link: null, underline: false, oblique: false, continued: false,
+          });
+        });
+      }
+
+      if (cell.warning) {
+        const width = colW - 2 * padding;
+        doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
+        const stacked = width < WARN_STACK;
+        const x = cellX + padding + (stacked ? (width - WARN_SIZE) / 2 : 0);
+        const y = cellY + contentHeight(doc, cell, textW) + padding + 2;
+        const figure = doc.struct('Figure', { alt: cell.warning.alt });
+        cellStruct.add(figure);
+        figure.add(() => {
+          doc.save().lineWidth(0.8).strokeColor(cell.color || '#000000').fillColor(cell.color || '#000000')
+            .moveTo(x + WARN_SIZE / 2, y).lineTo(x + WARN_SIZE, y + WARN_SIZE).lineTo(x, y + WARN_SIZE).closePath().stroke()
+            .rect(x + WARN_SIZE / 2 - 0.5, y + 2.6, 1, 2.8).fill()
+            .rect(x + WARN_SIZE / 2 - 0.5, y + 6, 1, 1).fill()
+            .restore();
+        });
+        figure.end();
+        cellStruct.add(() => {
+          doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#000000');
+          doc.text(cell.warning.text, cellX + padding + (stacked ? 0 : WARN_W), y + (stacked ? WARN_SIZE + 2 : 0), {
+            width: width - (stacked ? 0 : WARN_W), align: stacked ? 'center' : 'left', link: null, underline: false, oblique: false, continued: false,
           });
         });
       }

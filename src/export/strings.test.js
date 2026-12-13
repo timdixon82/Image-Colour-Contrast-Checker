@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, sizeLine, SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES } from './strings.js';
+import { vestibularCheckerUrl, REPORT_SIZE_NOTE, sizeFlippedNote, SIZE_OPTIONS,
+  checkerLinkName, webaimCheckerUrl,
+  notImages, chosenCount, fileRemoved, removeSuffix, densityLine, DENSITY_HELP, RESULTS_SIZE_NOTE } from './strings.js';
 import { pairChecks } from './checks.js';
 
 describe('vestibularCheckerUrl', () => {
@@ -18,20 +20,20 @@ describe('vestibularCheckerUrl', () => {
     expect(vestibularCheckerUrl(undefined, null)).toBe(bare);
     expect(vestibularCheckerUrl('#ffffff&x=1', '#122222')).toBe(bare);
   });
-  it('keeps the new-window announcement in the full label', () => {
-    expect(VESTIBULAR_CHECKER_FULL_LABEL).toContain('VADChecker');
-    expect(VESTIBULAR_CHECKER_FULL_LABEL).toContain('(opens in new window)');
-  });
 });
 
 describe('text size wording', () => {
-  it('sizeLine names the choice and the detected size', () => {
-    expect(sizeLine({ sizeChoice: 'detected', detectedLarge: true })).toBe('Text size: large. Detected from the image');
-    expect(sizeLine({ sizeChoice: 'small', detectedLarge: true })).toBe('Text size: small. Manual override (detected: large)');
-    expect(SIZE_CHOICES.map((c) => c.value)).toEqual(['large', 'small']);
+  it('choices are in pixels and the note keeps the warnings', () => {
+    expect(SIZE_OPTIONS.map((c) => c.label)).toEqual(['Under 24 px', '24 px or more']);
+    expect(REPORT_SIZE_NOTE).toMatch(/may be wrong/);
+    expect(REPORT_SIZE_NOTE).toMatch(/18\.66 px or more if bold/);
+    expect(RESULTS_SIZE_NOTE).toMatch(/estimates.*only if all the text.*18\.66 px/);
   });
-  it('the note says the detector leans strict', () => {
-    expect(SIZE_NOTE).toMatch(/leans strict, so text it calls small may really be large/);
+  it('checker links start with the visible name and say which colours', () => {
+    const p = { fgHex: '#898989', bgHex: '#FBFBFB' };
+    expect(checkerLinkName('WebAIM', p)).toBe('WebAIM Contrast Checker, text #898989 on #FBFBFB, opens in new window');
+    expect(checkerLinkName('VADchecker', p)).toBe('VADchecker, text #898989 on #FBFBFB, opens in new window');
+    expect(webaimCheckerUrl('#898989', '#FBFBFB')).toBe('https://webaim.org/resources/contrastchecker/?fcolor=898989&bcolor=FBFBFB');
   });
   it('the flip label shows on the WCAG check that flipped, as the screen report reads it', () => {
     const p = {
@@ -43,5 +45,21 @@ describe('text size wording', () => {
     const [aa, aaa] = pairChecks(p);
     expect(aa.detail).toBe('needs 3:1 for this text size' + sizeFlippedNote('AA'));
     expect(aaa.detail).toBe('needs 4.5:1 for this text size');
+  });
+});
+
+describe('step flow wording', () => {
+  it('names every file that is not an image', () => {
+    expect(notImages(['a.txt'])).toBe('a.txt is not an image, so it was not added.');
+    expect(notImages(['a.txt', 'b.pdf'])).toBe('a.txt and b.pdf are not images, so they were not added.');
+  });
+  it('lists the files kept', () => {
+    expect(chosenCount(1)).toBe('1 image chosen');
+    expect(fileRemoved('a.png', 1)).toBe('a.png removed. 1 image left.');
+    expect(removeSuffix('a.png', 2)).toBe(' a.png, number 2');
+  });
+  it('tells the reader to check the image scale for print images', () => {
+    expect(DENSITY_HELP).toContain('For posters and A4 pages');
+    expect(densityLine(2, 'best guess')).toBe('Image scale: 2x, best guess');
   });
 });

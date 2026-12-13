@@ -79,6 +79,9 @@
  * @property {boolean}  sizeFlipAaa  The choice turns a detected-size AAA fail into a pass
  * @property {boolean}  sizeFlipCvd  The choice turns a detected-size colour vision fail into a pass
  * @property {boolean}  sizeFlipCognitive  The choice turns a detected-size cognitive fail into a pass
+ * @property {boolean}  [uncertain] The colours of one of its boxes are less certain:
+ *                                  estimated from stroke centres, or small blurred
+ *                                  text. Marked in every output; no verdict changes
  * @property {string[]} examples    Sample words from this pair
  * @property {BBox[]}   bboxes      All bboxes that belong to this pair
  * @property {{deuteranopia:CvdContrast,protanopia:CvdContrast,tritanopia:CvdContrast}} cvd
@@ -91,7 +94,20 @@
  */
 
 /**
- * @typedef {'PASS'|'FAIL'|'NO_TEXT'} Verdict
+ * @typedef {'PASS'|'FAIL'|'INCOMPLETE'|'NO_TEXT'} Verdict
+ */
+
+/**
+ * A detected box whose colours could not be checked. While any exists, the image
+ * never shows a pass.
+ * @typedef {Object} UncheckedText
+ * @property {string} text   What was read, or '' when nothing could be
+ * @property {BBox}   bbox   Location in the source image
+ * @property {string} place  Where it is in words, for example "top right"
+ * @property {number} across Its centre, as a percentage of the width from the left
+ * @property {number} down   Its centre, as a percentage of the height from the top
+ * @property {string} [fgHex] The two colours read there, when any could be
+ * @property {string} [bgHex]
  */
 
 /**
@@ -99,6 +115,7 @@
  * @typedef {Object} ReportData
  * @property {boolean}      hasText      True if OCR detected any usable text
  * @property {ColourPair[]} colourPairs  Unique pairs, worst contrast first
+ * @property {UncheckedText[]} [unchecked]  Detected boxes that could not be checked
  * @property {Verdict}      verdict
  * @property {boolean}      flag         True when verdict is FAIL
  * @property {string}       detail       Human-readable summary sentence
@@ -109,8 +126,9 @@
  * Canvas assets generated for one ColourPair (built during report rendering).
  * @typedef {Object} PairAsset
  * @property {ColourPair} pair
- * @property {string}     swatchDataUrl  PNG data URL of the bg/fg swatch
- * @property {string}     [clipDataUrl]  PNG data URL of the failing-region crop
+ * @property {string}     [cropDataUrl]  PNG data URL of the row's picture of the text
+ * @property {boolean}    [cut]          The picture shows only the start of its line
+ * @property {string[]}   [lineSlices]   PNG data URLs of the whole line, left to right
  */
 
 /**
@@ -132,5 +150,6 @@
  * @property {1|2|3}        screenshotScale  Image pixels per screen pixel used for text size
  * @property {string}       previewDataUrl  PNG data URL of the resized preview
  * @property {PairAsset[]}  pairAssets
+ * @property {string[]}     [uncheckedAssets]  PNG data URL of each unchecked area, in order
  * @property {CbSimAsset[]} cbSimAssets     Colour-blindness simulations of the image
  */

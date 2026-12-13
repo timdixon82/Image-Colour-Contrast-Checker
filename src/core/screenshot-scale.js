@@ -9,6 +9,13 @@
  *     means 2x, 1000 px or more means 3x.
  *   Longer than 1920 px on either side: 2x.
  *   Otherwise 1x.
+ *   No density, longer side 2400 px or more, and shaped like paper: 3x. Paper
+ *   shaped means long side divided by short side is within 1% of ISO A (1.414)
+ *   or US Letter (1.294), either way round. A print page saved at 300 dpi
+ *   without its density needs this.
+ *
+ * The 1% keeps 4:3 screens (1.333) out. It does not keep out the few tablets
+ * with an ISO A shape, such as 3000 by 2120; they get the stricter 3x.
  *
  * Current macOS screenshots carry their density (144 dpi on a Retina screen)
  * in the PNG eXIf chunk and have no pHYs chunk; other tools use pHYs.
@@ -62,6 +69,19 @@ function exifDpi(tiff) {
   return unit === 2 ? resolution : 0;
 }
 
+/** The scale the file itself states: 1 when it states none, or a low one. */
+export function statedScale(header) {
+  const dpi = pngDpi(header);
+  return dpi >= 180 ? 3 : dpi >= 108 ? 2 : 1;
+}
+
+/**
+ * Whether the scale in use may be described as read from the file: the file
+ * states 2x or 3x, shape and size did not raise it, and nobody has changed it.
+ */
+export const isFromFile = ({ statedScale: stated, guessedScale, screenshotScale }) =>
+  stated > 1 && stated === guessedScale && stated === screenshotScale;
+
 /**
  * @param {Uint8Array} header  the first bytes of the image file
  * @param {number} width       original image width in pixels
@@ -70,12 +90,17 @@ function exifDpi(tiff) {
  */
 export function guessScreenshotScale(header, width, height) {
   const dpi = pngDpi(header);
-  const byDensity = dpi >= 180 ? 3 : dpi >= 108 ? 2 : 1;
+  const byDensity = statedScale(header);
 
   let bySize = 1;
   const phone = height >= width * 1.7;
   if (phone && width >= 1000) bySize = 3;
   else if ((phone && width >= 640) || Math.max(width, height) > 1920) bySize = 2;
+
+  const long = Math.max(width, height);
+  const ratio = long / Math.min(width, height);
+  const paper = [Math.SQRT2, 11 / 8.5].some((r) => Math.abs(ratio / r - 1) <= 0.01);
+  if (!dpi && long >= 2400 && paper) bySize = 3;
 
   return Math.max(byDensity, bySize);
 }

@@ -1,206 +1,154 @@
 /**
- * DOM renderer for the report (summary table + per-image cards).
- * Consumes AnalysedEntry objects (see core/schema.js).
+ * DOM renderer for the results step: the three verdict cards and one card per
+ * image, with one short row per colour pair. Consumes AnalysedEntry objects
+ * (see core/schema.js).
  *
  * @module ui/report-view
  */
 
-import { makeSwatch, makeClip, makePreview, makeThumb, makeCbSim } from '../render/canvas.js';
+import { makeClip, makePreview, makeSwatch, makeCbSim, sourceDataUrl } from '../render/canvas.js';
 import {
-  THRESHOLDS_FOOTER, DISCLAIMER_TEXT, CVD_TYPES,
-  vestibularCheckerUrl, VESTIBULAR_CHECKER_FULL_LABEL, VESTIBULAR_CHECKER_BRAND_LABEL,
-  SCREENSHOT_SCALE_OPTIONS, SCREENSHOT_SCALE_GUESS_SUFFIX, SCREENSHOT_SCALE_HELP,
-  screenshotScaleLabel, screenshotScaleLine,
-  SIZE_CHOICES, SIZE_NOTE, sizeControlLabel, sizeStatus, sizeLine
+  THRESHOLDS_FOOTER, CVD_TYPES,
+  vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL,
+  screenScope, passScopeNote, cbSimAlt, NO_TEXT, DEPENDS_ON_SIZE,
+  CB_VIEWS_LABEL, forFile, SIZE_OPTIONS, SIZE_LABEL, screenSizeStatus, effectiveLarge, isOverridden,
+  swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName,
+  uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE,
+  CROP_CUT_HIDDEN,
+  showLine, wholeLineAlt, showArea, wholeAreaAlt, showPicture, wholePictureAlt,
+  UNCERTAIN_NOTE, ESTIMATE_DEPENDS, WARNING_ALT
 }                                                                   from '../export/strings.js';
 import {
-  pairChecks, wcagLine, advancedLine,
-  advancedStatus, pairBadges, statusWord, CHECK_GROUPS, reportChecks, resultDetail, badgeScope, badgeWord
+  pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice, imageBadges
 }                                                                   from '../export/checks.js';
+import { densityControl, scaleSource } from './settings.js';
+import { lineStartWidth, lineSlices } from '../core/split-boxes.js';
+import { iconButton, namedIcon, disclosure, pictureButton } from './icons.js';
+
+/** Widest row crop, in crop heights: under 10rem at the 2.75rem set in styles.css. */
+const CROP_RATIO = 3.6;
+/** Widest slice of an opened line: about 3rem tall across a 320 px screen. */
+const SLICE_RATIO = 5.5;
+
+const make = (tag, className = '', text = '') => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+};
+
+const picture = (src, alt, className) => {
+  const img = make('img', className);
+  img.src = src;
+  img.alt = alt;
+  return img;
+};
+
+/** A warning triangle and the words that go with it. */
+function estimateNote(tag, text) {
+  const note = make(tag, 'estimate-note');
+  note.append(namedIcon('warning', WARNING_ALT), make('span', '', text));
+  return note;
+}
 
 /**
  * @param {HTMLElement} headerEl
- * @param {string} timestamp
- * @param {{ sentence: string }} scope  from reportScope(); says exactly what was checked
+ * @param {string[]} checks  the check ids that were run
  */
-export function renderResultsHeader(headerEl, timestamp, scope) {
-  headerEl.innerHTML = '';
-  const h2 = document.createElement('h2');
-  h2.textContent = 'Image Colour Contrast Audit';
-
-  const time = document.createElement('p');
-  time.className   = 'timestamp';
-  time.textContent = timestamp;
-
-  const disc = document.createElement('div');
-  disc.className = 'results-disclaimer';
-  disc.setAttribute('role', 'note');
-  disc.innerHTML =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-    + '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/>'
-    + '<line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
-    + `<span>${DISCLAIMER_TEXT}</span>`;
-
-  const scopeP = document.createElement('p');
-  scopeP.className   = 'report-scope';
-  scopeP.textContent = scope.sentence;
-
-  headerEl.append(h2, time, scopeP);
-  headerEl.append(disc);
+export function renderResultsHeader(headerEl, checks) {
+  headerEl.replaceChildren(
+    make('p', 'report-scope', screenScope(checks)),
+    make('p', 'report-scope', passScopeNote())
+  );
 }
 
 export function renderThresholdsFooter(footerEl) {
-  footerEl.innerHTML = '';
-  const p = document.createElement('p');
-  p.className   = 'thresholds-line';
-  p.textContent = THRESHOLDS_FOOTER;
-  footerEl.append(p);
+  footerEl.replaceChildren(make('p', 'thresholds-line', THRESHOLDS_FOOTER));
 }
 
 /**
+ * The verdict cards, over every checked image.
+ *
  * @param {HTMLElement} summaryEl
- * @param {Array<{ id:string, filename:string, thumb:HTMLCanvasElement|null, hasText:boolean, badges:Array }>} items
+ * @param {import('../core/schema.js').ReportData[]} reports
+ * @param {number} failed  images that could not be checked
  */
-export function renderSummary(summaryEl, items) {
-  summaryEl.innerHTML = '';
-  if (!items.length) return;
-
-  const h2 = document.createElement('h2');
-  h2.textContent = 'Summary';
-  summaryEl.append(h2);
-
-  const scroll = document.createElement('div');
-  scroll.className = 'table-scroll';
-
-  const table = document.createElement('table');
-  table.className = 'summary-table';
-  table.innerHTML = `
-    <thead>
-      <tr>
-        <th scope="col"><span class="sr-only">Thumbnail</span></th>
-        <th scope="col">Image</th>
-        <th scope="col">WCAG</th>
-        <th scope="col">Advanced checks</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  `;
-  const tbody = table.querySelector('tbody');
-
-  for (const item of items) {
-    const tr = document.createElement('tr');
-
-    const thumbCell = document.createElement('td');
-    if (item.thumb) thumbCell.append(item.thumb);
-
-    const nameCell  = document.createElement('td');
-    const anchor    = document.createElement('a');
-    anchor.href        = `#card-${item.id}`;
-    anchor.textContent = item.filename;
-    nameCell.append(anchor);
-
-    const wcagCell = document.createElement('td');
-    const advCell  = document.createElement('td');
-    if (item.hasText && item.badges) {
-      fillBadgeCells(wcagCell, advCell, item.badges);
-    } else {
-      wcagCell.textContent = '—';
-      advCell.textContent  = '—';
-    }
-
-    tr.append(thumbCell, nameCell, wcagCell, advCell);
-    tbody.append(tr);
-  }
-
-  scroll.append(table);
-  summaryEl.append(scroll);
+export function renderSummary(summaryEl, reports, failed) {
+  summaryEl.replaceChildren(...(reports.length ? summaryCards(reports, failed) : []).map((c) => {
+    const card = make('div', 'card');
+    card.append(make('h3', '', c.label), verdict(c.word, c.status), make('p', 'muted', c.note));
+    if (c.depends) card.append(make('p', 'depends-note', DEPENDS_ON_SIZE));
+    if (c.estimate) card.append(estimateNote('p', ESTIMATE_DEPENDS));
+    return card;
+  }));
 }
 
 /**
  * Render a single per-image card and append it to cardsEl.
- * Also populates entry.previewDataUrl, entry.pairAssets and entry.cbSimAssets
- * so the export modules can consume them without touching the DOM again.
+ * Also populates entry.previewDataUrl, entry.pairAssets, entry.uncheckedAssets,
+ * entry.cbSimAssets and entry.scaleSource so the export modules can consume them without touching the DOM again.
  *
  * @param {HTMLElement} cardsEl
  * @param {Object} entry  App-internal entry augmented with sourceCanvas
  * @param {(entry: Object, scale: number) => void} onScaleChange  must update
  *   entry.report; the card then redraws its results.
  * @param {(entry: Object, pair: Object, choice: string) => void} onSizeChange
- *   must update the pair and entry.report; the card then redraws its results.
+ *   must update the pair and entry.report; the row and tiles then redraw.
  */
 export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   const { id, filename, sourceCanvas, report } = entry;
-
-  const card = document.createElement('article');
-  card.className = cardClass(report);
+  const card = make('article', 'card image-card');
   card.id = `card-${id}`;
 
-  const title = document.createElement('h3');
-  title.className   = 'image-card-title';
-  title.textContent = filename;
-  card.append(title);
+  entry.previewDataUrl = makePreview(sourceCanvas, 600).dataUrl;
 
-  // Preview image — canvas does not support the alt attribute; role="img"
-  // plus aria-label is the correct pattern (matches the CBSim canvas below).
-  const preview = makePreview(sourceCanvas, 600);
-  preview.canvas.className = 'image-card-preview';
-  preview.canvas.setAttribute('role', 'img');
-  preview.canvas.setAttribute('aria-label', `Preview of ${filename}`);
-  card.append(preview.canvas);
-  entry.previewDataUrl = preview.dataUrl;
+  const head  = make('div', 'image-head');
+  const about = make('div');
+  const title = make('h3', 'image-card-title', filename);
+  title.tabIndex = -1;
+  about.append(title);
+  const rollup = make('div', 'rollup');
+  const drawRollup = () => rollup.replaceChildren(tiles(entry.report));
+  const [open, whole] = pictureButton({
+    shown: picture(entry.previewDataUrl, '', 'thumb'),
+    name: showPicture(filename),
+    alt: wholePictureAlt(filename),
+    full: () => sourceDataUrl(sourceCanvas),
+    id: `whole-image-${id}`
+  });
+  // The opened picture comes last, so it takes its own row under the header.
+  head.append(open, about, rollup, whole);
 
-  // Scale only affects text size, so an image without text has no choice to make.
-  let scaleUsed = null;
-  if (report.hasText) {
-    scaleUsed = document.createElement('p');
-    scaleUsed.className   = 'scale-used';
-    scaleUsed.textContent = screenshotScaleLine(entry.screenshotScale);
-  }
-
-  // Redraws the results after a size choice. Focus returns to the same control
-  // and the rows that were open stay open.
-  const onPairSize = (pairIndex, choice) => {
-    const open = [...results.querySelectorAll('.result-detail')]
-      .map((row, i) => (row.hidden ? -1 : i)).filter((i) => i >= 0);
-    onSizeChange(entry, entry.report.colourPairs[pairIndex], choice);
-    card.className = cardClass(entry.report);
-    const next = buildResultLine(entry.report);
-    resultLine.replaceWith(next);
-    resultLine = next;
-    results.replaceChildren();
+  const list = make('ul', 'plain pair-list');
+  list.setAttribute('role', 'list');
+  const drawPairs = () => {
     entry.pairAssets = [];
-    renderContrastResults(results, entry, onPairSize, open);
-    document.getElementById(`size-${entry.id}-${pairIndex}`)?.focus();
+    const pairs = entry.report.colourPairs;
+    // The order is fixed when the image is analysed, so a size change never moves a row.
+    entry.pairOrder = orderedPairs(entry);
+    list.replaceChildren(...entry.pairOrder.map((p) => pairRow(entry, p, pairs.indexOf(p), onSizeChange, drawRollup)));
+    // Reports print the scale with where it came from, as the control does.
+    entry.scaleSource = scaleSource(entry);
   };
 
-  // Result line
-  let resultLine = buildResultLine(report);
-  if (scaleUsed) {
-    card.append(buildScaleControl(entry, (scale) => {
+  // Density only affects text size, so an image without text has no choice to make.
+  if (report.hasText) {
+    // The control is not replaced, so focus stays on it.
+    about.append(densityControl(entry, '', (scale) => {
       onScaleChange(entry, scale);
-      // Only the results are replaced, so focus stays on the control.
-      card.className = cardClass(entry.report);
-      scaleUsed.textContent = screenshotScaleLine(scale);
-      const next = buildResultLine(entry.report);
-      resultLine.replaceWith(next);
-      resultLine = next;
-      results.replaceChildren();
-      entry.pairAssets = [];
-      renderContrastResults(results, entry, onPairSize);
-    }), scaleUsed);
+      drawRollup();
+      drawPairs();
+    }));
   }
-  card.append(resultLine);
 
-  // Colour-blindness simulation — applies to the whole image, text or not
+  drawRollup();
+  card.append(head);
+  // Colour-blindness views apply to the whole image, text or not.
   renderCbSim(card, entry);
-
-  const results = document.createElement('div');
-  card.append(results);
-  entry.pairAssets = [];
-  if (report.hasText && report.colourPairs.length) {
-    renderContrastResults(results, entry, onPairSize);
-  }
+  entry.uncheckedAssets = [];
+  if (report.unchecked?.length) card.append(uncheckedList(entry));
+  card.append(list);
+  drawPairs();
 
   cardsEl.append(card);
   return card;
@@ -208,433 +156,38 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
 
-function cardClass(report) {
-  return `image-card image-card-${report.flag ? 'fail' : (report.verdict === 'PASS' ? 'pass' : 'no-text')}`;
-}
-
-/** The labelled native select that sets one image's screenshot scale. */
-function buildScaleControl(entry, onChange) {
-  const wrap = document.createElement('div');
-  wrap.className = 'scale-control';
-
-  const label = document.createElement('label');
-  label.htmlFor     = `scale-${entry.id}`;
-  label.textContent = screenshotScaleLabel(entry.filename);
-
-  const select = document.createElement('select');
-  select.id        = label.htmlFor;
-  select.className = 'theme-select scale-select';
-  select.setAttribute('aria-describedby', `${select.id}-help`);
-  for (const o of SCREENSHOT_SCALE_OPTIONS) {
-    const guess = o.value === entry.guessedScale ? SCREENSHOT_SCALE_GUESS_SUFFIX : '';
-    select.add(new Option(o.label + guess, String(o.value)));
-  }
-  select.value = String(entry.screenshotScale);
-  select.addEventListener('change', () => onChange(Number(select.value)));
-
-  const help = document.createElement('p');
-  help.id          = `${select.id}-help`;
-  help.className   = 'scale-help';
-  help.textContent = SCREENSHOT_SCALE_HELP;
-
-  wrap.append(label, select, help);
-  return wrap;
-}
-
-/** The labelled native select that sets one colour pair's text size. */
-function buildSizeControl(p, id, onChange) {
-  const wrap = document.createElement('div');
-  wrap.className = 'size-control';
-
-  const label = document.createElement('label');
-  label.htmlFor     = id;
-  label.textContent = sizeControlLabel(p.bgHex, p.fgHex);
-
-  const select = document.createElement('select');
-  select.id        = id;
-  select.className = 'theme-select size-select';
-  select.setAttribute('aria-describedby', `${id}-status ${id}-help`);
-  for (const o of SIZE_CHOICES) select.add(new Option(o.label, o.value));
-  select.value = p.sizeChoice === 'detected' ? (p.detectedLarge ? 'large' : 'small') : p.sizeChoice;
-  select.addEventListener('change', () => onChange(select.value));
-
-  const help = document.createElement('p');
-  help.id          = `${id}-help`;
-  help.className   = 'size-help';
-  help.textContent = SIZE_NOTE;
-
-  const status = document.createElement('span');
-  status.id          = `${id}-status`;
-  status.className   = 'size-status';
-  status.textContent = sizeStatus(p);
-
-  wrap.append(label, select, status, help);
-  return wrap;
-}
-
-/**
- * The card's "Result" line: the two formal WCAG levels and the rolled-up
- * Advanced-checks verdict as separate badges.
- *
- * @param {import('../core/schema.js').ReportData} report
- * @returns {HTMLElement}
- */
-function buildResultLine(report) {
-  const line = document.createElement('p');
-  line.className = 'image-card-result';
-
-  const strong = document.createElement('strong');
-  strong.textContent = 'Result:';
-  line.append(strong, document.createTextNode(' '));
-
-  if (report.hasText && report.colourPairs.length) {
-    const badges = document.createElement('span');
-    badges.className = 'card-verdict';
-    for (const b of imageBadges(report)) badges.append(badge(b.label, b.status, undefined, b.scope));
-    line.append(badges);
-  } else {
-    line.append(document.createTextNode(`${verdictBadge(report.verdict)} — ${resultDetail(report)}`));
-  }
-  return line;
-}
-
-/** Image-level roll-up: every pair must pass for the badge to pass. Only checks that were run. */
-function imageBadges(report) {
-  const pairs = report.colourPairs;
-  const on    = reportChecks(report);
-  const adv   = pairs.map((p) => advancedStatus(p, on));
-  return [
-    { id: 'wcag-aa',  label: 'WCAG AA',  short: 'AA',  status: pairs.every((p) => p.pass) ? 'PASS' : 'FAIL', scope: badgeScope('wcag-aa', on) },
-    { id: 'wcag-aaa', label: 'WCAG AAA', short: 'AAA', status: pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL', scope: badgeScope('wcag-aaa', on) },
-    {
-      id: 'advanced', label: 'Advanced Checks', short: 'Advanced',
-      status: adv.includes('FAIL') ? 'FAIL' : adv.includes('WARN') ? 'WARN' : 'PASS',
-      scope: badgeScope('advanced', on)
-    }
-  ].filter((b) => (b.id === 'advanced'
-    ? ['apca', 'cvd', 'vestibular', 'cognitive'].some((id) => on.includes(id))
-    : on.includes(b.id)));
-}
-
-/**
- * Fills the WCAG cell (stacked AA and AAA badges) and the Advanced cell from a
- * badge list. A group with no check run shows a dash, not a verdict.
- */
-function fillBadgeCells(wcagCell, advCell, badges) {
-  const wcag = badges.filter((b) => b.id !== 'advanced');
-  const adv  = badges.find((b) => b.id === 'advanced');
-  if (wcag.length) {
-    const wrap = document.createElement('div');
-    wrap.className = 'row-badges';
-    wrap.append(...wcag.map((b) => badge(b.short, b.status, b.label, b.scope)));
-    wcagCell.append(wrap);
-  } else {
-    wcagCell.textContent = '—';
-  }
-  if (adv) advCell.append(badge('', adv.status, 'Advanced checks', adv.scope));
-  else advCell.textContent = '—';
-}
-
-/**
- * Append a colour-blindness simulation grid: the source image transformed for
- * each common colour-vision deficiency. Also populates entry.cbSimAssets so
- * the export modules can embed the same images without redrawing.
- *
- * @param {HTMLElement} card
- * @param {Object} entry  Augmented entry with sourceCanvas + filename
- */
-function renderCbSim(card, entry) {
-  const { sourceCanvas, filename } = entry;
-
-  const heading = document.createElement('h4');
-  heading.textContent = 'Colour-blindness simulation';
-  card.append(heading);
-
-  const note = document.createElement('p');
-  note.className   = 'cb-sim-note';
-  note.textContent = 'How this image may appear to viewers with the most common colour-vision deficiencies.';
-  card.append(note);
-
-  const grid = document.createElement('div');
-  grid.className = 'cb-sim-grid';
-  entry.cbSimAssets = [];
-
-  for (const t of CVD_TYPES) {
-    const sim = makeCbSim(sourceCanvas, t.key, 600);
-
-    const figure = document.createElement('figure');
-    figure.className = 'cb-sim-figure';
-
-    sim.canvas.className = 'cb-sim-canvas';
-    sim.canvas.setAttribute('role', 'img');
-    sim.canvas.setAttribute('aria-label', `${filename} simulated for ${t.label} (${t.note})`);
-
-    const caption = document.createElement('figcaption');
-    caption.className = 'cb-sim-caption';
-    caption.innerHTML = `<strong>${escapeHtml(t.label)}</strong><span>${escapeHtml(t.note)}</span>`;
-
-    figure.append(sim.canvas, caption);
-    grid.append(figure);
-
-    entry.cbSimAssets.push({ key: t.key, label: t.label, note: t.note, dataUrl: sim.dataUrl });
-  }
-
-  card.append(grid);
-}
-
-/**
- * Append the unified contrast-results table: one expandable row per colour
- * combination. The collapsed row shows the swatch, separate WCAG and Advanced
- * columns, colours, WebAIM link and detected text; the expanded panel groups
- * every check into WCAG and Advanced sections. Rows stay collapsed until the
- * reader chooses to open them.
- *
- * @param {HTMLElement} card
- * @param {Object} entry
- * @param {(pairIndex: number, choice: string) => void} onPairSize
- * @param {number[]} [openRows]  pair indexes whose detail starts open
- */
-function renderContrastResults(card, entry, onPairSize, openRows = []) {
-  const { id, sourceCanvas, report } = entry;
-  const pairs = report.colourPairs;
-
-  const heading = document.createElement('h4');
-  heading.textContent = 'Contrast results';
-  card.append(heading);
-
-  // Split summary: one line for WCAG checks, one for Advanced checks
-  const summaryGroup = document.createElement('div');
-  summaryGroup.className   = 'results-summary-group';
-  summaryGroup.setAttribute('aria-live', 'polite');
-  summaryGroup.setAttribute('aria-atomic', 'true');
-
-  for (const text of [wcagLine(report), advancedLine(report)]) {
-    if (!text) continue;
-    const line = document.createElement('p');
-    line.className   = 'results-overall';
-    line.textContent = text;
-    summaryGroup.append(line);
-  }
-  card.append(summaryGroup);
-
-  const scroll = document.createElement('div');
-  scroll.className = 'table-scroll';
-
-  const table = document.createElement('table');
-  table.className = 'results-table';
-  table.innerHTML = `
-    <thead>
-      <tr>
-        <th scope="col"><span class="sr-only">Expand</span></th>
-        <th scope="col">Swatch</th>
-        <th scope="col">WCAG</th>
-        <th scope="col">Advanced</th>
-        <th scope="col">Background</th>
-        <th scope="col">Foreground</th>
-        <th scope="col">External Checkers</th>
-        <th scope="col">Detected text</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  `;
-  const tbody = table.querySelector('tbody');
-
-  pairs.forEach((p, i) => {
-    const swatch = makeSwatch(p.fgHex, p.bgHex);
-    const clip   = makeClip(sourceCanvas, p.bboxes);
-    entry.pairAssets.push({ pair: p, swatchDataUrl: swatch.dataUrl, clipDataUrl: clip.dataUrl });
-
-    const detailId = `detail-${id}-${i}`;
-    const on       = reportChecks(report);
-    const badges   = pairBadges(p, on);
-
-    // ── Collapsed header row ──
-    const hdr = document.createElement('tr');
-    hdr.className = `result-row result-row-${p.overall.toLowerCase()}`;
-
-    const toggleCell = document.createElement('td');
-    const toggle = document.createElement('button');
-    toggle.type      = 'button';
-    toggle.className = 'row-toggle';
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-controls', detailId);
-    toggle.innerHTML = '<span class="caret" aria-hidden="true">▸</span>'
-      + `<span class="sr-only">Toggle checks for background ${p.bgHex}, foreground ${p.fgHex}</span>`;
-    toggleCell.append(toggle);
-
-    swatch.canvas.className = 'swatch-canvas';
-    swatch.canvas.setAttribute('aria-hidden', 'true');
-    const swatchCell = document.createElement('td');
-    swatchCell.append(swatch.canvas);
-
-    const wcagCell = document.createElement('td');
-    const advCell  = document.createElement('td');
-    fillBadgeCells(wcagCell, advCell, badges);
-
-    const bgCell = document.createElement('td');
-    bgCell.innerHTML = `<code>${p.bgHex}</code>`;
-    const fgCell = document.createElement('td');
-    fgCell.innerHTML = `<code>${p.fgHex}</code>`;
-
-    const checkCell = document.createElement('td');
-    const ul = document.createElement('ul');
-    ul.className = 'external-checkers-list';
-    const liWebaim = document.createElement('li');
-    liWebaim.append(webaimLink(p.fgHex, p.bgHex));
-    const liVestibular = document.createElement('li');
-    liVestibular.append(vestibularLink(p));
-    ul.append(liWebaim, liVestibular);
-    checkCell.append(ul);
-
-    const textCell = document.createElement('td');
-    textCell.className   = 'examples';
-    textCell.textContent = p.examples.map((e) => `"${e}"`).join(', ');
-    const sizeNote = document.createElement('div');
-    sizeNote.className   = 'size-line';
-    sizeNote.textContent = sizeLine(p);
-    textCell.append(sizeNote);
-
-    hdr.append(toggleCell, swatchCell, wcagCell, advCell, bgCell, fgCell, checkCell, textCell);
-
-    // ── Expandable detail row ──
-    clip.canvas.setAttribute('aria-hidden', 'true');
-    const det = document.createElement('tr');
-    det.className = 'result-detail';
-    det.id = detailId;
-    det.hidden = !openRows.includes(i);
-    toggle.setAttribute('aria-expanded', String(!det.hidden));
-    toggle.querySelector('.caret').textContent = det.hidden ? '▸' : '▾';
-    const detCell = document.createElement('td');
-    detCell.colSpan = 8;
-    detCell.append(buildDetailPanel(p, clip.canvas, `size-${id}-${i}`, (choice) => onPairSize(i, choice), on));
-    det.append(detCell);
-
-    toggle.addEventListener('click', () => {
-      const willOpen = det.hidden;
-      det.hidden = !willOpen;
-      toggle.setAttribute('aria-expanded', String(willOpen));
-      toggle.querySelector('.caret').textContent = willOpen ? '▾' : '▸';
+/** The areas that could not be checked, each with its picture, listed before the colour pairs. */
+function uncheckedList(entry) {
+  const { sourceCanvas } = entry;
+  const { unchecked } = entry.report;
+  const list = make('ul', 'plain unchecked-list');
+  list.setAttribute('role', 'list');
+  unchecked.forEach((u, i) => {
+    const { dataUrl } = makeClip(sourceCanvas, [u.bbox], Math.ceil(u.bbox.h / 2), false);
+    entry.uncheckedAssets.push(dataUrl);
+    const words = make('div');
+    words.append(make('p', '', uncheckedItem(u, i)), make('p', 'muted', `Colours: ${uncheckedColours(u)}`));
+    const item = make('li');
+    const [open, whole] = pictureButton({
+      shown: picture(dataUrl, '', 'area-picture'),
+      name: showArea(u, i),
+      alt: wholeAreaAlt(u),
+      full: () => dataUrl,
+      id: `whole-area-${entry.id}-${i}`
     });
-
-    tbody.append(hdr, det);
+    item.append(open);
+    if (u.fgHex) item.append(picture(makeSwatch(u.fgHex, u.bgHex).dataUrl, '', 'swatch-picture'));
+    item.append(words, whole);
+    list.append(item);
   });
-
-  scroll.append(table);
-  card.append(scroll);
+  const box = make('div', 'unchecked');
+  box.append(make('h4', '', uncheckedHeading(unchecked.length)), make('p', 'muted', UNCHECKED_NOTE), list);
+  return box;
 }
 
-/**
- * Build the expanded detail panel for one colour pair: a table of every check,
- * split into WCAG-compliance and Advanced-check groups, followed by the
- * cropped image region.
- *
- * @param {Object} p             ColourPair (see core/schema.js)
- * @param {HTMLCanvasElement} clipCanvas
- * @param {string} sizeId   id for the text size control
- * @param {(choice: string) => void} onSize
- * @returns {HTMLElement}
- */
-function buildDetailPanel(p, clipCanvas, sizeId, onSize, on) {
-  const panel = document.createElement('div');
-  panel.className = 'detail-panel';
-  panel.append(buildSizeControl(p, sizeId, onSize));
-
-  const scroll = document.createElement('div');
-  scroll.className = 'table-scroll';
-
-  const table = document.createElement('table');
-  table.className = 'check-table';
-  table.innerHTML = `
-    <thead>
-      <tr>
-        <th scope="col">Check</th>
-        <th scope="col">Value</th>
-        <th scope="col">Status</th>
-        <th scope="col">What it means</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  `;
-  const tbody = table.querySelector('tbody');
-  const checks = pairChecks(p, on);
-
-  for (const grp of CHECK_GROUPS) {
-    if (!checks.some((check) => check.group === grp.id)) continue;
-    const groupRow = document.createElement('tr');
-    groupRow.className = 'check-group-row';
-    const gh = document.createElement('th');
-    gh.colSpan     = 4;
-    gh.scope       = 'rowgroup';
-    gh.textContent = grp.label;
-    groupRow.append(gh);
-    tbody.append(groupRow);
-
-    for (const c of checks.filter((check) => check.group === grp.id)) {
-      tbody.append(checkRow(c));
-    }
-  }
-
-  scroll.append(table);
-  panel.append(scroll);
-
-  const fig = document.createElement('figure');
-  fig.className = 'detail-clip';
-  const cap = document.createElement('figcaption');
-  cap.textContent = 'Where this combination appears in the image';
-  clipCanvas.className = 'detail-clip-canvas';
-  fig.append(cap, clipCanvas);
-  panel.append(fig);
-
-  return panel;
-}
-
-/** One check as a table row in the expanded detail panel. */
-function checkRow(c) {
-  const tr = document.createElement('tr');
-  tr.className = 'check-row';
-
-  const nameCell = document.createElement('th');
-  nameCell.scope     = 'row';
-  nameCell.className = 'check-name';
-  nameCell.append(document.createTextNode(c.label + ' '), infoLink(c.id, c.label));
-
-  const valueCell = document.createElement('td');
-  valueCell.className   = 'check-value';
-  valueCell.textContent = c.value || '—';
-
-  const statusCell = document.createElement('td');
-  statusCell.append(pill(statusWord(c.status), c.status));
-
-  const meaningCell = document.createElement('td');
-  meaningCell.className   = 'check-meaning';
-  meaningCell.textContent = c.detail;
-
-  tr.append(nameCell, valueCell, statusCell, meaningCell);
-  return tr;
-}
-
-function pill(text, status) {
-  const span = document.createElement('span');
-  span.className   = `pill pill-${pillClass(status)}`;
-  span.textContent = text;
-  return span;
-}
-
-/**
- * A roll-up badge: a pill carrying a pass/fail word (and an optional label),
- * so the verdict is conveyed by text and not by colour alone (WCAG 1.4.1).
- *
- * @param {string} label       Short visible label, e.g. "AA" — may be empty
- * @param {string} status      PASS | WARN | FAIL
- * @param {string} [fullLabel] Longer label for the accessible name
- */
-function badge(label, status, fullLabel, scope = null) {
-  // A bare Pass on a reduced run would read as a full pass: name the checks it covers.
-  const word = badgeWord({ status, scope });
-  const span = pill(label ? `${label} ${word}` : word, status);
-  span.classList.add('badge');
-  span.setAttribute('aria-label', `${fullLabel || label}: ${word}`);
-  return span;
+/** A verdict word as a pill; "No text detected" is plain text. */
+function verdict(text, status) {
+  return make('span', status ? `pill pill-${pillClass(status)}` : 'no-verdict', text);
 }
 
 function pillClass(status) {
@@ -643,120 +196,183 @@ function pillClass(status) {
   return 'warn'; // WARN, HARSH
 }
 
-function infoLink(checkId, label) {
-  const a = document.createElement('a');
-  a.className   = 'check-info';
-  a.href        = `#check-info-${checkId}`;
-  a.textContent = 'ⓘ';
-  a.setAttribute('aria-label', `What does the ${label} check mean?`);
-  return a;
-}
-
-function webaimLink(fgHex, bgHex) {
-  // The ↗ arrow is placed in an aria-hidden span so screen readers (VoiceOver,
-  // JAWS, NVDA) announce "Check this pair on WebAIM, link" rather than
-  // "WebAIM north-east arrow, link". The visible appearance is unchanged.
-  const a = document.createElement('a');
-  a.href   = `https://webaim.org/resources/contrastchecker/?fcolor=${fgHex.slice(1)}&bcolor=${bgHex.slice(1)}`;
-  a.target = '_blank';
-  a.rel    = 'noopener noreferrer';
-  a.textContent = 'Check this pair on WebAIM';
-  const arrow = document.createElement('span');
-  arrow.setAttribute('aria-hidden', 'true');
-  arrow.textContent = ' ↗';
-  a.append(arrow);
-  const srNote = document.createElement('span');
-  srNote.className = 'sr-only';
-  srNote.textContent = ' (opens in new window)';
-  a.append(srNote);
-  return a;
-}
-
-function vestibularLink(pair) {
-  const a = document.createElement('a');
-  a.href   = vestibularCheckerUrl(pair.fgHex, pair.bgHex);
-  a.target = '_blank';
-  a.rel    = 'noopener noreferrer';
-  a.setAttribute('aria-label', VESTIBULAR_CHECKER_FULL_LABEL);
-  a.textContent = VESTIBULAR_CHECKER_BRAND_LABEL;
-  const arrow = document.createElement('span');
-  arrow.setAttribute('aria-hidden', 'true');
-  arrow.textContent = ' ↗';
-  a.append(arrow);
-  return a;
-}
-
-function verdictBadge(verdict) {
-  if (verdict === 'PASS') return '✓ PASS';
-  if (verdict === 'FAIL') return '✗ FAIL';
-  return '— NO TEXT';
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
-
-export { verdictBadge };
-
-// ── "What the checks mean" navigation ────────────────────────────────────────
-// The check explanations live as static <details> in index.html. An info link
-// or an incoming deep link (#check-info-<id>) opens the matching entry and
-// moves focus there, without ever leaving the page (WCAG 3.2.5).
-
-function openCheckDetails(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  // Open the target <details> element itself
-  if (el.tagName === 'DETAILS') el.open = true;
-  // Open every ancestor <details> so the target is not hidden inside a
-  // closed wrapper (e.g. the outer glossary-outer that wraps the whole section)
-  let ancestor = el.parentElement;
-  while (ancestor) {
-    if (ancestor.tagName === 'DETAILS') ancestor.open = true;
-    ancestor = ancestor.parentElement;
-  }
-  el.scrollIntoView({ block: 'start' });
-  (el.querySelector('summary') || el).focus({ preventScroll: true });
-}
-
-function initChecksNav() {
-  document.addEventListener('click', (e) => {
-    const link = e.target.closest?.('a.check-info');
-    if (!link) return;
-    const id = link.getAttribute('href').slice(1);
-    if (document.getElementById(id)) {
-      e.preventDefault();
-      openCheckDetails(id);
-    }
+/** The verdicts of the groups that were run, for one pair or the whole image. */
+function tiles(report, pair) {
+  if (!pair && !imageBadges(report).length) return make('p', 'no-verdict', NO_TEXT);
+  const list = make('ul', 'tiles');
+  list.setAttribute('role', 'list');
+  resultCells(report, pair).forEach((cell) => {
+    const item = make('li');
+    item.append(make('span', 'tile-label', cell.short), verdict(cell.text, cell.status));
+    if (cell.depends) item.append(make('span', 'depends-note', DEPENDS_ON_SIZE));
+    if (cell.estimate) item.append(estimateNote('span', ESTIMATE_DEPENDS));
+    list.append(item);
   });
-  const fromHash = () => {
-    if (location.hash.startsWith('#check-info-')) openCheckDetails(location.hash.slice(1));
-  };
-  window.addEventListener('hashchange', fromHash);
-  fromHash();
+  return list;
 }
-initChecksNav();
 
 /**
- * Build summary row data for a processed entry. Called by main.js after
- * each image completes so the summary table can be refreshed incrementally.
- *
- * @param {Object} entry
- * @param {HTMLCanvasElement} sourceCanvas
- * @returns {Object}
+ * The first line of a pair, drawn at one height so its letters stay readable.
+ * A long line shows its start, which screen readers are told after the button.
+ * The picture is a button that opens the whole line under the row, in slices
+ * when it is too long to be legible as one.
  */
-export function summaryItemFromEntry(entry, sourceCanvas) {
-  const report  = entry.report;
-  const hasText = report.hasText && report.colourPairs.length > 0;
-  const thumbCanvas = sourceCanvas ? makeThumb(sourceCanvas, 40).canvas : null;
-  if (thumbCanvas) thumbCanvas.setAttribute('aria-hidden', 'true');
-  return {
-    id:       entry.id,
-    filename: entry.filename,
-    thumb:    thumbCanvas,
-    hasText,
-    badges:   hasText ? imageBadges(report) : null
+function rowCrop(sourceCanvas, box, { id, words, name }) {
+  // The margin grows with the text: a read box can sit tight on, or inside, the letters.
+  const margin = Math.ceil(box.h / 4);
+  const max    = Math.floor(CROP_RATIO * (box.h + 2 * margin)) - margin;
+  const cut    = box.w + margin > max;
+  let shown = box;
+  let pixels;
+  if (cut) {
+    pixels = sourceCanvas.getContext('2d').getImageData(box.x, box.y, box.w, box.h);
+    // makeClip pads both sides alike, so take the right-hand padding off first.
+    shown = { ...box, w: lineStartWidth(pixels, max, margin) - margin };
+  }
+  const { dataUrl } = makeClip(sourceCanvas, [shown], margin, false);
+  // The screen opens these, and both reports embed them.
+  const height = box.h + 2 * margin;
+  const slices = cut
+    ? lineSlices(pixels, Math.floor(SLICE_RATIO * height), margin).map(({ x, w }) =>
+      makeClip(sourceCanvas, [{ x: box.x + x, y: box.y - margin, w, h: height }], 0, false).dataUrl)
+    : [dataUrl];
+  const [open, whole] = pictureButton({
+    shown: picture(dataUrl, '', 'crop-picture'),
+    name: showLine(name),
+    alt: wholeLineAlt(words),
+    full: () => slices,
+    id: `whole-${id}`
+  });
+  whole.className += ' whole-line';
+  const crop = make('div', 'crop');
+  crop.append(open);
+  if (cut) crop.append(make('span', 'sr-only', CROP_CUT_HIDDEN));
+  return { crop, whole, dataUrl, lineSlices: slices, cut };
+}
+
+/** One colour pair: crop, words, text size, colours, verdicts and the details button. */
+export function pairRow(entry, p, index, onSizeChange, afterSize) {
+  const { sourceCanvas, report } = entry;
+  const id    = `${entry.id}-${index}`;
+  const words = p.examples.join(', ');
+  // Two rows can hold the same words; their colours keep the control names apart.
+  const twin  = report.colourPairs.some((q) => q !== p && q.examples.join(', ') === words);
+
+  const item = make('li', 'pair');
+  const row  = make('div', 'pair-row');
+
+  const wordsBox = make('div', 'pair-words');
+  const override = make('p', 'override');
+  override.id = `override-${id}`;
+  wordsBox.append(make('h4', '', words), override);
+
+  const { crop, whole, dataUrl, lineSlices: slices, cut } = rowCrop(sourceCanvas, p.bboxes[0], {
+    id, words, name: twin ? `${words}, text ${p.fgHex} on ${p.bgHex}` : words
+  });
+  entry.pairAssets.push({ pair: p, cropDataUrl: dataUrl, lineSlices: slices, cut });
+
+  const sizeBox = make('div', 'pair-size');
+  const label   = make('label', '', SIZE_LABEL);
+  label.htmlFor = `size-${id}`;
+  label.append(make('span', 'sr-only', forFile(words, p, twin)));
+  const size = make('select', 'theme-select');
+  size.id = `size-${id}`;
+  for (const o of SIZE_OPTIONS) size.add(new Option(o.label, o.value));
+  size.value = effectiveLarge(p) ? 'large' : 'small';
+  sizeBox.append(label, size);
+
+  const colours = make('div', 'swatch');
+  const hexes   = make('span');
+  hexes.append(make('span', '', swatchText(p.fgHex)), make('br'), make('span', '', swatchBackground(p.bgHex)));
+  colours.append(picture(makeSwatch(p.fgHex, p.bgHex).dataUrl, '', 'swatch-picture'), hexes);
+  if (p.uncertain) colours.append(estimateNote('span', UNCERTAIN_NOTE));
+
+  const verdicts = make('div', 'pair-tiles');
+
+  const detail = make('div', 'detail');
+  detail.id = `detail-${id}`;
+  const more = iconButton('down', detailsName(words, p, twin), 'chevron');
+  more.setAttribute('aria-controls', detail.id);
+  disclosure(more, detail);
+
+  const paint = () => {
+    verdicts.replaceChildren(tiles(entry.report, p));
+    override.hidden = !isOverridden(p);
+    override.textContent = isOverridden(p) ? screenSizeStatus(p, reliesOnChoice(p, reportChecks(entry.report))) : '';
+    if (isOverridden(p)) size.setAttribute('aria-describedby', override.id);
+    else size.removeAttribute('aria-describedby');
+    detail.replaceChildren(...detailContent(p, reportChecks(entry.report), id));
   };
+  size.addEventListener('change', () => {
+    onSizeChange(entry, p, size.value);
+    // The row stays, so focus stays on the select and an open row stays open.
+    paint();
+    afterSize();
+  });
+  paint();
+
+  row.append(wordsBox, crop, sizeBox, colours, verdicts, more, whole);
+  item.append(row, detail);
+  return item;
+}
+
+/** One card for each check that was run, then the two outside checkers. */
+export function detailContent(p, on, id) {
+  const cards = make('div', 'checks-cards');
+  for (const c of pairChecks(p, on)) {
+    const card = make('div', 'check-card');
+    const top  = make('div', 'check-top');
+    const tip  = make('p', 'explain', checkHint(c.id));
+    tip.id = `about-${id}-${c.id}`;
+    const info = iconButton('info', aboutName(c.label));
+    info.setAttribute('aria-controls', tip.id);
+    disclosure(info, tip);
+    top.append(make('strong', '', c.label), verdict(statusWord(c.status), c.status), info);
+    card.append(top, make('p', 'muted', checkLine(c)), tip);
+    cards.append(card);
+  }
+
+  const links = make('p', 'checker-links');
+  for (const [tool, href] of [
+    [WEBAIM_LABEL, webaimCheckerUrl(p.fgHex, p.bgHex)],
+    [VESTIBULAR_CHECKER_BRAND_LABEL, vestibularCheckerUrl(p.fgHex, p.bgHex)]
+  ]) {
+    const a = make('a', '', screenLinkText(tool));
+    a.href   = href;
+    a.target = '_blank';
+    a.rel    = 'noopener noreferrer';
+    a.setAttribute('aria-label', screenLinkName(tool, p));
+    links.append(a);
+  }
+  return [cards, links];
+}
+
+/**
+ * Colour-blindness views: the source image transformed for each common
+ * colour-vision deficiency, in one expanding section. Also populates
+ * entry.cbSimAssets so the export modules can embed the same images.
+ */
+function renderCbSim(card, entry) {
+  const { sourceCanvas, filename } = entry;
+
+  // A native expander: keyboard and open or closed state come with it.
+  const views   = make('details', 'image-views');
+  const summary = make('summary', '', CB_VIEWS_LABEL);
+  summary.append(make('span', 'sr-only', forFile(filename)));
+  const grid = make('div', 'sims');
+  views.append(summary, grid);
+
+  entry.cbSimAssets = [];
+  for (const t of CVD_TYPES) {
+    const sim    = makeCbSim(sourceCanvas, t.key, 600);
+    const figure = make('figure');
+    figure.append(
+      picture(sim.dataUrl, cbSimAlt(filename, t), 'thumb'),
+      make('figcaption', '', `${t.label} (${t.note})`)
+    );
+    grid.append(figure);
+    entry.cbSimAssets.push({ key: t.key, label: t.label, note: t.note, dataUrl: sim.dataUrl });
+  }
+
+  card.append(views);
 }

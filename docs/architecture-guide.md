@@ -22,31 +22,39 @@ src/
     image.js       Image decode and resize
     screenshot-scale.js  Best guess at image pixels per screen pixel
     split-boxes.js Splits an OCR box at a wide ink-free gap (two items in one box)
+    upright.js     Turns a tall box on its side so vertical text is measured level
 
   adapters/        Swappable integrations (one file per engine)
     paddle-ocr.js  PaddleOCR PP-OCRv4 via ONNX Runtime Web
+    detect-lines.js  Runs detection and recognition without the library's line join
 
   render/          Browser canvas utilities — pure drawing, no strings
-    canvas.js      makeSwatch, makeClip, makePreview, makeThumb, makeCbSim, sourceDataUrl
+    canvas.js      makeClip, makePreview, makeThumb, makeSwatch, makeCbSim, sourceDataUrl
 
   export/          Report generators — accept AnalysedEntry[], produce files
     strings.js     All user-facing copy: footers, disclaimers, URLs
     checks.js      Shapes a ColourPair into the six display checks (shared)
-    pdf.js         PDF via pdfmake
+    pdf.js         Tagged PDF/UA-1 via PDFKit (lib/pdf-ua)
     markdown.js    Markdown with embedded base64 images
+    logo.js        The app logo shapes for reports (same as favicon.svg)
 
   ui/              App-specific DOM components
     dropzone.js    Drag-drop and file-picker
     progress.js    Queue row progress badges
-    report-view.js DOM report renderer (summary table + image cards)
-    check-options.js  The "Advanced options" control: which of the six checks run
+    settings.js    Step 2: image scale selectors and "Set all to"; also the per-card selector
+    report-view.js DOM report renderer (verdict cards + image cards)
+    check-options.js  Step 2: which of the six checks run
+    steps.js       Step buttons, which steps can be opened, stale results, browser history
+    glossary.js    "What checks can be performed?": open in place, deep links
+    icons.js       Line icons, the round icon button, and open or close in place
+    batch-end.js   Which step shows, step 1 file list, failed images, focus on the step heading
 
   preloader.js     Model download progress (app-level, not shareable)
   main.js          Orchestration only — wires modules together, no logic
   styles.css       All CSS (CSS custom properties for theming)
 
-index.html         The tool itself — includes the static "What the checks
-                   mean" section (`#check-glossary`)
+index.html         The tool itself — includes the static "What checks can be
+                   performed?" section (`#check-glossary`)
 privacy.html       Privacy statement (Vite multi-page entry)
 ```
 
@@ -57,7 +65,8 @@ Everything flows through these types. Always check schema.js before creating new
 ```
 BBox            { x, y, w, h }  — pixel coordinates in the resized image
 
-OcrWord         { text, score, bbox }  — one word from an OCR adapter
+OcrWord         { text, score, bbox }  — one detected text box from an OCR adapter:
+                  a word, phrase or line, never joined to another box
 
 CvdContrast     { fgHex, bgHex, contrast, pass }
                 — one pair's contrast recomputed for one dichromacy
@@ -87,19 +96,19 @@ ColourPair      { fgHex, bgHex, contrast, pass, required,
                   The `sizeFlip*` flags mark a result that passes only because
                   of the choice.
 
-ReportData      { hasText, colourPairs[], verdict, flag, detail, checks[] }
+ReportData      { hasText, colourPairs[], unchecked[], verdict, flag, detail, checks[] }
                 — the complete analysis result for one image. `checks` lists the
                   check ids that were run (CHECK_IDS in core/analyse.js); a report
                   without it ran all six.
 
-PairAsset       { pair, swatchDataUrl, clipDataUrl? }
+PairAsset       { pair, cropDataUrl?, lineSlices?, cut? }
                 — canvas assets built during DOM rendering
 
 CbSimAsset      { key, label, note, dataUrl }
                 — one whole-image colour-blindness simulation
 
-AnalysedEntry   { id, filename, report, screenshotScale, previewDataUrl,
-                  pairAssets[], cbSimAssets[] }
+AnalysedEntry   { id, filename, report, screenshotScale, scaleSource,
+                  previewDataUrl, pairAssets[], uncheckedAssets[], cbSimAssets[] }
                 — everything the export modules need; no DOM or app state
 ```
 
@@ -109,7 +118,7 @@ AnalysedEntry   { id, filename, report, screenshotScale, previewDataUrl,
 
 ```
 File/Blob
-  └─ core/image.js         decodeAndResize()        → { bitmap, scale }
+  └─ core/image.js         decodeAndResize()        → { bitmap, scale }   (step 1)
   └─ core/image.js         bitmapToImageData()      → { canvas, imageData }
 
 ImageBitmap URL
@@ -117,7 +126,10 @@ ImageBitmap URL
 
 ImageData + OcrWord[] + resize scale x screenshot scale  (text size is judged in screen pixels)
   └─ core/analyse.js       analyseImage()           → ReportData
-                           (filters OCR words, then splitWordsAtGaps() cuts boxes that span a gap of 3.5 box heights or more)
+                           (filters OCR words: one letter or digit is enough, so a lone "3" is judged; then splitWordsAtGaps() cuts boxes that span a gap of 3.5 box heights or more.
+                            A strip of small text with no solid colour is left out only when other strips read a much
+                            darker solid colour and every letter-sized piece under the strip is that colour and its
+                            soft edges, so lines and nearby dark words do not hide pale text)
 
 ReportData + sourceCanvas
   └─ ui/report-view.js     renderImageCard()        → DOM + populates entry.pairAssets,
@@ -130,6 +142,18 @@ AnalysedEntry[]
 
 The orchestrator is `main.js`. It runs this pipeline for each file and calls the renderers.
 
+### The three steps
+
+One page, one step shown at a time. Above them are the "What checks can be performed?" button, then a "Steps" navigation of three buttons joined into one full-width bar. `show()` in `main.js` is the only way a step changes: it focuses the step heading (read by screen readers, not drawn), sets the page title and redraws the buttons. Nothing moves on page load, and choosing files does not move on (WCAG 3.2.5).
+
+1. Choose images (`#landing`). Files are decoded and the image scale guessed as they are added (`prepare()`). OCR does not run yet. "Continue" goes to step 2. A dropped file that is not an image is named in `#file-alert`.
+2. Settings (`#settings`): image scale per image (the scale, where it came from, and a Change button), one line saying how many checks are on with the six behind "Choose checks", "Check images", then progress. The controls and step buttons are locked while images are checked. A drop here adds the files and stays on the step.
+3. Results (`#results`): scope line and the line saying what a pass leaves out, three verdict cards, the download and "Start again" buttons, failed images, the text size note, then a level 3 heading for each image. A drop here adds nothing and says so.
+
+**Stale results (`ui/steps.js`).** `signature()` covers the file ids, each image scale and the checks. `main.js` keeps the signature that made the results in `state.checked`. Step 3 opens only while it matches; otherwise the button reads "out of date" and the results and downloads cannot be reached. Changing back makes them current again. A change of scale on a result card re-judges at once and updates the signature. A text size choice is not in the signature; it updates at once and is kept through a recheck (`entry.sizeChoices`). `entry.detections` is kept, so a recheck does not read an image's text twice.
+
+**History.** `createStepHistory()` keeps one history entry for each step up to the one shown, so the browser's Back goes back one step. Do not add in-page hash links: move focus by script instead, as the skip link and summary links do.
+
 ## Rules for editing this codebase
 
 ### core/ files
@@ -137,9 +161,16 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 - **No import from render/, ui/, export/, or adapters/.**
 - `schema.js` has zero runtime code — only JSDoc `@typedef` blocks.
 - `contrast.js` contains pure math. `analyseImage` lives in `analyse.js`, not `contrast.js`.
+- Blurred or JPEG text has no solid colour, so `contrast.js` may read it from its stroke centres (`strokeCore`). The guards there (including `paleMarkApart`, which catches a very pale word beside dark text) exist so that grey or pale text still fails: do not loosen one without re-running `contrast.blurred.test.js` and the other ink tests.
+- A reading from stroke centres (`estimated`), a small blurred or thin one (`soft`), or a small passing box with a much paler mark apart from its dark text, sets `ColourPair.uncertain`. Screen, both reports and spoken messages mark it; it never changes a verdict. A low-confidence box that passes only by the estimate is listed as unchecked, not dropped.
 
 ### adapters/
 - Each file exports `getOcr()` and `runOcrOnUrl(url: string): Promise<OcrWord[]>`.
+- **Never join boxes.** One colour pair is measured per box, so a box that covers two backgrounds gives a wrong pair and a wrong verdict.
+- The OCR library's own `Ocr.detect()` joins every box on the same horizontal midline, across photos and panels. `detect-lines.js` therefore runs detection once, then recognition with one box per call. `paddle-ocr.js` imports the two models from `node_modules/@gutenye/ocr-common/build/` by path, because the package does not export them. After a library upgrade, run `npm run test` (`detect-lines.test.js` uses the real `Recognition` class), then check `npm run dev` and `npm run build` read text. `@gutenye/ocr-common` is pinned to an exact version for the same reason.
+- The library turns a tall crop a quarter turn anticlockwise, so bottom-to-top text arrives upside down. `detect-lines.js` reads a tall box both ways up and keeps the surer reading.
+- The library stretches the image up to a multiple of 32 pixels before detection and returns boxes in that stretched space. `detect-lines.js` scales them back to image pixels; without that a small box misses its text.
+- **No detected box leaves the verdict silently.** The library returns nothing for a box it read with low confidence, so `detect-lines.js` keeps it with no text. `analyseImage()` lists in `report.unchecked` any box with no colour reading, and any box it will not judge as text whose colours would not pass as small text. While that list is not empty the verdict and badges read Incomplete, never Pass, and the screen and both exports name each item.
 - To add a new OCR engine, create `src/adapters/my-engine.js` with those two exports. Change the import in `main.js`. Nothing else changes.
 
 ### render/canvas.js
@@ -156,37 +187,73 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 ### export/checks.js
 - `pairChecks(pair)` shapes one `ColourPair` into the six display checks
   (WCAG AA, WCAG AAA, APCA, CVD contrast, Vestibular, Cognitive). Each check's
-  `id` is also its anchor (`#check-info-<id>`) in the static "What the checks
-  mean" section of `index.html`.
+  `id` is also its anchor (`#check-info-<id>`) in the static "What checks can be
+  performed?" section of `index.html`.
 - `overallLine(report)` builds the one-line "N combinations · X fail …" summary.
+- The results screen's rules are here too, so they can be tested without a DOM:
+  `pairOrder(report)` (fails AA first, then other shortfalls, then passes),
+  `rowTone(pair)` (the row and card mark: never `pass` while any run check is
+  short of one) and `dependsOnSize(pairs, group)` (a result that relies on a
+  hand-set text size, shown as "Depends on your text size").
 - The web report, PDF and Markdown all consume these — never rebuild the
   check list in a renderer. A pass that depends on a hand-set text size gets
   `sizeFlippedNote(level)` in its detail here (AA, AAA, CVD and Cognitive rows), so every format shows it.
-- `sizeLine(pair)` in `strings.js` is the one line every format prints for a
-  pair's text size (`Text size: large. Manual override (detected: small)` or `... Detected from the image`).
+- `resultCells(report, pair?)` gives the three result cells of a table row and
+  `orderedPairs(entry)` the row order. Screen and exports both use them.
 
 ### export/ (pdf.js, markdown.js)
-- Both accept `AnalysedEntry[]` as defined in `schema.js`.
+- Both accept `AnalysedEntry[]` as defined in `schema.js`, plus the list of
+  images that could not be checked (`{ filename, error }`).
 - They must not import from `ui/`, `adapters/`, or `core/image.js`.
-- One expandable block per colour combination; in the report the detail is
-  always shown (PDF) or in a `<details>` element (Markdown).
+- Reports follow the screen: logo and app name, "Image Colour Contrast Audit",
+  scope and pass lines, Summary (the verdict cards as a table), failed images,
+  the text size note, Results for each image, What the checks mean. Each image
+  has its header table (thumbnail, image scale, results), Colour-blindness
+  views, unchecked areas, then Colour combinations: one block per pair, holding
+  the picture of its whole line, its row under its own column headings, then
+  its checks. Change the screen and both exports together.
+- A long line is cut into `lineSlices` (`lineSlices()` in
+  `core/split-boxes.js`), so the screen and both exports show all of it legibly.
+- A character the PDF font lacks is written as its Unicode number
+  (`nameMissingGlyphs()` in `pdf.js`), or the file would fail PDF/UA.
+- In the PDF the header table and each pair's row use the same result column
+  widths, so results line up. Cell pictures are tagged Figures
+  (`cell.image` in `lib/pdf-ua`), and `flow: true` repeats the header row as an
+  Artifact on a new page. `tableLayout()` measures a pair's block so it is not
+  split across pages. Markdown has the same order, column names and pictures.
+- File names, error messages and OCR words are untrusted: escape them in
+  Markdown (`esc()`). In the PDF, keep headings with their content using
+  `ensureSpace()`, and never let PDFKit break a page inside a Figure.
 
 ### ui/report-view.js
-- Imports from `render/canvas.js`, `export/strings.js` and `export/checks.js`
-  only (within the project).
-- `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional — it means the export modules can run after rendering without re-drawing anything.
-- `summaryItemFromEntry()` extracts the data `renderSummary()` needs. Use it in `main.js` rather than building summary items manually.
+- Imports from `render/canvas.js`, `export/strings.js`, `export/checks.js`,
+  `ui/settings.js` and `ui/icons.js` only (within the project).
+- `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional: the export modules can run after rendering without re-drawing anything.
+- `renderSummary()` draws the three verdict cards from `summaryCards()` in
+  `export/checks.js`. A Pass reads "Incomplete" while an image could not be
+  checked.
+- Each image card shows the preview, image scale control, AA, AAA and Advanced
+  tiles, "Colour-blindness views" in a native `details` section, then one row per colour pair
+  (crop, words, text size, colours, tiles, a details button). The row order
+  is fixed per analysis (`entry.pairOrder`), so a size change never moves a row.
+- The colours are one generated picture (`makeSwatch()`), so a restyled page
+  cannot alter them; the hex values are text beside it. Reports pair them the
+  same way: the PDF through the `swatches` cell property in `lib/pdf-ua`,
+  Markdown with a small SVG image.
+- Each check card has a round "i" button showing the short line from
+  `CHECK_OPTIONS`. The full explanations live once, in `index.html`.
 
 ### Choosing which checks run
 - `CHECK_IDS` and `normaliseChecks()` in `core/analyse.js` name the six checks (`wcag-aa`, `wcag-aaa`, `apca`, `cvd`, `vestibular`, `cognitive`), the same ids `pairChecks()` returns. `analyseImage()` takes the list as its fourth argument (default all six) and stores it on `report.checks`. Every result is still computed for each pair; the list decides what counts and what is shown.
 - With AA on, a pair fails the report verdict when it fails AA, as before. With AA off, any failing check that was run counts (`pairFails()`). `overall` counts only the checks that were run.
-- `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" rows.
-- Every export opens with `reportScope()` (in `export/checks.js`): the scope sentence ("This report checks the image for WCAG AA and APCA only." or "...for all six checks."). On a run with fewer than six checks, no Pass appears without the checks it covers: `verdictWord()` and `badgeWord()` give "Pass: WCAG AA only" or "Pass: WCAG AA and colour vision", `resultDetail()` gives "Passes: X. Needs review: Y.", and `wcagLine()`/`advancedLine()` end "all pass WCAG AA". All the wording is in `export/strings.js` (`CHECK_OPTIONS`, `scopeSentence`, `passNote`, `groupAllPass`, and the control's copy).
-- `ui/check-options.js` builds the control (a closed native `details`, a fieldset of six checkboxes, a polite status line, an alert line, and Select all). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and refuses to start when none is on (`canStart` and `onBlocked` in `ui/dropzone.js`).
-- The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on, or Select all, removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
+- `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" check rows.
+- Image-level results (WCAG AA, WCAG AAA, Advanced checks) come from `imageBadges()` in `export/checks.js`, used by the screen and both exports. Cards, tiles, columns and rows exist only for checks that were run (`resultGroups()`); nothing reads "Not run".
+- The results screen and every export open with the same line (`scopeSentence()`): "The following checks have been included: WCAG AA. Not included: WCAG AAA and Advanced checks." or "All checks have been included: ...". A result shown beside its check's name is a plain "Pass". A part-run Advanced group keeps its checks on the pass ("Pass: APCA only"), and results that stand alone stay scoped: `wcagLine()`/`advancedLine()` (announcements) end "all pass WCAG AA only". All the wording is in `export/strings.js`.
+- `ui/check-options.js` builds the control, (a polite line saying how many are on, a "Choose checks" button, a fieldset of six checkboxes and an alert line). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and "Check images" refuses to start when none is on.
+- The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
 
 ### Manual text size
-- Each pair's detail panel has a native select (Large text, Small text, preselected to the detected size) with a status beside it and the OCR note linked by `aria-describedby`. `report-view.js` redraws the results and returns focus to the same control; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive a screenshot scale change when the pair is still there. Nothing is stored or uploaded.
+- Each pair's row has a native select ("Under 24 px", "24 px or more", preselected to the detected size). A status shows, and is linked by `aria-describedby`, only when the user has overridden it. The size note (`RESULTS_SIZE_NOTE`) is shown once above the image cards. `report-view.js` redraws that row and the tiles in place, so focus stays on the select; `main.js` calls `setPairSize()`, announces the result in `#app-status`, and keeps choices for the session only in `entry.sizeChoices`, keyed by `sizeKey()` so they survive an image scale change when the pair is still there. Nothing is stored or uploaded.
 
 ### main.js
 - Orchestration only. No business logic, no WCAG math, no canvas drawing.
@@ -247,10 +314,10 @@ When adding a status colour, verify it ≥ 7:1 on **all three surfaces** (`--bg-
 Other requirements already in place:
 - Skip-to-content link at top of `<body>`
 - Global `:focus-visible` ring (3 px, offset 3 px)
-- Minimum 44 px touch targets on interactive elements (`min-height: 44px`)
+- Minimum 44 px touch targets on interactive elements (`min-height: 44px`). Every button and expander is at least `--button-height` (3.5rem, 56 px), so buttons match, including when a label takes two lines
 - `scope="col"` on all `<th>` elements
 - `table-scroll` wrapper on all tables (horizontal scroll on narrow viewports)
-- `aria-live` on the model-download status and the processing queue
+- `aria-live` on the model-download status. Processing progress is announced one image at a time in `#app-status`; the queue list itself is not a live region, so it is not re-read in full
 
 Do not remove or weaken any of these.
 

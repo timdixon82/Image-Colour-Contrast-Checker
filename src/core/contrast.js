@@ -282,6 +282,8 @@ function coreShare(labels, rw, rh, which, count) {
  * @property {RegionResult} [solid]  The reading to report and judge: the solid
  *           ink colour where there is one, otherwise the same values. The outer
  *           fields (cluster means) only drive the strip rules.
+ * @property {boolean} [estimated]  `solid` only: read from the stroke centres
+ * @property {boolean} [soft]       `solid` only: blurred or thin text, see isSoft
  */
 
 /**
@@ -389,11 +391,15 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
 
   return {
     result,
+    left: x1,
+    right: x2,
+    solidColour: () => solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb),
     read: () => {
       const ink = solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb);
       const solid = ink && pair(ink, flatBackground(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb));
       return solid && solid.contrast > result.contrast ? solid : result;
     },
+    reaches: (rgb) => inkAt(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, rgb, WINDOW * rgbDist(rgb, bgRgb)),
     textLike: checkShape ? isTextLike(lums, rw, rh, cDark, cLight) : false,
     // Share of the region the minority (ink) cluster covers, and whether that
     // ink is the lighter of the two clusters. Used by thinBrightLine.
@@ -415,6 +421,20 @@ const SOLID_INK = 0.3;
 // Right, down and the two diagonals: each with its opposite makes a line through
 // a pixel.
 const DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+/** Share of the ink cluster within `tolerance` (RGB distance) of one colour. */
+function inkAt(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, rgb, tolerance) {
+  let ink = 0, near = 0, i = 0;
+  for (let y = y1; y < y1 + rh; y++) {
+    for (let x = x1; x < x1 + rw; x++, i++) {
+      if (Math.abs(lums[i] - inkLum) >= Math.abs(lums[i] - bgLum)) continue;
+      ink++;
+      const o = (y * W + x) * 4;
+      if (rgbDist([data[o], data[o + 1], data[o + 2]], rgb) <= tolerance) near++;
+    }
+  }
+  return ink ? near / ink : 0;
+}
 
 /**
  * The solid colour of the ink, or null when it has none.
@@ -566,9 +586,21 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     list.reduce((worst, m) => (m.result.contrast < worst.result.contrast ? m : worst), list[0]);
   const report = (list) => ({
     ...worstOf(list).result,
-    solid: list.map((m) => m.read()).reduce((a, r) => (r.contrast < a.contrast ? r : a))
+    solid: worstReading(list, (colour, bg) => darkTextOnly(imageData, x, y, w, h, colour, bg))
   });
-  if (first.text.length) return report(first.text);
+  // `strips` are the box's text strips: none, when it was read some other way.
+  const flagSoft = (read, strips = []) => {
+    if (isSoft(imageData, x, y, w, h, read.solid, strips)) read.solid = { ...read.solid, soft: true };
+    return read;
+  };
+  if (first.text.length) {
+    const read = report(first.text);
+    if (read.solid.contrast < CORE_ONLY_BELOW && first.text.every((m) => m.result.contrast >= CORE_FLOOR) && !first.all.some((m) => m.solidColour())) {
+      const core = strokeCore(imageData, x, y, w, h, read.solid);
+      if (core) read.solid = { ...core, estimated: true };
+    }
+    return flagSoft(read, first.text);
+  }
 
   const whole = measureRegion(imageData, x, y, w, h, false, true);
   const bandH = Math.round(h * BAND_HEIGHT);
@@ -587,11 +619,315 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     const found = seen
       .filter(({ m, band }) => band < last || seen.some((o) => o.band < last && pairRelation(o.m.result, m.result)))
       .map(({ m }) => m);
-    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return report(found);
+    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return flagSoft(report(found));
   }
 
-  if (whole) return report([whole]);
-  return first.all.length ? report(first.all) : null;
+  if (whole) return flagSoft(report([whole]));
+  return first.all.length ? flagSoft(report(first.all)) : null;
+}
+
+// For isSoft. Measured on the sweep renderings: of single-colour boxes read
+// more than a quarter out, 94 in 100 are soft; of crisp ones read within a
+// tenth, 1 in 129.
+const SOFT_PEAK = 1.2;
+
+/**
+ * Is the measured colour unreliable because the text is blurred or very thin?
+ * The box then holds pixels well past the reading (its 98th percentile of
+ * contrast is SOFT_PEAK times it) and its strips do not all have a solid
+ * colour. Whether the text is also small is the caller's question.
+ */
+function isSoft(imageData, x, y, w, h, { bgRgb, fgRgb, contrast }, strips) {
+  if (strips.length && strips.every((m) => m.solidColour())) return false;
+  const { data, width, height } = imageData;
+  const bgLum = luminanceFloat(...bgRgb);
+  const towards = luminanceFloat(...fgRgb) < bgLum ? -1 : 1;
+  const inked = [];
+  for (let yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) {
+    for (let xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) {
+      const o = (yy * width + xx) * 4;
+      const rgb = [data[o], data[o + 1], data[o + 2]];
+      const lum = luminanceFloat(...rgb);
+      if (towards * (lum - bgLum) > 0 && rgbDist(rgb, bgRgb) > INK_STEP) inked.push(wcagContrast(lum, bgLum));
+    }
+  }
+  inked.sort((a, b) => a - b);
+  return inked.length > 0 && inked[Math.floor((inked.length - 1) * 0.98)] >= SOFT_PEAK * contrast;
+}
+
+// A strip of small text often has no solid colour (every pixel of a thin stroke
+// is part covered), so it reads as the mean of its ink, far lighter than the
+// text. Such a strip is left out only on evidence that it is a darker colour read
+// badly: SOLID_STRIPS other strips of the box read that darker solid colour on the
+// same background, the strip's own ink reaches it on NEAR_INK of its pixels, and
+// so does every letter-sized piece under the strip (see darkTextOnly). Without
+// all of that the strip is judged. Small dark text measured 0.23 to 0.53. The
+// darker colour must also give CLEARLY times the contrast: with less between
+// them, noise alone can reach it.
+// shortcut: a grey character touching a dark one inside the same half-height
+// piece, and nowhere else in the box, is not judged. Needs glyph segmentation.
+const NEAR_INK = 0.15;
+const SOLID_STRIPS = 2;
+const CLEARLY = 1.5;
+// RGB distance from the background from which a pixel counts as ink.
+const INK_STEP = 20;
+// Share of a piece's inked rows that must reach the dark colour: a line under or
+// through pale letters touches only a few.
+const DARK_ROWS = 0.4;
+// Share of a piece's ink that must be dark or next to a dark pixel: the soft
+// edges of a dark letter are, the body of a pale letter beside a mark is not.
+const TOUCHING = 0.9;
+
+/**
+ * Which stretches of a box hold nothing but text of `colour`, however thin?
+ * An underline, divider, border or ribbon can carry a dark colour into the ink
+ * of pale text, so the box is checked twice. A run of the colour wider than the
+ * box is tall is a line or a fill, not a letter: then nowhere counts. Otherwise
+ * the inked columns are cut into pieces (see inkPieces), and a piece counts when
+ * the colour is on NEAR_INK of its ink and DARK_ROWS of its inked rows. Pale
+ * letters fail that, so their strips stay judged.
+ *
+ * @returns {(left: number, right: number) => boolean}
+ */
+function darkTextOnly(imageData, x, y, w, h, colour, bg) {
+  const near = WINDOW * rgbDist(colour, bg);
+  const { x1, pale } = inkPieces(imageData, x, y, w, h, {
+    isInk: (rgb) => rgbDist(rgb, bg) > INK_STEP,
+    isDark: (rgb) => rgbDist(rgb, colour) <= near,
+    reach: 1,
+    touching: TOUCHING
+  });
+  return (left, right) => !pale.subarray(left - x1, right - x1).includes(1);
+}
+
+/**
+ * Cut a box's inked columns into pieces up to half the box height wide, and mark
+ * the columns of every piece that is not held by dark ink: too few dark pixels
+ * (NEAR_INK), dark in too few rows (DARK_ROWS) or too much ink further than
+ * `reach` pixels from a dark one (`touching`). A run of dark wider than the box
+ * is tall marks every column. With `edges`, the edges of neighbouring shapes
+ * are not counted as ink (see dropEdgeShapes).
+ *
+ * @returns {{ x1: number, pale: Uint8Array }}  one flag per column from x1
+ */
+function inkPieces(imageData, x, y, w, h, { isInk, isDark, reach, touching, edges = false }) {
+  const { data, width, height } = imageData;
+  const x1 = Math.max(0, x - 2), x2 = Math.min(width, x + w + 2);
+  const y1 = Math.max(0, y - 2), y2 = Math.min(height, y + h + 2);
+  const wide = x2 - x1;
+  const dark = new Uint8Array(wide * (y2 - y1));
+  const ink = new Uint8Array(dark.length);
+  const pale = new Uint8Array(wide);
+  for (let i = 0, run = 0; i < dark.length; i++) {
+    const o = ((y1 + Math.floor(i / wide)) * width + x1 + (i % wide)) * 4;
+    const rgb = [data[o], data[o + 1], data[o + 2]];
+    if (i % wide === 0) run = 0;
+    ink[i] = isInk(rgb) ? 1 : 0;
+    dark[i] = isDark(rgb) ? 1 : 0;
+    run = dark[i] ? run + 1 : 0;
+    if (run > h) return { x1, pale: pale.fill(1) };
+  }
+  /** Is there a dark pixel within `reach` pixels of pixel `i`? */
+  const byDark = (i) => {
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const column = (i % wide) + dx;
+        if (column >= 0 && column < wide && dark[i + dy * wide + dx]) return true;
+      }
+    }
+    return false;
+  };
+  if (edges) dropEdgeShapes(ink, wide, byDark);
+  const columns = Array.from({ length: wide }, () => ({ ink: 0, dark: 0, touching: 0, rows: [], darkRows: [] }));
+  for (let i = 0; i < dark.length; i++) {
+    const column = columns[i % wide], row = Math.floor(i / wide);
+    if (ink[i]) { column.ink++; column.rows.push(row); if (byDark(i)) column.touching++; }
+    if (dark[i]) { column.dark++; column.darkRows.push(row); }
+  }
+  const widest = Math.max(1, Math.round(h / 2));
+  for (let start = 0, end = 0; start < columns.length; start = end + 1) {
+    for (end = start; end < columns.length && columns[end].ink;) end++;
+    const size = Math.ceil((end - start) / Math.ceil((end - start) / widest));
+    for (let a = start; a < end; a += size) {
+      const piece = columns.slice(a, Math.min(a + size, end));
+      const count = (key) => piece.reduce((n, c) => n + c[key], 0);
+      const rows = (key) => new Set(piece.flatMap((c) => c[key])).size;
+      if (count('dark') < NEAR_INK * count('ink') || count('touching') < touching * count('ink') || rows('darkRows') < DARK_ROWS * rows('rows')) {
+        pale.fill(1, a, a + piece.length);
+      }
+    }
+  }
+  return { x1, pale };
+}
+
+// The share of the box height, at its top and bottom, that a neighbouring shape
+// may reach into.
+const EDGE_DEPTH = 0.3;
+
+/**
+ * Take out of `ink` the parts that come in over the top or bottom of a box, stay
+ * in that margin and lie away from all dark: the rounded corner or border of a
+ * card next to the label. No letter of the line sits wholly there.
+ */
+function dropEdgeShapes(ink, wide, byDark) {
+  const tall = ink.length / wide, deep = Math.round(tall * EDGE_DEPTH);
+  for (const edge of [0, tall - 1]) {
+    const seen = new Uint8Array(ink.length);
+    for (let start = edge * wide; start < (edge + 1) * wide; start++) {
+      if (!ink[start] || seen[start] || byDark(start)) continue;
+      const part = [start];
+      seen[start] = 1;
+      let inMargin = true;
+      for (let k = 0; k < part.length; k++) {
+        const column = part[k] % wide, row = Math.floor(part[k] / wide);
+        inMargin &&= Math.abs(row - edge) < deep;
+        for (let yy = Math.max(0, row - 1); yy <= Math.min(tall - 1, row + 1); yy++) {
+          for (let xx = Math.max(0, column - 1); xx <= Math.min(wide - 1, column + 1); xx++) {
+            const n = yy * wide + xx;
+            if (ink[n] && !seen[n] && !byDark(n)) { seen[n] = 1; part.push(n); }
+          }
+        }
+      }
+      if (inMargin) for (const i of part) ink[i] = 0;
+    }
+  }
+}
+
+// For strokeCore. Thin text that was blurred or saved as JPEG has no solid
+// colour: nearly every pixel is part background, so the mean of the ink reads
+// black text as a mid tone. Its stroke centres are still dark. All of these must
+// hold before they are believed, so that grey text which fails stays failing:
+//   - no strip has a solid colour, and every strip reads CORE_FLOOR or more
+//     (a pale word beside dark text reads far lower);
+//   - a centre reaches CORE_GATE, a quarter past the 4.5:1 small text needs,
+//     after it is moved towards the background by CORE_NOISE times the noise
+//     there (the CORE_QUIET percentile of the box's distance from it, in grey
+//     levels, low enough to sit on background in a box full of text);
+//   - every letter-sized piece of the box has such centres (see inkPieces), and
+//     CORE_TOUCHING of its ink is within CORE_REACH pixels of one;
+//   - no paler mark lies apart from all of them (see paleMarkApart).
+// Ink starts CORE_INK from the background (RGB distance), past the colour noise
+// round JPEG strokes. shortcut: on strongly sharpened or shadowed text a few
+// failing colours still pass (under 1 in 200 renderings); needs glyph
+// segmentation to do better.
+const CORE_ONLY_BELOW = 4.5;
+const CORE_FLOOR = 3;
+const CORE_GATE = 5.6;
+const CORE_NOISE = 1;
+const CORE_QUIET = 0.15;
+const CORE_INK = 80;
+const CORE_REACH = 2;
+const CORE_TOUCHING = 0.75;
+// For paleMarkApart. A mark is any pixel PALE_INK from the background (RGB
+// distance), or three times the noise. It is accounted for by a pixel reaching
+// PALE_SUPPORT within CORE_REACH. Unaccounted marks are a letter when, within
+// PALE_WIDE of the box height across, they fill rows worth PALE_TALL of it: a
+// line or a speck does not.
+const PALE_INK = 30;
+const PALE_SUPPORT = 4.5;
+const PALE_WIDE = 0.15;
+const PALE_TALL = 0.25;
+
+/**
+ * The reading of a box from the centres of its strokes, or null when they do not
+ * show that every letter is far from the background. Works for dark text on
+ * light and light text on dark.
+ *
+ * shortcut: a pale character blurred into a dark one inside one piece is not
+ * seen. Needs glyph segmentation if that matters.
+ *
+ * @returns {RegionResult|null}
+ */
+function strokeCore(imageData, x, y, w, h, { bgRgb, fgRgb }) {
+  const { data, width, height } = imageData;
+  const bgLum = luminanceFloat(...bgRgb);
+  const towards = luminanceFloat(...fgRgb) < bgLum ? 1 : -1;
+  const away = [];
+  for (let yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) {
+    for (let xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) {
+      const o = (yy * width + xx) * 4;
+      away.push(Math.abs(0.3 * (data[o] - bgRgb[0]) + 0.6 * (data[o + 1] - bgRgb[1]) + 0.1 * (data[o + 2] - bgRgb[2])));
+    }
+  }
+  const noise = CORE_NOISE * away.sort((a, b) => a - b)[Math.floor(away.length * CORE_QUIET)];
+  const cores = [];
+  const { pale } = inkPieces(imageData, x, y, w, h, {
+    isInk: (rgb) => rgbDist(rgb, bgRgb) > CORE_INK,
+    isDark: (rgb) => {
+      const lum = luminanceFloat(...rgb.map((c) => c + towards * noise));
+      const core = towards * (bgLum - lum) > 0 && wcagContrast(lum, bgLum) >= CORE_GATE;
+      if (core) cores.push(rgb);
+      return core;
+    },
+    reach: CORE_REACH,
+    touching: CORE_TOUCHING,
+    edges: true
+  });
+  if (!cores.length || pale.includes(1) || paleMarkApart(imageData, x, y, w, h, bgRgb, noise)) return null;
+  const fg = [0, 1, 2].map((c) => cores.map((rgb) => rgb[c]).sort((a, b) => a - b)[cores.length >> 1]);
+  return {
+    contrast: wcagContrast(luminanceFloat(...fg), bgLum),
+    fgHex: rgbToHex(...fg),
+    bgHex: rgbToHex(...bgRgb),
+    fgRgb: fg,
+    bgRgb
+  };
+}
+
+/**
+ * Is there a mark in the box, too pale to be ink for the stroke centres, that no
+ * dark stroke accounts for? That is a very pale letter or word beside the dark
+ * text, which would otherwise be ignored and pass with it. `noise` is how far
+ * the background itself strays, in grey levels.
+ */
+export function paleMarkApart(imageData, x, y, w, h, bgRgb, noise = 0) {
+  const { data, width, height } = imageData;
+  const x1 = Math.max(0, x), y1 = Math.max(0, y);
+  const wide = Math.min(width, x + w) - x1, tall = Math.min(height, y + h) - y1;
+  const bgLum = luminanceFloat(...bgRgb);
+  const faint = Math.max(PALE_INK, 3 * noise);
+  const marked = new Uint8Array(wide * tall);
+  const support = new Uint8Array(wide * tall);
+  for (let i = 0; i < marked.length; i++) {
+    const o = ((y1 + Math.floor(i / wide)) * width + x1 + (i % wide)) * 4;
+    const rgb = [data[o], data[o + 1], data[o + 2]];
+    marked[i] = rgbDist(rgb, bgRgb) > faint ? 1 : 0;
+    support[i] = wcagContrast(luminanceFloat(...rgb), bgLum) >= PALE_SUPPORT ? 1 : 0;
+  }
+  const rows = Array.from({ length: wide }, () => []);
+  for (let i = 0; i < marked.length; i++) {
+    if (!marked[i]) continue;
+    const column = i % wide, row = Math.floor(i / wide);
+    let near = false;
+    for (let yy = Math.max(0, row - CORE_REACH); yy <= Math.min(tall - 1, row + CORE_REACH) && !near; yy++) {
+      for (let xx = Math.max(0, column - CORE_REACH); xx <= Math.min(wide - 1, column + CORE_REACH); xx++) {
+        if (support[yy * wide + xx]) { near = true; break; }
+      }
+    }
+    if (!near) rows[column].push(row);
+  }
+  const across = Math.max(2, Math.round(h * PALE_WIDE)), need = Math.max(3, Math.round(h * PALE_TALL));
+  return rows.some((_, start) => new Set(rows.slice(start, start + across).flat()).size >= need);
+}
+
+/** The lowest reading among a box's strips that says something about its colour. */
+function worstReading(list, darkOnly) {
+  const readings = list.map((m) => ({ m, r: m.read() }));
+  const solid = readings.filter(({ m, r }) => r !== m.result);
+  const vouched = solid
+    .filter(({ r }) => solid.filter((o) => pairRelation(o.r, r) === 'same').length >= SOLID_STRIPS)
+    .map(({ r }) => r);
+  const checked = new Map();
+  const onlyDarkAt = (v, m) => {
+    const key = `${v.fgHex} ${v.bgHex}`;
+    if (!checked.has(key)) checked.set(key, darkOnly(v.fgRgb, v.bgRgb));
+    return checked.get(key)(m.left, m.right);
+  };
+  const partCovered = ({ m, r }) => r === m.result && vouched.some((v) =>
+    v.contrast >= CLEARLY * r.contrast && rgbDist(v.bgRgb, r.bgRgb) <= LINE_SAME
+    && m.reaches(v.fgRgb) >= NEAR_INK && onlyDarkAt(v, m));
+  return readings.filter((x) => !partCovered(x)).map((x) => x.r)
+    .reduce((a, r) => (r.contrast < a.contrast ? r : a));
 }
 
 // A box that reaches past the text (below a card into the gap, or up over its

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { guessScreenshotScale, pngDpi } from './screenshot-scale.js';
+import { guessScreenshotScale, isFromFile, pngDpi, statedScale } from './screenshot-scale.js';
 import { analyseImage } from './analyse.js';
 
 const u32 = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
@@ -56,9 +56,41 @@ describe('guessScreenshotScale', () => {
     ['large screenshot that claims 72 dpi', png(exif(72)), 2880, 1800, 2],
     ['newer phone', none, 1170, 2532, 3],
     ['older phone', none, 750, 1334, 2],
-    ['small image', none, 400, 300, 1]
+    ['small image', none, 400, 300, 1],
+    ['A4 at 300 dpi, no density', none, 2480, 3508, 3],
+    ['A4 landscape, no density', none, 3508, 2480, 3],
+    ['US Letter at 300 dpi, no density', none, 2550, 3300, 3],
+    ['A4 with 3 mm bleed, no density', none, 2551, 3579, 3],
+    ['paper shape at the 2400 px limit', none, 1697, 2400, 3],
+    ['paper shape just under the limit', none, 1696, 2399, 2],
+    ['4:3 tablet', none, 2732, 2048, 2],
+    ['4:3 tablet portrait', none, 2048, 2732, 2],
+    ['7:5 tablet', none, 2800, 2000, 2],
+    ['iPad Pro 11 inch', none, 2420, 1668, 2],
+    ['5:4 screen', none, 2560, 2048, 2],
+    ['paper shape with 300 dpi density', png(phys(11811)), 2480, 3508, 3],
+    ['paper shape with 72 dpi density', png(exif(72)), 2480, 3508, 2],
+    ['paper shape with 144 dpi density', png(exif(144)), 2480, 3508, 2]
   ])('%s', (_, header, width, height, expected) => {
     expect(guessScreenshotScale(header, width, height)).toBe(expected);
+  });
+});
+
+describe('isFromFile: when the scale may be called read from the file', () => {
+  const entry = (header, width, height, chosen) => {
+    const guessedScale = guessScreenshotScale(header, width, height);
+    return { statedScale: statedScale(header), guessedScale, screenshotScale: chosen ?? guessedScale };
+  };
+
+  it.each([
+    ['the file states 2x', entry(png(exif(144)), 600, 400), true],
+    ['the file states 3x', entry(png(exif(216)), 600, 400), true],
+    ['the size rule guessed higher than the file', entry(png(exif(144)), 1170, 2532), false],
+    ['the size rule alone gave 2x', entry(png(), 2560, 1440), false],
+    ['the file states a standard screen', entry(png(exif(72)), 600, 400), false],
+    ['the reader changed it', entry(png(exif(144)), 600, 400, 3), false]
+  ])('%s', (_, given, expected) => {
+    expect(isFromFile(given)).toBe(expected);
   });
 });
 
