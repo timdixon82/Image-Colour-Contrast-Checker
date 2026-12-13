@@ -143,7 +143,7 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 
 ### The three steps
 
-One page, one step shown at a time. Above them are the "What checks can be performed?" button, then a "Steps" navigation of three buttons. `show()` in `main.js` is the only way a step changes: it focuses the step heading, sets the page title and redraws the buttons. Nothing moves on page load, and choosing files does not move on (WCAG 3.2.5).
+One page, one step shown at a time. Above them are the "What checks can be performed?" button, then a "Steps" navigation of three buttons joined into one full-width bar. `show()` in `main.js` is the only way a step changes: it focuses the step heading (read by screen readers, not drawn), sets the page title and redraws the buttons. Nothing moves on page load, and choosing files does not move on (WCAG 3.2.5).
 
 1. Choose images (`#landing`). Files are decoded and the image scale guessed as they are added (`prepare()`). OCR does not run yet. "Continue" goes to step 2. A dropped file that is not an image is named in `#file-alert`.
 2. Settings (`#settings`): image scale per image (the scale, where it came from, and a Change button), one line saying how many checks are on with the six behind "Choose checks", "Check images", then progress. The controls and step buttons are locked while images are checked. A drop here adds the files and stays on the step.

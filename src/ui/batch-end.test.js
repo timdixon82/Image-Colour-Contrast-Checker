@@ -3,6 +3,7 @@
  * "Fail" wording on screen and in exports.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { analyseImage } from '../core/analyse.js';
 import { batchSummary, pairBadges, badgeWord, wcagLine, imageBadges, resultDetail } from '../export/checks.js';
@@ -89,6 +90,12 @@ describe('steps', () => {
       expect(active).toBe(els[heading]);
       expect(els[heading].tabIndex).toBe(-1);
     });
+  it('keeps each step heading in the page, hidden from sight only', () => {
+    const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    for (const id of ['start', 'settings', 'results']) {
+      expect(page).toContain(`<h2 id="${id}-heading" class="sr-only">`);
+    }
+  });
   it('clears old progress on entering step 2', () => {
     els.processing.hidden = false;
     showStep(els, 2);

@@ -499,7 +499,6 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 .step { margin-top: var(--space-5); }
 .narrow { max-width: 44rem; margin-inline: auto; }
-.step-heading { font-size: var(--text-xl); line-height: var(--leading-tight); margin: 0 0 var(--space-4); text-align: center; overflow-wrap: anywhere; }
 .step h3, .step h4 { margin: 0; line-height: var(--leading-tight); overflow-wrap: anywhere; }
 .step h3 { font-size: var(--text-lg); }
 .step h4 { font-size: var(--text-base); }
@@ -513,9 +512,15 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .plain { list-style: none; margin: 0; padding: 0; }
 .muted { color: var(--fg-muted); font-size: var(--text-sm); }
 
-.steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); list-style: none; margin: 0 auto; padding: 0; max-width: 32rem; }
+/* One joined bar across the content width: neighbours share a single border. */
+.steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
 .steps li { display: flex; }
-.steps .button { width: 100%; padding-inline: var(--space-2); }
+.steps .button { width: 100%; padding-inline: var(--space-2); border-radius: 0; }
+.steps li + li .button { border-inline-start-width: 0; }
+.steps li:first-child .button { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.steps li:last-child .button { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+/* The whole focus ring stays above the neighbouring buttons. */
+.steps .button:focus-visible { position: relative; z-index: 1; }
 .step-note:not(.sr-only) { display: block; font-size: var(--text-sm); font-weight: var(--weight-regular); }
 /* Read but not seen. Not .sr-only: that is positioned, which adds a space before the comma. */
 .step-comma { font-size: 0; }
