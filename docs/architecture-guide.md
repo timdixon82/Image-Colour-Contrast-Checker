@@ -123,10 +123,10 @@ ImageBitmap URL
 
 ImageData + OcrWord[] + resize scale x screenshot scale  (text size is judged in screen pixels)
   └─ core/analyse.js       analyseImage()           → ReportData
-                           (filters OCR words, then splitWordsAtGaps() cuts boxes that span a gap of 3.5 box heights or more,
-                            or where the background clearly changes once or twice, such as across a photo or a button edge.
-                            A strip of small text with no solid colour is left out when its ink reaches a much darker
-                            solid colour that other strips of the box read)
+                           (filters OCR words, then splitWordsAtGaps() cuts boxes that span a gap of 3.5 box heights or more.
+                            A strip of small text with no solid colour is left out only when other strips read a much
+                            darker solid colour and every letter-sized piece under the strip is that colour and its
+                            soft edges, so lines and nearby dark words do not hide pale text)
 
 ReportData + sourceCanvas
   └─ ui/report-view.js     renderImageCard()        → DOM + populates entry.pairAssets,
