@@ -198,9 +198,12 @@ function summariseReport(colourPairs, on) {
 
 /**
  * Drop low-quality or degenerate OCR words before analysis.
- *   - text length < 2 or fewer than 2 alphanumeric characters
+ *   - no letter or digit at all (punctuation and symbols read from decoration)
  *   - confidence below 25 % (long words) or 50 % (short words)
  *   - bbox smaller than 4 × 4 px
+ *
+ * One letter or digit is enough: the OCR boxes are not joined into lines, so a
+ * lone "3" or "£5" is a box of its own, and dropping it would hide its fail.
  *
  * @param {import('./schema.js').OcrWord[]} words
  * @returns {import('./schema.js').OcrWord[]}
@@ -209,9 +212,8 @@ export function filterOcrDetections(words) {
   const out = [];
   for (const w of words) {
     const text = (w.text || '').trim();
-    if (text.length < 2) continue;
     const alnum = (text.match(/[\p{L}\p{N}]/gu) || []).length;
-    if (alnum < 2) continue;
+    if (!alnum) continue;
     const minConf = alnum >= 6 ? 25 : 50;
     if (Math.trunc((w.score ?? 1) * 100) < minConf) continue;
     const b = w.bbox;
@@ -245,7 +247,8 @@ export function buildColourPairs(findings, threshold = 25) {
         colourDistance(f.fgHex, p.fgHex) < threshold &&
         colourDistance(f.bgHex, p.bgHex) < threshold
       ) {
-        if (f.contrast < p.contrast) {
+        const worse = f.contrast < p.contrast;
+        if (worse) {
           p.contrast   = f.contrast;
           p.fgHex      = f.fgHex;
           p.bgHex      = f.bgHex;
@@ -253,8 +256,9 @@ export function buildColourPairs(findings, threshold = 25) {
           p.passAaa    = f.passAaa;
           p.requiredAaa = f.requiredAaa;
         }
-        p.examples.push(f.text);
-        p.bboxes.push(f.bbox);
+        // The worst box goes first: a results row shows bboxes[0] as its picture.
+        p.examples[worse ? 'unshift' : 'push'](f.text);
+        p.bboxes[worse ? 'unshift' : 'push'](f.bbox);
         merged = true;
         break;
       }

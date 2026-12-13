@@ -25,6 +25,7 @@ src/
 
   adapters/        Swappable integrations (one file per engine)
     paddle-ocr.js  PaddleOCR PP-OCRv4 via ONNX Runtime Web
+    detect-lines.js  Runs detection and recognition without the library's line join
 
   render/          Browser canvas utilities — pure drawing, no strings
     canvas.js      makeClip, makePreview, makeThumb, makeSwatch, makeCbSim, sourceDataUrl
@@ -63,7 +64,8 @@ Everything flows through these types. Always check schema.js before creating new
 ```
 BBox            { x, y, w, h }  — pixel coordinates in the resized image
 
-OcrWord         { text, score, bbox }  — one word from an OCR adapter
+OcrWord         { text, score, bbox }  — one detected text box from an OCR adapter:
+                  a word, phrase or line, never joined to another box
 
 CvdContrast     { fgHex, bgHex, contrast, pass }
                 — one pair's contrast recomputed for one dichromacy
@@ -123,7 +125,7 @@ ImageBitmap URL
 
 ImageData + OcrWord[] + resize scale x screenshot scale  (text size is judged in screen pixels)
   └─ core/analyse.js       analyseImage()           → ReportData
-                           (filters OCR words, then splitWordsAtGaps() cuts boxes that span a gap of 3.5 box heights or more.
+                           (filters OCR words: one letter or digit is enough, so a lone "3" is judged; then splitWordsAtGaps() cuts boxes that span a gap of 3.5 box heights or more.
                             A strip of small text with no solid colour is left out only when other strips read a much
                             darker solid colour and every letter-sized piece under the strip is that colour and its
                             soft edges, so lines and nearby dark words do not hide pale text)
@@ -161,6 +163,8 @@ One page, one step shown at a time. Above them are a "Steps" navigation of three
 
 ### adapters/
 - Each file exports `getOcr()` and `runOcrOnUrl(url: string): Promise<OcrWord[]>`.
+- **Never join boxes.** One colour pair is measured per box, so a box that covers two backgrounds gives a wrong pair and a wrong verdict.
+- The OCR library's own `Ocr.detect()` joins every box on the same horizontal midline, across photos and panels. `detect-lines.js` therefore runs detection once, then recognition with one box per call. `paddle-ocr.js` imports the two models from `node_modules/@gutenye/ocr-common/build/` by path, because the package does not export them. After a library upgrade, run `npm run test` (`detect-lines.test.js` uses the real `Recognition` class), then check `npm run dev` and `npm run build` read text.
 - To add a new OCR engine, create `src/adapters/my-engine.js` with those two exports. Change the import in `main.js`. Nothing else changes.
 
 ### render/canvas.js

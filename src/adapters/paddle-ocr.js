@@ -11,8 +11,12 @@
  * @module adapters/paddle-ocr
  */
 
-import Ocr  from '@gutenye/ocr-browser';
+import '@gutenye/ocr-browser'; // registers the browser backend the two models use
+// The package does not export its two models, so they are imported by path. It
+// must be this build folder: the same copy the line above registered.
+import { Detection, Recognition } from '../../node_modules/@gutenye/ocr-common/build/models/index.js';
 import * as ort from 'onnxruntime-web';
+import { detectLines } from './detect-lines.js';
 
 const MODEL_PATHS = {
   detectionPath:   import.meta.env.BASE_URL + 'models/ch_PP-OCRv4_det_infer.onnx',
@@ -33,21 +37,30 @@ let ocrPromise = null;
  * The first call triggers model loading; subsequent calls return the
  * cached promise so models are only fetched once per session.
  *
- * @returns {Promise<import('@gutenye/ocr-browser').default>}
+ * @returns {Promise<{detect: (url: string) => Promise<object[]>}>}
  */
 export function getOcr() {
   if (ocrPromise) return ocrPromise;
-  ocrPromise = Ocr.create({
+  ocrPromise = createOcr();
+  return ocrPromise;
+}
+
+async function createOcr() {
+  const options = {
     models: MODEL_PATHS,
     onnxOptions: {
       executionProviders: hasWebGpu() ? ['webgpu', 'wasm'] : ['wasm']
     }
-  });
-  return ocrPromise;
+  };
+  // One after the other, as the library's own Ocr.create() does.
+  const detection   = await Detection.create(options);
+  const recognition = await Recognition.create(options);
+  return { detect: (url) => detectLines(detection, recognition, url) };
 }
 
 /**
- * Run OCR on an image URL and return normalised word detections.
+ * Run OCR on an image URL and return normalised detections, one per text box the
+ * model found. Boxes are never joined (see detect-lines.js).
  *
  * @param {string} url  A blob: or http: URL the browser can load
  * @returns {Promise<import('../core/schema.js').OcrWord[]>}
@@ -55,7 +68,7 @@ export function getOcr() {
 export async function runOcrOnUrl(url) {
   const ocr   = await getOcr();
   const lines = await ocr.detect(url);
-  return (lines || [])
+  return lines
     .map((line) => ({
       text:  line.text || '',
       score: typeof line.mean === 'number' ? line.mean : 1,
