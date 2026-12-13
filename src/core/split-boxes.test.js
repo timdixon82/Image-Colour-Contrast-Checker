@@ -128,6 +128,88 @@ describe('analyseImage with a split box', () => {
   });
 });
 
+// ── Background changes (work item 032, stage 4) ─────────────────────────────
+
+const PAGE = [247, 246, 244], NAVY = [0, 36, 70], TEAL = [14, 134, 147], WHITE = [255, 255, 255];
+const DARK = [20, 20, 20];
+
+/** A stand-in for a photograph: columns of changing colour, never flat. */
+function photo(img, x0, x1) {
+  for (let y = 0; y < img.height; y++) {
+    for (let x = x0; x < x1; x++) {
+      img.data.set([90 + ((x * 37 + y * 11) % 120), 110 + ((x * 13 + y * 29) % 90), 80 + ((y * 17) % 70), 255], (y * img.width + x) * 4);
+    }
+  }
+}
+const pairsOf = (img, box) => analyseImage(img, [ocr('left right', box)]).colourPairs;
+
+describe('splitWordsAtGaps where the background changes', () => {
+  /** Dark text on the page, a photo, then light text in a navy area: one OCR box. */
+  function acrossAPhoto(light) {
+    const img = canvas(420, 44, PAGE);
+    photo(img, 160, 190);
+    rect(img, 190, 0, 230, 44, NAVY);
+    line(img, 20, 12, [6, 6], [8], DARK);
+    line(img, 225, 12, [6, 6], [8], light);
+    return { img, box: { x: 17, y: 12, w: 275, h: H } };
+  }
+
+  it('gives the two sides of a photo their own colour pairs', () => {
+    const { img, box } = acrossAPhoto(WHITE);
+    expect(splitWordsAtGaps(img, [ocr('left right', box)])).toHaveLength(2);
+    const pairs = pairsOf(img, box);
+    expect(pairs.map((p) => `${p.fgHex} ${p.bgHex}`).sort()).toEqual(['#141414 #F7F6F4', '#FFFFFF #002446']);
+    expect(pairs.every((p) => p.pass)).toBe(true);
+  });
+
+  it('still fails faint text on the far side of the photo', () => {
+    const { img, box } = acrossAPhoto([60, 90, 120]);
+    expect(pairsOf(img, box).some((p) => !p.pass)).toBe(true);
+  });
+
+  it('separates a button from the text on the page beside it', () => {
+    const img = canvas(400, 44, NAVY);
+    rect(img, 0, 0, 120, 44, TEAL);
+    line(img, 20, 12, [6, 6], [8], WHITE);
+    line(img, 140, 12, [6, 6], [8], WHITE);
+    const box = { x: 17, y: 12, w: 190, h: H };
+    expect(pairsOf(img, box).map((p) => `${p.fgHex} ${p.bgHex}`).sort()).toEqual(['#FFFFFF #002446', '#FFFFFF #0E8693']);
+  });
+
+  it('separates text in a white box from teal text beside it', () => {
+    const img = canvas(400, 44, NAVY);
+    rect(img, 0, 0, 120, 44, WHITE);
+    line(img, 20, 12, [6, 6], [8], [0, 0, 0]);
+    line(img, 140, 12, [6, 6], [8], TEAL);
+    const pairs = pairsOf(img, { x: 17, y: 12, w: 190, h: H });
+    expect(pairs.map((p) => `${p.fgHex} ${p.bgHex}`).sort()).toEqual(['#000000 #FFFFFF', '#0E8693 #002446']);
+  });
+
+  it('sees a button the box reaches a little past at the top and bottom', () => {
+    const img = canvas(400, 44, NAVY);
+    rect(img, 0, 13, 130, H - 2, TEAL);
+    line(img, 20, 12, [6, 6], [8], WHITE);
+    line(img, 160, 12, [6, 6], [8], WHITE);
+    expect(splitWordsAtGaps(img, [ocr('left right', { x: 17, y: 12, w: 210, h: H })])).toHaveLength(2);
+  });
+
+  it('leaves a box whole where the background changes many times, as on a chart', () => {
+    const img = canvas(400, 44, PAGE);
+    [WHITE, TEAL, PAGE, NAVY, TEAL].forEach((c, i) => rect(img, i * 60, 0, 60, 44, c));
+    for (let i = 0; i < 5; i++) word(img, i * 60 + 20, 12, 4, i < 3 ? DARK : WHITE);
+    expect(splitWordsAtGaps(img, [ocr('chart', { x: 4, y: 12, w: 290, h: H })])).toHaveLength(1);
+  });
+
+  it('labels each part with the whole text when the word count only matches by chance', () => {
+    const img = canvas(600, 44, NAVY);
+    rect(img, 0, 0, 40, 44, WHITE);
+    line(img, 10, 12, [4], [], DARK);
+    line(img, 60, 12, [40, 40], [8], WHITE);
+    const parts = splitWordsAtGaps(img, [ocr('everything a', { x: 7, y: 12, w: 460, h: H })]);
+    expect(parts.map((p) => p.text)).toEqual(['everything a', 'everything a']);
+  });
+});
+
 // ── Real boxes ───────────────────────────────────────────────────────────────
 
 const here = (rel) => fileURLToPath(new URL(rel, import.meta.url));
@@ -151,7 +233,7 @@ function imageFor({ src, k, crop, fit, rs }) {
 const REAL = ALL.filter((c) => c.box).map((c) => [`${c.src} x${c.k} "${c.label}" ${c.box}`, c]);
 
 describe('splitWordsAtGaps on real OCR boxes', () => {
-  it.each(REAL)('%s: every cut is in a wide gap and no fail is lost', (name, c) => {
+  it.each(REAL)('%s: every cut is in a wide gap or between letters, and no fail is lost', (name, c) => {
     const img = imageFor(c);
     const [x, y, w, h] = c.box;
     const word = ocr(c.label, { x, y, w, h });
@@ -161,7 +243,10 @@ describe('splitWordsAtGaps on real OCR boxes', () => {
     parts.slice(1).forEach((p, i) => {
       const prev = parts[i];
       const cut = (prev.bbox.x + prev.bbox.w + p.bbox.x) / 2;
-      expect(wide.some((g) => cut >= g.start && cut <= g.end)).toBe(true);
+      // Otherwise it is a background change: the column there holds no ink.
+      expect(wide.some((g) => cut >= g.start && cut <= g.end)
+        || interiorGaps(img, { x, y: y + Math.round(h * 0.1), w, h: h - 2 * Math.round(h * 0.1) })
+          .some((g) => cut >= g.start - 2 && cut <= g.end + 2)).toBe(true);
     });
     // A whole box that fails by a clear margin must still show a failing pair.
     const whole = worstStripContrast(img, x, y, w, h)?.solid;

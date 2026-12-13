@@ -394,6 +394,7 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
       const solid = ink && pair(ink, flatBackground(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb));
       return solid && solid.contrast > result.contrast ? solid : result;
     },
+    reaches: (rgb) => inkAt(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, rgb, WINDOW * rgbDist(rgb, bgRgb)),
     textLike: checkShape ? isTextLike(lums, rw, rh, cDark, cLight) : false,
     // Share of the region the minority (ink) cluster covers, and whether that
     // ink is the lighter of the two clusters. Used by thinBrightLine.
@@ -415,6 +416,20 @@ const SOLID_INK = 0.3;
 // Right, down and the two diagonals: each with its opposite makes a line through
 // a pixel.
 const DIRECTIONS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+/** Share of the ink cluster within `tolerance` (RGB distance) of one colour. */
+function inkAt(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, rgb, tolerance) {
+  let ink = 0, near = 0, i = 0;
+  for (let y = y1; y < y1 + rh; y++) {
+    for (let x = x1; x < x1 + rw; x++, i++) {
+      if (Math.abs(lums[i] - inkLum) >= Math.abs(lums[i] - bgLum)) continue;
+      ink++;
+      const o = (y * W + x) * 4;
+      if (rgbDist([data[o], data[o + 1], data[o + 2]], rgb) <= tolerance) near++;
+    }
+  }
+  return ink ? near / ink : 0;
+}
 
 /**
  * The solid colour of the ink, or null when it has none.
@@ -564,10 +579,7 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
   const first = textStrips(imageData, x, y, w, h, dropRibbonLines);
   const worstOf = (list) =>
     list.reduce((worst, m) => (m.result.contrast < worst.result.contrast ? m : worst), list[0]);
-  const report = (list) => ({
-    ...worstOf(list).result,
-    solid: list.map((m) => m.read()).reduce((a, r) => (r.contrast < a.contrast ? r : a))
-  });
+  const report = (list) => ({ ...worstOf(list).result, solid: worstReading(list) });
   if (first.text.length) return report(first.text);
 
   const whole = measureRegion(imageData, x, y, w, h, false, true);
@@ -592,6 +604,32 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
 
   if (whole) return report([whole]);
   return first.all.length ? report(first.all) : null;
+}
+
+// A strip of small text often has no solid colour (every pixel of a thin stroke
+// is part covered), so it reads as the mean of its ink, far lighter than the
+// text. Such a strip is left out when its ink still reaches, on NEAR_INK of its
+// pixels, a darker solid colour that SOLID_STRIPS other strips of the box read on
+// the same background: it is that colour, anti-aliased. Thin or grey text never
+// reaches the darker colour, so it is judged as before. Small dark text measured
+// 0.23 to 0.53. The darker colour must also give CLEARLY times the contrast:
+// with less between them, noise alone can reach it.
+// shortcut: one grey character sharing its strip with a dark one, and nowhere
+// else in the box, is not judged. Needs per-glyph segmentation if that matters.
+const NEAR_INK = 0.15;
+const SOLID_STRIPS = 2;
+const CLEARLY = 1.5;
+
+/** The lowest reading among a box's strips that says something about its colour. */
+function worstReading(list) {
+  const readings = list.map((m) => ({ m, r: m.read() }));
+  const solid = readings.filter(({ m, r }) => r !== m.result);
+  const vouched = solid.filter(({ r }) =>
+    solid.filter((o) => pairRelation(o.r, r) === 'same').length >= SOLID_STRIPS);
+  const partCovered = ({ m, r }) => r === m.result && vouched.some((v) =>
+    v.r.contrast >= CLEARLY * r.contrast && rgbDist(v.r.bgRgb, r.bgRgb) <= LINE_SAME && m.reaches(v.r.fgRgb) >= NEAR_INK);
+  return readings.filter((x) => !partCovered(x)).map((x) => x.r)
+    .reduce((a, r) => (r.contrast < a.contrast ? r : a));
 }
 
 // A box that reaches past the text (below a card into the gap, or up over its
