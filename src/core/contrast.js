@@ -391,6 +391,7 @@ function measureRegion(imageData, x, y, w, h, checkShape, wantCore = false, band
     result,
     left: x1,
     right: x2,
+    solidColour: () => solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb),
     read: () => {
       const ink = solidInk(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb);
       const solid = ink && pair(ink, flatBackground(data, lums, x1, y1, rw, rh, W, inkLum, bgLum, bgRgb));
@@ -585,7 +586,13 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     ...worstOf(list).result,
     solid: worstReading(list, (colour, bg) => darkTextOnly(imageData, x, y, w, h, colour, bg))
   });
-  if (first.text.length) return report(first.text);
+  if (first.text.length) {
+    const read = report(first.text);
+    if (read.solid.contrast < CORE_ONLY_BELOW && first.text.every((m) => m.result.contrast >= CORE_FLOOR) && !first.all.some((m) => m.solidColour())) {
+      read.solid = strokeCore(imageData, x, y, w, h, read.solid) ?? read.solid;
+    }
+    return read;
+  }
 
   const whole = measureRegion(imageData, x, y, w, h, false, true);
   const bandH = Math.round(h * BAND_HEIGHT);
@@ -639,39 +646,65 @@ const TOUCHING = 0.9;
  * An underline, divider, border or ribbon can carry a dark colour into the ink
  * of pale text, so the box is checked twice. A run of the colour wider than the
  * box is tall is a line or a fill, not a letter: then nowhere counts. Otherwise
- * the inked columns are cut into pieces up to half the box height wide, and a
- * piece counts when the colour is on NEAR_INK of its ink and DARK_ROWS of its
- * inked rows. Pale letters fail that, so their strips stay judged.
+ * the inked columns are cut into pieces (see inkPieces), and a piece counts when
+ * the colour is on NEAR_INK of its ink and DARK_ROWS of its inked rows. Pale
+ * letters fail that, so their strips stay judged.
  *
  * @returns {(left: number, right: number) => boolean}
  */
 function darkTextOnly(imageData, x, y, w, h, colour, bg) {
+  const near = WINDOW * rgbDist(colour, bg);
+  const { x1, pale } = inkPieces(imageData, x, y, w, h, {
+    isInk: (rgb) => rgbDist(rgb, bg) > INK_STEP,
+    isDark: (rgb) => rgbDist(rgb, colour) <= near,
+    reach: 1,
+    touching: TOUCHING
+  });
+  return (left, right) => !pale.subarray(left - x1, right - x1).includes(1);
+}
+
+/**
+ * Cut a box's inked columns into pieces up to half the box height wide, and mark
+ * the columns of every piece that is not held by dark ink: too few dark pixels
+ * (NEAR_INK), dark in too few rows (DARK_ROWS) or too much ink further than
+ * `reach` pixels from a dark one (`touching`). A run of dark wider than the box
+ * is tall marks every column.
+ *
+ * @returns {{ x1: number, pale: Uint8Array }}  one flag per column from x1
+ */
+function inkPieces(imageData, x, y, w, h, { isInk, isDark, reach, touching }) {
   const { data, width, height } = imageData;
   const x1 = Math.max(0, x - 2), x2 = Math.min(width, x + w + 2);
   const y1 = Math.max(0, y - 2), y2 = Math.min(height, y + h + 2);
-  const near = WINDOW * rgbDist(colour, bg);
   const wide = x2 - x1;
   const dark = new Uint8Array(wide * (y2 - y1));
   const ink = new Uint8Array(dark.length);
+  const pale = new Uint8Array(wide);
   for (let i = 0, run = 0; i < dark.length; i++) {
     const o = ((y1 + Math.floor(i / wide)) * width + x1 + (i % wide)) * 4;
     const rgb = [data[o], data[o + 1], data[o + 2]];
     if (i % wide === 0) run = 0;
-    ink[i] = rgbDist(rgb, bg) > INK_STEP ? 1 : 0;
-    dark[i] = rgbDist(rgb, colour) > near ? 0 : 1;
+    ink[i] = isInk(rgb) ? 1 : 0;
+    dark[i] = isDark(rgb) ? 1 : 0;
     run = dark[i] ? run + 1 : 0;
-    if (run > h) return () => false;
+    if (run > h) return { x1, pale: pale.fill(1) };
   }
-  /** Is there a dark pixel within one pixel of pixel `i`? */
-  const byDark = (i) => [-wide, 0, wide].some((dy) =>
-    [-1, 0, 1].some((dx) => (i % wide) + dx >= 0 && (i % wide) + dx < wide && dark[i + dy + dx]));
+  /** Is there a dark pixel within `reach` pixels of pixel `i`? */
+  const byDark = (i) => {
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        const column = (i % wide) + dx;
+        if (column >= 0 && column < wide && dark[i + dy * wide + dx]) return true;
+      }
+    }
+    return false;
+  };
   const columns = Array.from({ length: wide }, () => ({ ink: 0, dark: 0, touching: 0, rows: [], darkRows: [] }));
   for (let i = 0; i < dark.length; i++) {
     const column = columns[i % wide], row = Math.floor(i / wide);
     if (ink[i]) { column.ink++; column.rows.push(row); if (byDark(i)) column.touching++; }
     if (dark[i]) { column.dark++; column.darkRows.push(row); }
   }
-  const pale = new Uint8Array(columns.length);
   const widest = Math.max(1, Math.round(h / 2));
   for (let start = 0, end = 0; start < columns.length; start = end + 1) {
     for (end = start; end < columns.length && columns[end].ink;) end++;
@@ -680,12 +713,79 @@ function darkTextOnly(imageData, x, y, w, h, colour, bg) {
       const piece = columns.slice(a, Math.min(a + size, end));
       const count = (key) => piece.reduce((n, c) => n + c[key], 0);
       const rows = (key) => new Set(piece.flatMap((c) => c[key])).size;
-      if (count('dark') < NEAR_INK * count('ink') || count('touching') < TOUCHING * count('ink') || rows('darkRows') < DARK_ROWS * rows('rows')) {
+      if (count('dark') < NEAR_INK * count('ink') || count('touching') < touching * count('ink') || rows('darkRows') < DARK_ROWS * rows('rows')) {
         pale.fill(1, a, a + piece.length);
       }
     }
   }
-  return (left, right) => !pale.subarray(left - x1, right - x1).includes(1);
+  return { x1, pale };
+}
+
+// For strokeCore. Thin text that was blurred or saved as JPEG has no solid
+// colour: nearly every pixel is part background, so the mean of the ink reads
+// black text as a mid tone. Its stroke centres are still dark. All of these must
+// hold before they are believed, so that grey text which fails stays failing:
+//   - no strip has a solid colour, and every strip reads CORE_FLOOR or more
+//     (a pale word beside dark text reads far lower);
+//   - a centre reaches CORE_GATE, a quarter past the 4.5:1 small text needs,
+//     after it is moved towards the background by CORE_NOISE times the noise
+//     there (the 30th percentile of the box's distance from it, in grey levels);
+//   - every letter-sized piece of the box has such centres (see inkPieces), and
+//     CORE_TOUCHING of its ink is within CORE_REACH pixels of one.
+// Ink starts CORE_INK from the background (RGB distance), past the colour noise
+// round JPEG strokes. Checked on 2310 renderings of known grey and black text,
+// JPEG, resized and with added noise: no failing colour was passed.
+const CORE_ONLY_BELOW = 4.5;
+const CORE_FLOOR = 3;
+const CORE_GATE = 5.6;
+const CORE_NOISE = 1;
+const CORE_INK = 80;
+const CORE_REACH = 2;
+const CORE_TOUCHING = 0.75;
+
+/**
+ * The reading of a box from the centres of its strokes, or null when they do not
+ * show that every letter is far from the background. Works for dark text on
+ * light and light text on dark.
+ *
+ * shortcut: a pale character blurred into a dark one inside one piece is not
+ * seen. Needs glyph segmentation if that matters.
+ *
+ * @returns {RegionResult|null}
+ */
+function strokeCore(imageData, x, y, w, h, { bgRgb, fgRgb }) {
+  const { data, width, height } = imageData;
+  const bgLum = luminanceFloat(...bgRgb);
+  const towards = luminanceFloat(...fgRgb) < bgLum ? 1 : -1;
+  const away = [];
+  for (let yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) {
+    for (let xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) {
+      const o = (yy * width + xx) * 4;
+      away.push(Math.abs(0.3 * (data[o] - bgRgb[0]) + 0.6 * (data[o + 1] - bgRgb[1]) + 0.1 * (data[o + 2] - bgRgb[2])));
+    }
+  }
+  const noise = CORE_NOISE * away.sort((a, b) => a - b)[Math.floor(away.length * 0.3)];
+  const cores = [];
+  const { pale } = inkPieces(imageData, x, y, w, h, {
+    isInk: (rgb) => rgbDist(rgb, bgRgb) > CORE_INK,
+    isDark: (rgb) => {
+      const lum = luminanceFloat(...rgb.map((c) => c + towards * noise));
+      const core = towards * (bgLum - lum) > 0 && wcagContrast(lum, bgLum) >= CORE_GATE;
+      if (core) cores.push(rgb);
+      return core;
+    },
+    reach: CORE_REACH,
+    touching: CORE_TOUCHING
+  });
+  if (!cores.length || pale.includes(1)) return null;
+  const fg = [0, 1, 2].map((c) => cores.map((rgb) => rgb[c]).sort((a, b) => a - b)[cores.length >> 1]);
+  return {
+    contrast: wcagContrast(luminanceFloat(...fg), bgLum),
+    fgHex: rgbToHex(...fg),
+    bgHex: rgbToHex(...bgRgb),
+    fgRgb: fg,
+    bgRgb
+  };
 }
 
 /** The lowest reading among a box's strips that says something about its colour. */

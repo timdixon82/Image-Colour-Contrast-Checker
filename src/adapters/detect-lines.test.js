@@ -75,6 +75,30 @@ describe('detectLines', () => {
   });
 });
 
+describe('a tall box', () => {
+  // Stands in for the library's ImageRaw, which is built from data and size.
+  class Image { constructor(raw) { Object.assign(this, raw); } }
+  // Reads "right" with high confidence only when the first pixel is red 1.
+  const model = {
+    run: async ([{ image, box }]) => [image.data[0] === 1
+      ? { text: 'Scope', mean: 0.98, box } : { text: 'adoos', mean: 0.8, box }]
+  };
+  const crop = (first, second, w, h) => ({
+    image: new Image({ width: 1, height: 2, data: new Uint8ClampedArray([first, 0, 0, 255, second, 0, 0, 255]) }),
+    box: [[0, 0], [w, 0], [w, h], [0, h]]
+  });
+  const textOf = async (lineImage) => (await detectLines({ run: async () => [lineImage] }, model, 'blob:x', SIZE))[0].text;
+
+  it('is also read after a half turn, and the surer reading is kept', async () => {
+    expect(await textOf(crop(2, 1, 12, 40))).toBe('Scope');
+    expect(await textOf(crop(1, 2, 12, 40))).toBe('Scope');
+  });
+
+  it('a level box is read once, as it is', async () => {
+    expect(await textOf(crop(2, 1, 40, 12))).toBe('adoos');
+  });
+});
+
 describe('readingOrder', () => {
   const at = (text, x, y) => ({ text, box: [[x, y], [x + 9, y], [x + 9, y + 20], [x, y + 20]] });
 

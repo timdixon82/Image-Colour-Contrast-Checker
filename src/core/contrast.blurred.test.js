@@ -1,0 +1,68 @@
+/**
+ * Blurred or JPEG text: thin strokes with no solid colour, so the mean of the
+ * ink reads black labels as mid tones (0.19.15). Drawn here with uneven,
+ * seeded pixel coverage and noise, so the true colour is known.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { worstStripContrast } from './contrast.js';
+
+const PINK = [220, 154, 154];
+const WHITE = [255, 255, 255];
+const BLACK = [0, 0, 0];
+
+/**
+ * A line of strokes 6 px apart. Each stroke is a part-covered pixel, a centre
+ * that is at most nearly covered, and another part-covered pixel.
+ */
+function draw(bg, inks, noise = 5) {
+  let seed = 3;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const width = 20 + inks.length * 6, height = 34;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const x = i % width, y = Math.floor(i / width);
+    const stroke = Math.floor((x - 10) / 6), at = (x - 10) % 6;
+    const inked = x >= 10 && stroke < inks.length && at < 3 && y >= 10 && y < 24;
+    const share = !inked ? 0 : at === 1 ? 0.6 + random() * 0.4 : 0.1 + random() * 0.45;
+    const shift = (random() * 2 - 1) * noise;
+    data.set([...bg.map((b, c) => b + (inked ? (inks[stroke][c] - b) * share : 0) + shift), 255], i * 4);
+  }
+  return { img: { data, width, height }, box: [8, 8, width - 16, 18] };
+}
+
+const read = (bg, inks, noise) => {
+  const { img, box } = draw(bg, inks, noise);
+  return worstStripContrast(img, ...box).solid;
+};
+const line = (ink, strokes = 24) => Array(strokes).fill(ink);
+
+describe('blurred dark text is read from its stroke centres', () => {
+  it.each([['white', WHITE], ['pink', PINK]])('black on %s passes AA', (_, bg) => {
+    expect(read(bg, line(BLACK)).contrast).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('white on a dark background passes AA', () => {
+    expect(read([20, 30, 60], line(WHITE)).contrast).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('blurred text that is grey or has a pale part still fails', () => {
+  const grey = (v) => [v, v, v];
+
+  it.each([0x77, 0x88, 0x99, 0xBB])('grey %i on white', (v) => {
+    for (const noise of [0, 5, 12, 20]) {
+      expect(read(WHITE, line(grey(v)), noise).contrast).toBeLessThan(4.5);
+    }
+  });
+
+  it.each([0x77, 0x99, 0xBB, 0xDD])('a grey %i word beside black words', (v) => {
+    const inks = [...line(BLACK, 8), ...line(grey(v), 8), ...line(BLACK, 8)];
+    expect(read(WHITE, inks).contrast).toBeLessThan(4.5);
+  });
+
+  it('one grey letter among black ones', () => {
+    const inks = [...line(BLACK, 10), ...line(grey(0x99), 2), ...line(BLACK, 10)];
+    expect(read(WHITE, inks).contrast).toBeLessThan(4.5);
+  });
+});

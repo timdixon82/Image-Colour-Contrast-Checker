@@ -35,6 +35,29 @@ export function readingOrder(lines) {
  */
 const stretch = (size) => Math.max(Math.ceil(size / 32), 1) * 32 / size;
 
+// The library turns a crop this much taller than wide a quarter turn anticlockwise
+// before reading it, so text that runs bottom to top reaches the model upside down.
+const TALL = 1.5;
+const isTall = ([topLeft, topRight, , bottomLeft]) =>
+  Math.hypot(bottomLeft[0] - topLeft[0], bottomLeft[1] - topLeft[1])
+  >= TALL * Math.hypot(topRight[0] - topLeft[0], topRight[1] - topLeft[1]);
+
+/** The same RGBA picture turned a half turn: its pixels in reverse order. */
+function halfTurn({ data, width, height }) {
+  const turned = new Uint8ClampedArray(data.length);
+  for (let i = 0; i < data.length; i += 4) turned.set(data.subarray(i, i + 4), data.length - 4 - i);
+  return { data: turned, width, height };
+}
+
+/** Read one box. A tall one is read both ways up, and the surer reading is kept. */
+async function readBox(recognition, lineImage) {
+  const read = await recognition.run([lineImage]);
+  const { image, box } = lineImage;
+  if (!image || !isTall(box)) return read;
+  const turned = await recognition.run([{ box, image: new image.constructor(halfTurn(image)) }]);
+  return (turned[0]?.mean ?? 0) > (read[0]?.mean ?? 0) ? turned : read;
+}
+
 /**
  * @param {{run: (url: string) => Promise<object[]>}} detection      the library's Detection
  * @param {{run: (boxes: object[]) => Promise<object[]>}} recognition  the library's Recognition
@@ -48,7 +71,7 @@ export async function detectLines(detection, recognition, url, { width, height }
   for (const lineImage of await detection.run(url)) {
     // The library returns nothing for a box it read with low confidence. The box
     // is kept, with no text, so that it cannot vanish from the verdict.
-    const read = await recognition.run([lineImage]);
+    const read = await readBox(recognition, lineImage);
     lines.push(...(read.length ? read : [{ text: '', mean: 0, box: lineImage.box }]));
   }
   const sx = stretch(width), sy = stretch(height);

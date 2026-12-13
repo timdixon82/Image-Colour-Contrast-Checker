@@ -13,6 +13,7 @@ import {
   glyphHeight,
   colourDistance
 } from './contrast.js';
+import { uprightRegion } from './upright.js';
 import { splitWordsAtGaps } from './split-boxes.js';
 import { cvdPairContrast } from './colour-vision.js';
 import { apcaResult, vestibularResult, cognitiveResult } from './perceptual.js';
@@ -206,6 +207,12 @@ function summariseReport(colourPairs, on, unchecked) {
 // ── OCR filter ───────────────────────────────────────────────────────────────
 
 /**
+ * A line of text that runs up or down: twice as tall as wide, with three or more
+ * letters or digits (one or two can be tall and level).
+ */
+const isUpright = (text, { w, h }) => h >= 2 * w && (text.match(/[\p{L}\p{N}]/gu) || []).length >= 3;
+
+/**
  * Drop low-quality or degenerate OCR words before analysis.
  *   - no letter or digit at all (punctuation and symbols read from decoration)
  *   - confidence below 25 % (long words) or 50 % (short words)
@@ -350,10 +357,14 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
   const findings = [];
   for (const w of words) {
     const bbox = boxOf(w.bbox);
-    const result = readingOf(bbox);
+    // Text running up or down the image is measured turned on its side: the
+    // strips and the glyph height both expect a level line.
+    const [pixels, { x, y, w: wide, h }] = isUpright(w.text, bbox)
+      ? uprightRegion(imageData, bbox) : [imageData, bbox];
+    const result = worstStripContrast(pixels, x, y, wide, h)?.solid;
     if (!result) { cannotCheck(w.text, bbox); continue; }
 
-    const { required, requiredAaa } = thresholdsFor(glyphHeight(imageData, bbox.x, bbox.y, bbox.w, bbox.h, scale));
+    const { required, requiredAaa } = thresholdsFor(glyphHeight(pixels, x, y, wide, h, scale));
     // Rounded down: WCAG does not let 2.995 count as 3. The 1e-6 absorbs float
     // error, so 21 does not become 20.99.
     const cr = Math.floor(result.contrast * 100 + 1e-6) / 100;

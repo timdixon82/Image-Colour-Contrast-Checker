@@ -22,6 +22,7 @@ src/
     image.js       Image decode and resize
     screenshot-scale.js  Best guess at image pixels per screen pixel
     split-boxes.js Splits an OCR box at a wide ink-free gap (two items in one box)
+    upright.js     Turns a tall box on its side so vertical text is measured level
 
   adapters/        Swappable integrations (one file per engine)
     paddle-ocr.js  PaddleOCR PP-OCRv4 via ONNX Runtime Web
@@ -160,11 +161,13 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
 - **No import from render/, ui/, export/, or adapters/.**
 - `schema.js` has zero runtime code — only JSDoc `@typedef` blocks.
 - `contrast.js` contains pure math. `analyseImage` lives in `analyse.js`, not `contrast.js`.
+- Blurred or JPEG text has no solid colour, so `contrast.js` may read it from its stroke centres (`strokeCore`). The guards there exist so that grey text still fails: do not loosen one without re-running `contrast.blurred.test.js` and the other ink tests.
 
 ### adapters/
 - Each file exports `getOcr()` and `runOcrOnUrl(url: string): Promise<OcrWord[]>`.
 - **Never join boxes.** One colour pair is measured per box, so a box that covers two backgrounds gives a wrong pair and a wrong verdict.
 - The OCR library's own `Ocr.detect()` joins every box on the same horizontal midline, across photos and panels. `detect-lines.js` therefore runs detection once, then recognition with one box per call. `paddle-ocr.js` imports the two models from `node_modules/@gutenye/ocr-common/build/` by path, because the package does not export them. After a library upgrade, run `npm run test` (`detect-lines.test.js` uses the real `Recognition` class), then check `npm run dev` and `npm run build` read text. `@gutenye/ocr-common` is pinned to an exact version for the same reason.
+- The library turns a tall crop a quarter turn anticlockwise, so bottom-to-top text arrives upside down. `detect-lines.js` reads a tall box both ways up and keeps the surer reading.
 - The library stretches the image up to a multiple of 32 pixels before detection and returns boxes in that stretched space. `detect-lines.js` scales them back to image pixels; without that a small box misses its text.
 - **No detected box leaves the verdict silently.** The library returns nothing for a box it read with low confidence, so `detect-lines.js` keeps it with no text. `analyseImage()` lists in `report.unchecked` any box with no colour reading, and any box it will not judge as text whose colours would not pass as small text. While that list is not empty the verdict and badges read Incomplete, never Pass, and the screen and both exports name each item.
 - To add a new OCR engine, create `src/adapters/my-engine.js` with those two exports. Change the import in `main.js`. Nothing else changes.
