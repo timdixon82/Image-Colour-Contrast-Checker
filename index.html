@@ -75,7 +75,7 @@
             <img class="app-header-logo" src="/favicon.svg" alt="" width="40" height="40">
             <h1>Image Colour <span class="header-accent">Contrast Checker</span></h1>
           </div>
-          <p class="tagline">Drop in images for WCAG 2.2 AA / AAA compliance and advanced perceptual checks. Runs entirely in your browser &mdash; nothing is uploaded.</p>
+          <p class="tagline">Your images stay on your device.</p>
         </div>
         <div class="theme-picker">
           <label for="theme-select" class="theme-label">Theme</label>
@@ -92,17 +92,17 @@
     <main id="app" tabindex="-1">
       <nav class="steps" aria-label="Steps">
         <ol role="list">
-          <li><button type="button" class="button" aria-current="step">1. Choose images<span class="step-comma"></span><span class="step-note"></span></button></li>
-          <li><button type="button" class="button" aria-disabled="true">2. Settings<span class="step-comma">,</span><span class="step-note"> not ready</span></button></li>
-          <li><button type="button" class="button" aria-disabled="true">3. Results<span class="step-comma">,</span><span class="step-note"> not ready</span></button></li>
+          <li><button type="button" class="button" aria-current="step">1 Images<span class="step-comma"></span><span class="step-note sr-only"></span></button></li>
+          <li><button type="button" class="button" aria-disabled="true">2 Settings<span class="step-comma">,</span><span class="step-note sr-only"> not ready</span></button></li>
+          <li><button type="button" class="button" aria-disabled="true">3 Results<span class="step-comma">,</span><span class="step-note sr-only"> not ready</span></button></li>
         </ol>
       </nav>
-      <div class="step-buttons">
-        <button type="button" id="help" class="button" aria-expanded="false" aria-controls="check-glossary">What the checks mean</button>
+      <div class="help-bar">
+        <button type="button" id="help" class="button" aria-expanded="false" aria-controls="check-glossary">What checks can be performed?</button>
       </div>
 
-      <section id="check-glossary" class="check-glossary" aria-labelledby="glossary-heading" hidden>
-        <h2 id="glossary-heading">What the checks mean</h2>
+      <section id="check-glossary" class="card check-glossary" aria-labelledby="glossary-heading" hidden>
+        <h2 id="glossary-heading" class="sr-only">What checks can be performed?</h2>
         <p class="glossary-intro">For every colour combination found in an image, the tool runs six checks, grouped into formal WCAG compliance and advanced perceptual checks. Open any check below to see what it measures, the thresholds used, and where to read more. All checks are automated and indicative &mdash; manual verification is still required before citing for formal WCAG compliance.</p>
 
         <h3 class="glossary-group">WCAG compliance</h3>
@@ -122,7 +122,7 @@
           <p>This tool reads the absolute <code>Lc</code>: below 45 fails, 45&ndash;59 is borderline (large text only), 60 or above passes. <strong>APCA is in public beta and is not yet a WCAG requirement</strong> &mdash; it is shown as an extra perceptual signal, computed with the official <code>apca-w3</code> implementation.</p>
         </details>
         <details id="check-info-cvd" class="glossary-item">
-          <summary>CVD contrast</summary>
+          <summary>Colour vision (CVD contrast)</summary>
           <p>The same WCAG contrast ratio, recalculated as the two colours appear to viewers with a colour-vision deficiency (CVD): deuteranopia (green-blind), protanopia (red-blind) and tritanopia (blue-blind). Colours are transformed with the Machado, Oliveira &amp; Fernandes (2009) matrices in linear-RGB space, then the contrast is recomputed.</p>
           <p>A combination is flagged when it passes WCAG AA for normal vision but drops below the threshold for one of these deficiencies &mdash; a difference standard contrast checks miss. Achromatopsia is shown in the whole-image simulation but omitted here, because it preserves luminance and so never changes the ratio.</p>
         </details>
@@ -149,8 +149,8 @@
       <p id="file-alert" class="file-alert" role="alert"></p>
       <p id="app-status" class="status" role="status" aria-atomic="true"></p>
 
-      <section id="landing" class="landing" aria-labelledby="start-heading">
-        <h2 id="start-heading" class="step-heading">Step 1 of 3: Choose images</h2>
+      <section id="landing" class="step narrow" aria-labelledby="start-heading">
+        <h2 id="start-heading" class="step-heading">Choose images</h2>
 
         <div id="dropzone" class="dropzone is-loading" aria-disabled="true"
              aria-label="Drop images here or click to choose files">
@@ -159,7 +159,7 @@
             <p class="dz-loading-desc">
               This tool uses AI to detect text in your images. The models &mdash; around
               30&nbsp;MB &mdash; download to your browser once, then load instantly on every
-              visit after. You can open <strong>What the checks mean</strong> above while
+              visit after. You can open <strong>What checks can be performed?</strong> above while
               this finishes.
             </p>
             <div class="dz-progress" aria-hidden="true">
@@ -171,73 +171,56 @@
             <p id="dl-status" class="dz-status" aria-live="polite" aria-atomic="true">Starting download…</p>
           </div>
           <div class="dropzone-inner">
-            <div class="dropzone-icon" aria-hidden="true">&#8682;</div>
+            <svg class="dropzone-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 16V4M7 9l5-5 5 5M4 17v3h16v-3"/></svg>
             <p class="dropzone-primary">Drop images here</p>
-            <p class="dropzone-secondary">or</p>
             <button type="button" id="choose-files" class="button button-primary">
               Choose files
             </button>
-            <p class="dropzone-tertiary">PNG, JPG, WebP &mdash; multiple images OK.</p>
+            <p class="dropzone-tertiary">PNG, JPG or WebP</p>
           </div>
           <input id="file-input" type="file" accept="image/*" multiple hidden aria-label="Upload images for analysis" />
         </div>
 
         <div id="chosen" class="chosen" hidden>
           <h3 id="chosen-count">0 images chosen</h3>
-          <button type="button" id="continue" class="button button-primary">Continue</button>
           <ul id="chosen-list"></ul>
-        </div>
-
-        <div class="privacy-badge" role="note">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          100% private &mdash; your images never leave your device. No upload. No server.
-        </div>
-
-        <div class="disclaimer-notice" role="note">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <span><strong>Automated analysis only.</strong> Results are indicative and are designed to speed up accessibility review &mdash; manual verification is required before citing for formal WCAG compliance.</span>
-        </div>
-
-      </section>
-
-      <section id="settings" class="settings" aria-labelledby="settings-heading" hidden>
-        <h2 id="settings-heading" class="step-heading">Step 2 of 3: Settings</h2>
-
-        <h3>Image scale</h3>
-        <div id="density-list"></div>
-        <p id="density-help-settings" class="scale-help"></p>
-
-        <div id="checks" class="checks"></div>
-
-        <div id="processing" class="processing" hidden>
-          <h3>Processing</h3>
-          <ul id="queue" class="queue"></ul>
-        </div>
-
-        <div class="step-buttons">
-          <button type="button" id="check-images" class="button button-primary">Check images</button>
+          <button type="button" id="continue" class="button button-primary wide">Continue</button>
         </div>
       </section>
 
-      <section id="results" class="results" aria-labelledby="results-heading" hidden>
-        <h2 id="results-heading" class="step-heading">Step 3 of 3: Results</h2>
-        <div id="results-header" class="results-header"></div>
-        <div id="failures" class="failures" hidden></div>
-        <div id="summary" class="summary"></div>
-        <div class="step-buttons action-bar">
-          <button type="button" id="download-pdf" class="button button-primary">
-            Download PDF report
-          </button>
-          <button type="button" id="download-md" class="button"
-                  aria-describedby="md-hint">
-            Download Markdown
-          </button>
-          <p id="md-hint" class="sr-only">Best viewed in VS Code, Obsidian, or Typora. GitHub may strip embedded images.</p>
-          <button type="button" id="reset" class="button">
-            Start again with new images
-          </button>
+      <section id="settings" class="step narrow" aria-labelledby="settings-heading" hidden>
+        <h2 id="settings-heading" class="step-heading">Settings</h2>
+        <div class="stack">
+          <div class="row spread">
+            <h3>Image scale</h3>
+            <div id="set-all" class="row"></div>
+          </div>
+          <p id="density-help-settings" class="scale-help"></p>
+          <div id="density-list" class="stack"></div>
+          <div id="checks" class="checks"></div>
+          <button type="button" id="check-images" class="button button-primary wide">Check images</button>
+          <div id="processing" class="processing" hidden>
+            <h3>Processing</h3>
+            <ul id="queue" class="queue"></ul>
+          </div>
         </div>
-        <div id="cards" class="cards"></div>
+      </section>
+
+      <section id="results" class="step" aria-labelledby="results-heading" hidden>
+        <h2 id="results-heading" class="step-heading">Results</h2>
+        <div class="stack">
+          <div id="results-header"></div>
+          <div id="summary" class="summary"></div>
+          <div class="row centre">
+            <button type="button" id="download-pdf" class="button button-primary">Download PDF report</button>
+            <button type="button" id="download-md" class="button" aria-describedby="md-hint">Download Markdown</button>
+            <button type="button" id="reset" class="button">Start again</button>
+            <p id="md-hint" class="sr-only">Best viewed in VS Code, Obsidian, or Typora. GitHub may strip embedded images.</p>
+          </div>
+          <div id="failures" class="failures" hidden></div>
+          <p id="size-note" class="muted" hidden></p>
+          <div id="cards" class="stack"></div>
+        </div>
       </section>
 
       <footer id="app-footer" class="app-footer"></footer>

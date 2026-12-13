@@ -414,7 +414,8 @@ const SWATCH_W = 12;
  * @property {number}  [fontSize]
  * @property {'left'|'center'|'right'} [align='left']
  * @property {string[]} [swatches]  One colour per line of a string cell, drawn
- *   beside that line. Decorative: the line's text carries the value.
+ *   beside that line as one block with a single outline and no line between the
+ *   colours. Decorative: the line's text carries the value.
  */
 
 /**
@@ -626,10 +627,12 @@ export function addTable(doc, options) {
         doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
         const line = doc.currentLineHeight(true);
         artifact(doc, (d) => {
+          const x = cellX + padding;
+          const n = cell.swatches.length;
           cell.swatches.forEach((fill, i) => {
-            d.save().lineWidth(0.5).rect(cellX + padding, textY + i * line + 0.5, 8, 8)
-              .fillAndStroke(fill, '#46505E').restore();
+            d.save().rect(x, textY + i * line + 0.5, 8, line).fill(fill).restore();
           });
+          d.save().lineWidth(0.5).rect(x, textY + 0.5, 8, n * line).stroke('#46505E').restore();
         });
       }
 

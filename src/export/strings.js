@@ -25,22 +25,22 @@ export const DISCLAIMER_TEXT =
 export const DENSITY_OPTIONS = [
   { value: 1, label: '1x: standard screen' },
   { value: 2, label: '2x: Mac or high resolution' },
-  { value: 3, label: '3x: recent phone or print page' }
+  { value: 3, label: '3x: recent phone or print' }
 ];
 export const DENSITY_LABEL = 'Image scale';
 export const densityLabelSuffix = (filename) => ` for ${filename}`;
-/** Under the dropdown, not inside it: a closed dropdown cuts long text off on a phone. */
-export const densitySource = (scale, fromFile) => `${fromFile ? 'From the file' : 'Best guess'}: ${scale}x`;
-/** Fixed text in place of the dropdown when the file itself states the scale. */
-export const densityFromFile = (scale) => `${scale}x, read from the file`;
+/** Where an image's scale came from, shown after it: "2x, read from the file". */
+export const densityNow = (scale, source) => `${scale}x, ${source}`;
+export const SCALE_FROM_FILE = 'read from the file';
+export const SCALE_GUESSED = 'best guess';
+export const SCALE_SET = 'set by you';
 export const DENSITY_CHANGE_LABEL = 'Change';
 /** Spoken after "Change". */
 export const densityChangeSuffix = (filename) => ` image scale for ${filename}`;
 export const DENSITY_HELP =
-  'Not sure? Choose the higher number. It is stricter. '
-  + 'For print images, such as posters or A4 pages, check this setting and choose 3x: a lower number can pass small text as large.';
+  'Not sure? Pick the higher scale. For posters and A4 pages pick 3x: a lower scale can pass small text as large.';
 export const DENSITY_SET_ALL_LABEL = 'Set all to';
-export const DENSITY_SET_ALL_PROMPT = 'Choose an image scale';
+export const DENSITY_SET_ALL_PROMPT = 'Choose';
 export const densitySetAll = (scale) => `Image scale for every image is now ${scale}x.`;
 export const densityLine = (scale) => `Image scale used: ${scale}x`;
 export const densityChanged = (filename, scale, summary) =>
@@ -68,21 +68,17 @@ export const NEED_CHECK  = 'Press Check images on step 2 first.';
 export const STALE_RESULTS = 'Your files or settings changed. Old results are hidden until you press Check images.';
 export const RESULTS_CURRENT = 'Your results are current again. Step 3 is open.';
 export const filesAdded = (n, next) => `${chosenCount(n)}.${next ? ' Press Continue when ready.' : ''}`;
-/** Each image's heading on the results step, and the button that explains a check. */
-export const resultsFor = (filename) => `Results for ${filename}`;
-export const ABOUT_LABEL = 'About';
+/** The step names, for the page title. */
+export const stepTitle = (step, name) => `Step ${step} of 3: ${name}`;
 
 /** The per-pair text size control, the note beside it, and the lines reports print. */
 export const SIZE_CHOICES = [
   { value: 'large',    label: 'Large: 24 px or more' },
   { value: 'small',    label: 'Small: under 24 px' }
 ];
-/** Shown once above each table of colour pairs; reports leave out the advice on the control. */
+/** Printed once above each image's colour pairs in reports. */
 export const SIZE_DETECTED = 'Text size is detected by OCR (text recognition) and may be wrong.';
 const SIZE_MEANS    = 'Large means 24 px or more, or 18.66 px or more if bold.';
-export const SIZE_NOTE =
-  `${SIZE_DETECTED} Your choice applies to every text item in that colour pair. `
-  + `Set large only if all of them are large. ${SIZE_MEANS}`;
 export const REPORT_SIZE_NOTE = `${SIZE_DETECTED} ${SIZE_MEANS}`;
 const sizeWord = (large) => (large ? 'large' : 'small');
 export const effectiveLarge = (p) => (p.sizeChoice === 'large' || p.sizeChoice === 'small') ? p.sizeChoice === 'large' : p.detectedLarge;
@@ -123,15 +119,6 @@ export const backgroundLabel = (hex) => `Background ${hex}`;
 export const pairHeading = (p, twin = false) =>
   `${textColourLabel(p.fgHex)} on ${p.bgHex}, ${sizeWord(effectiveLarge(p))} text`
   + (twin && isOverridden(p) ? `, detected ${sizeWord(p.detectedLarge)}` : '');
-/*
- * Two rows can share both colours (one small text, one large). `twin` adds the
- * detected size where needed so their controls never sound the same.
- */
-export const pairButtonName = (p, twin = false) =>
-  `${textColourLabel(p.fgHex)} ${backgroundLabel(p.bgHex)}, ${sizeWord(effectiveLarge(p))} text`
-  + (twin && isOverridden(p) ? `, detected ${sizeWord(p.detectedLarge)}` : '');
-export const sizeControlLabel = (p, twin = false) =>
-  `Text size for ${p.fgHex} on ${p.bgHex}` + (twin ? `, detected ${sizeWord(p.detectedLarge)}` : '');
 export const textItems = (n) => `${n} text ${n === 1 ? 'item' : 'items'}`;
 export const CLIP_CAPTION = 'Where this combination appears in the image';
 export const CB_SIM_HEADING = 'Colour-blindness simulation';
@@ -139,7 +126,6 @@ export const CB_SIM_NOTE = 'How this image may appear to viewers with the most c
 export const cbSimAlt = (filename, t) => `${filename} simulated for ${t.label} (${t.note})`;
 export const clipAlt = (p) => `${CLIP_CAPTION}: text ${p.fgHex} on ${p.bgHex}`;
 export const previewAlt = (filename) => `Preview of ${filename}`;
-export const cbSimSummary = (filename) => `Show the simulations for ${filename}`;
 
 /** Links to the two outside checkers, in the expanded detail. */
 export const CHECK_ELSEWHERE = 'Check elsewhere';
@@ -197,13 +183,14 @@ export const VESTIBULAR_CHECKER_BRAND_LABEL = 'VADchecker';
  * inside a sentence, `label` the wording on the checkbox.
  */
 export const CHECK_OPTIONS = [
-  { id: 'wcag-aa',    label: 'WCAG AA',       phrase: 'WCAG AA',       hint: 'The standard contrast ratio: 4.5 to 1 for normal text, 3 to 1 for large text.' },
-  { id: 'wcag-aaa',   label: 'WCAG AAA',      phrase: 'WCAG AAA',      hint: 'The stricter contrast ratio: 7 to 1 for normal text, 4.5 to 1 for large text.' },
-  { id: 'apca',       label: 'APCA',          phrase: 'APCA',          hint: 'A newer measure of how readable the text looks.' },
-  { id: 'cvd',        label: 'Colour vision', phrase: 'colour vision', hint: 'Whether the contrast holds for people with colour blindness.' },
-  { id: 'vestibular', label: 'Vestibular',    phrase: 'vestibular',    hint: 'Whether very saturated colour pairs could cause dizziness or shimmer.' },
-  { id: 'cognitive',  label: 'Cognitive',     phrase: 'cognitive',     hint: 'Whether the text may be hard to read for people with reading or attention difficulties.' }
+  { id: 'wcag-aa',    label: 'WCAG AA',       phrase: 'WCAG AA',       hint: 'Contrast of 4.5 to 1, or 3 to 1 for large text.' },
+  { id: 'wcag-aaa',   label: 'WCAG AAA',      phrase: 'WCAG AAA',      hint: 'Stricter: 7 to 1, or 4.5 to 1 for large text.' },
+  { id: 'apca',       label: 'APCA',          phrase: 'APCA',          hint: 'A newer measure of how readable text looks.' },
+  { id: 'cvd',        label: 'Colour vision', phrase: 'colour vision', hint: 'Contrast for people with colour blindness.' },
+  { id: 'vestibular', label: 'Vestibular',    phrase: 'vestibular',    hint: 'Strong colours that may cause dizziness or shimmer.' },
+  { id: 'cognitive',  label: 'Cognitive',     phrase: 'cognitive',     hint: 'Strain for people with reading or attention difficulties.' }
 ];
+export const checkHint = (id) => CHECK_OPTIONS.find((o) => o.id === id).hint;
 
 /** Plain-words list: "A", "A and B", "A, B and C". */
 const joinWords = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -255,6 +242,8 @@ export const aaaFailBits = (aa, aaaOnly) => (aa
 /** Heading and lines for images that could not be checked. */
 export const failedHeading = (n) => `${images(n)} could not be checked`;
 export const failedItem = (filename, reason) => `${filename}: ${reason}`;
+/** Step 2's line for a file that cannot be read. */
+export const failedImage = (filename, reason) => `${filename} cannot be opened and will not be checked. ${reason}`;
 
 /**
  * The end-of-batch announcement. `lead` is the check id the verdict is stated
@@ -280,11 +269,48 @@ export function batchAnnouncement({ checked, noText, lead, leadFails, aaaFails, 
 export const groupAllPass = (ids) => `all pass ${namesForPass(ids)}`;
 
 /** The choice of checks on step 2. */
-export const ADV_OPTIONS_LEGEND = 'Checks to run';
-export const ADV_OPTIONS_INTRO = 'Choose which checks the analysis runs. Everything is on by default. Reports say exactly which checks were run.';
-export const SELECT_ALL_LABEL = 'Select all';
+export const CHECKS_LEGEND = 'Checks to run';
+export const CHOOSE_CHECKS_LABEL = 'Choose checks';
 export const checksSummary = (n) => (n === 0
   ? 'No checks are on. Turn on at least one check to analyse images.'
   : n >= CHECK_OPTIONS.length ? `All ${CHECK_OPTIONS.length} checks on` : `${n} of ${CHECK_OPTIONS.length} checks on`);
 export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn on at least one check, then press Check images again.';
-export const CHECKS_STORAGE_NOTE = 'Your choices are remembered on this device. Only these choices are stored, never your images.';
+
+/** The results screen. Reports keep their own, longer wording. */
+export const screenScope = (ids) => (ids.length >= CHECK_OPTIONS.length
+  ? 'All six checks run.'
+  : `Only these checks run: ${CHECK_OPTIONS.filter((o) => ids.includes(o.id)).map((o) => o.label).join(', ')}.`)
+  + ' Automated results: check by hand before you cite them.';
+
+/** The line under each verdict card: how many colour pairs share the worst result. */
+export const summaryCount = (status, count, total) => {
+  const [one, many] = {
+    FAIL: ['fails', 'fail'], WARN: ['needs review', 'need review'], HARSH: ['is harsh', 'are harsh'], PASS: ['passes', 'pass']
+  }[status];
+  return `${count} of ${total} colour ${total === 1 ? 'pair' : 'pairs'} ${count === 1 ? one : many}`;
+};
+export const SWITCHED_OFF = 'Switched off';
+export const INCOMPLETE = 'Incomplete';
+export const noTextNote = (n) => `${images(n)} ${n === 1 ? 'has' : 'have'} no text to check.`;
+
+export const SIZE_LABEL = 'Text size';
+export const SIZE_OPTIONS = [
+  { value: 'small', label: 'Under 24 px' },
+  { value: 'large', label: '24 px or more' }
+];
+export const RESULTS_SIZE_NOTE =
+  'Text sizes are estimates. Choose 24 px or more only if all the text in a row is that big (bold text: 18.66 px).';
+/** Under a row's words once its size is set by hand. */
+export const screenSizeStatus = (p, relies) => (relies
+  ? 'Manual override. A pass here relies on it.'
+  : `Manual override (detected: ${SIZE_OPTIONS[p.detectedLarge ? 1 : 0].label.toLowerCase()})`);
+
+/** Spoken after a control's name; the colours keep two rows with the same words apart. */
+export const forFile = (name, p, twin = false) => ` for ${name}` + (twin ? `, text ${p.fgHex} on ${p.bgHex}` : '');
+export const detailsName = (words, p, twin) => `Details${forFile(words, p, twin)}`;
+export const aboutName = (label) => `About ${label}`;
+export const swatchText = (hex) => `${hex} text`;
+export const swatchBackground = (hex) => `${hex} background`;
+export const screenLinkText = (tool) => `Check in ${tool} (new tab)`;
+export const screenLinkName = (tool, p) => `${screenLinkText(tool)}, text ${p.fgHex} on ${p.bgHex}`;
+export const CB_VIEWS_LABEL = 'Colour-blindness views';

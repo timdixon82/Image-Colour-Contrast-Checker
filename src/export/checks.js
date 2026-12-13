@@ -14,7 +14,7 @@ import { thresholdsFor } from '../core/contrast.js';
 import {
   sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
   aaaFailBits, batchAnnouncement, shortfall, RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT,
-  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden
+  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, SWITCHED_OFF, INCOMPLETE, noTextNote
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -198,7 +198,7 @@ export function batchSummary(reports, failed) {
     leadFails:  leadFails.length,
     aaaFails:   lead === 'wcag-aa' ? failing('wcag-aaa').length : 0,
     advFails:   advanced.filter((s) => s === 'FAIL').length,
-    advReview:  advanced.filter((s) => s === 'WARN').length,
+    advReview:  advanced.filter((s) => s === 'WARN' || s === 'HARSH').length,
     review:     lead ? 0 : withText.filter((r) => !r.flag && r.colourPairs.some((p) => p.overall === 'WARN')).length,
     failed
   });
@@ -337,9 +337,19 @@ export function pairBadges(p, on = CHECK_IDS) {
   return withStatus({
     'wcag-aa':  p.pass ? 'PASS' : 'FAIL',
     'wcag-aaa': p.passAaa ? 'PASS' : 'FAIL',
-    advanced:   advancedStatus(p, on)
+    advanced:   advancedBadge(p, on)
   }, on);
 }
+
+/** The Advanced verdict as shown: "Harsh" when that is the only shortfall, not "Review". */
+function advancedBadge(p, on) {
+  const status = advancedStatus(p, on);
+  const review = () => pairChecks(p, on).some((c) => c.group === 'advanced' && c.status === 'WARN');
+  return status === 'WARN' && !review() ? 'HARSH' : status;
+}
+
+/** The worst of a list of verdicts. */
+const worstOf = (statuses) => ['FAIL', 'WARN', 'HARSH'].find((s) => statuses.includes(s)) ?? 'PASS';
 
 /**
  * The image-level results, shown on screen and in both exports: every pair must
@@ -351,11 +361,11 @@ export function imageBadges(report) {
   const pairs = report.colourPairs;
   if (!report.hasText || !pairs.length) return [];
   const on  = reportChecks(report);
-  const adv = pairs.map((p) => advancedStatus(p, on));
+  const adv = pairs.map((p) => advancedBadge(p, on));
   return withStatus({
     'wcag-aa':  pairs.every((p) => p.pass) ? 'PASS' : 'FAIL',
     'wcag-aaa': pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL',
-    advanced:   adv.includes('FAIL') ? 'FAIL' : adv.includes('WARN') ? 'WARN' : 'PASS'
+    advanced:   worstOf(adv)
   }, on);
 }
 
@@ -393,7 +403,7 @@ export function pairChecks(p, on = CHECK_IDS) {
       value: `Lc ${p.apca.lc}`, status: p.apca.status, detail: p.apca.message
     },
     {
-      id: 'cvd', group: 'advanced', label: 'CVD contrast',
+      id: 'cvd', group: 'advanced', label: 'Colour vision',
       value: '', status: cvdStatus(p),
       detail: `Deuteranopia ${p.cvd.deuteranopia.contrast.toFixed(2)}:1 · `
             + `Protanopia ${p.cvd.protanopia.contrast.toFixed(2)}:1 · `
@@ -410,4 +420,41 @@ export function pairChecks(p, on = CHECK_IDS) {
       value: '', status: p.cognitive.status, detail: p.cognitive.message + (p.sizeFlipCognitive ? sizeFlippedNote('AA') : '')
     }
   ].filter((c) => on.includes(c.id));
+}
+
+/** Whether a pass in one of the checks run comes from the text size set by hand. */
+export const reliesOnChoice = (p, on = CHECK_IDS) => on.some((id) => p[SIZE_FLAGS[id]]);
+
+/** The one line under a check's name on screen, in the same words as the reports. */
+export function checkLine(c) {
+  if (c.group === 'wcag') return `${c.value}, ${c.detail}`;
+  if (!c.value) return c.detail;
+  return severity(c.status) === 0 ? c.value : `${c.value}. ${c.detail}`;
+}
+
+/**
+ * The three verdict cards at the top of the results screen, over every checked
+ * image. A Pass never stands while an image could not be checked.
+ *
+ * @param {import('../core/schema.js').ReportData[]} reports
+ * @param {number} failed  images that could not be checked
+ */
+export function summaryCards(reports, failed) {
+  const on     = reportChecks(reports[0]);
+  const pairs  = reports.flatMap((r) => (r.hasText ? r.colourPairs : []));
+  const noText = reports.filter((r) => !(r.hasText && r.colourPairs.length)).length;
+  const groups = resultGroups(CHECK_IDS);
+  return groups.map(({ id, label }) => {
+    const card = { id, label, word: NOT_RUN, status: null, note: SWITCHED_OFF, depends: false };
+    if (!resultGroups(on).some((g) => g.id === id)) return card;
+    if (!pairs.length) return { ...card, word: NO_TEXT, note: noTextNote(noText) };
+    const statuses = pairs.map((p) => pairBadges(p, on).find((b) => b.id === id).status);
+    const status   = worstOf(statuses);
+    let note = summaryCount(status, statuses.filter((s) => s === status).length, pairs.length);
+    if (noText) note = `${note}. ${noTextNote(noText)}`;
+    const word = badgeWord({ status, scope: badgeScope(id, on) });
+    const depends = dependsOnSize(pairs, id, on);
+    if (status === 'PASS' && failed) return { ...card, word: INCOMPLETE, status: 'WARN', note, depends };
+    return { ...card, word, status, note, depends };
+  });
 }

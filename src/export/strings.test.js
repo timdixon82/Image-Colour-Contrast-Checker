@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { vestibularCheckerUrl, sizeLine, SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES,
-  pairButtonName, sizeControlLabel, checkerLinkName, webaimCheckerUrl,
-  notImages, chosenCount, fileRemoved, removeSuffix, densityLine, DENSITY_HELP } from './strings.js';
+import { vestibularCheckerUrl, sizeLine, REPORT_SIZE_NOTE, sizeFlippedNote, SIZE_CHOICES,
+  checkerLinkName, webaimCheckerUrl,
+  notImages, chosenCount, fileRemoved, removeSuffix, densityLine, DENSITY_HELP, RESULTS_SIZE_NOTE } from './strings.js';
 import { pairChecks } from './checks.js';
 
 describe('vestibularCheckerUrl', () => {
@@ -30,17 +30,9 @@ describe('text size wording', () => {
   });
   it('choices are in pixels and the note keeps the warnings', () => {
     expect(SIZE_CHOICES.map((c) => c.label)).toEqual(['Large: 24 px or more', 'Small: under 24 px']);
-    expect(SIZE_NOTE).toMatch(/may be wrong/);
-    expect(SIZE_NOTE).toMatch(/Set large only if all of them are large/);
-    expect(SIZE_NOTE).toMatch(/18\.66 px or more if bold/);
-  });
-  it('rows with the same colours never share a control or button name', () => {
-    const pair = (detectedLarge, sizeChoice) => ({ fgHex: '#898989', bgHex: '#FBFBFB', detectedLarge, sizeChoice });
-    const [a, b] = [pair(false, 'large'), pair(true, 'detected')];
-    expect(pairButtonName(pair(false, 'detected'))).toBe('Text #898989 Background #FBFBFB, small text');
-    expect(pairButtonName(a, true)).not.toBe(pairButtonName(b, true));
-    expect(sizeControlLabel(a, true)).not.toBe(sizeControlLabel(b, true));
-    expect(sizeControlLabel(a)).toBe('Text size for #898989 on #FBFBFB');
+    expect(REPORT_SIZE_NOTE).toMatch(/may be wrong/);
+    expect(REPORT_SIZE_NOTE).toMatch(/18\.66 px or more if bold/);
+    expect(RESULTS_SIZE_NOTE).toMatch(/estimates.*only if all the text.*18\.66 px/);
   });
   it('checker links start with the visible name and say which colours', () => {
     const p = { fgHex: '#898989', bgHex: '#FBFBFB' };
@@ -72,7 +64,7 @@ describe('step flow wording', () => {
     expect(removeSuffix('a.png', 2)).toBe(' a.png, number 2');
   });
   it('tells the reader to check the image scale for print images', () => {
-    expect(DENSITY_HELP).toContain('For print images');
+    expect(DENSITY_HELP).toContain('For posters and A4 pages');
     expect(densityLine(2)).toBe('Image scale used: 2x');
   });
 });

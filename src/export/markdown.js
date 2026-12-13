@@ -55,10 +55,12 @@ function resultLine(report) {
 const checkerLink = (tool, href, p) =>
   `<a href="${href.replace(/&/g, '&amp;')}" aria-label="${checkerLinkName(tool, p, false)}">${tool}</a>`;
 
-/** A colour swatch for one hex value; decorative, the value is beside it. */
-const chip = (hex) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><rect x="0.5" y="0.5" width="13" height="13" fill="${hex}" stroke="#46505E"/></svg>`;
-  return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" width="14" height="14">`;
+/** Text colour above background as one picture; decorative, the values are beside it. */
+const swatch = (fg, bg) => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="36">'
+    + `<rect width="14" height="18" fill="${fg}"/><rect y="18" width="14" height="18" fill="${bg}"/>`
+    + '<rect x="0.5" y="0.5" width="13" height="35" fill="none" stroke="#46505E"/></svg>';
+  return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" width="14" height="36" align="left">`;
 };
 
 /** One colour pair: its heading, its row from the screen's table, then all the detail. */
@@ -69,7 +71,7 @@ function pairSection(report, p, asset) {
 
   const lines = [`##### ${pairHeading(p, twin)}`, ''];
   lines.push(...table(PAIR_COLUMNS, [[
-    `${chip(p.fgHex)} ${textColourLabel(p.fgHex)}<br>${chip(p.bgHex)} ${backgroundLabel(p.bgHex)}`,
+    `${swatch(p.fgHex, p.bgHex)}${textColourLabel(p.fgHex)}<br>${backgroundLabel(p.bgHex)}`,
     [words, textItems(p.bboxes.length), sizeLine(p)].filter(Boolean).join('<br>'),
     ...resultCells(report, p).map(mdCell)
   ]]), '');

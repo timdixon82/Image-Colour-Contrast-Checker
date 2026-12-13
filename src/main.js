@@ -13,8 +13,7 @@ import {
   renderResultsHeader,
   renderSummary,
   renderImageCard,
-  renderThresholdsFooter,
-  summaryItemFromEntry
+  renderThresholdsFooter
 } from './ui/report-view.js';
 import { batchEnd, showStep, renderChosen } from './ui/batch-end.js';
 import { renderSettings }             from './ui/settings.js';
@@ -25,9 +24,9 @@ import { guessScreenshotScale, statedScale }       from './core/screenshot-scale
 import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
   DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
-  STEPS_BUSY, APP_NAME
+  STEPS_BUSY, APP_NAME, stepTitle, RESULTS_SIZE_NOTE
 }                                     from './export/strings.js';
-import { wcagLine, advancedLine, overallLine, reportScope, dependsOnSize } from './export/checks.js';
+import { wcagLine, advancedLine, overallLine, reportChecks, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
 
@@ -91,6 +90,9 @@ const state = {
 // ── Checks to run, and what they mean ────────────────────────────────────────
 const checkOptions = initCheckOptions(document.getElementById('checks'), () => settingsChanged());
 document.getElementById('density-help-settings').textContent = DENSITY_HELP;
+const setAllEl = document.getElementById('set-all');
+const sizeNoteEl = document.getElementById('size-note');
+sizeNoteEl.textContent = RESULTS_SIZE_NOTE;
 
 // The thresholds are part of "What the checks mean", so they are always there.
 renderThresholdsFooter(document.getElementById('thresholds'));
@@ -183,7 +185,7 @@ function drawList() {
   if (state.step === 1) renderChosen(batchEls, allEntries(), removeFile);
   if (state.step === 2) {
     processing.hidden = true;
-    renderSettings(densityListEl, allEntries(), 'density-help-settings',
+    renderSettings(densityListEl, setAllEl, allEntries(), 'density-help-settings',
       (scale) => settingsChanged(densitySetAll(scale)), removeFile, () => settingsChanged());
   }
 }
@@ -197,7 +199,7 @@ function show(step) {
   redrawSteps();
   showStep(batchEls, step);
   const heading = [batchEls.startHeading, batchEls.settingsHeading, batchEls.resultsHeading][step - 1];
-  document.title = `${heading.textContent}. ${APP_NAME}`;
+  document.title = `${stepTitle(step, heading.textContent)}. ${APP_NAME}`;
 }
 
 /** A step button or Continue: open the step, or say why it cannot be. */
@@ -247,6 +249,7 @@ function removeFile(entry) {
 function setBusy(busy) {
   state.busy          = busy;
   densityListEl.inert = busy;
+  setAllEl.inert      = busy;
   document.getElementById('checks').inert = busy;
   checkBtn.setAttribute('aria-disabled', String(busy));
   redrawSteps();
@@ -298,6 +301,8 @@ async function checkImages() {
   }
 
   setBusy(false);
+  // Again now every image has an outcome: a failure after the last pass must show.
+  refreshSummary();
   const end = batchEnd(batchEls, entries);
   if (!end) return;
   if (end.show) {
@@ -390,16 +395,11 @@ function canvasToBlob(canvas) {
 }
 
 function refreshSummary() {
-  const items = [];
-  for (const id of state.queue) {
-    const e = state.entries.get(id);
-    if (!e || !e.report) continue;
-    items.push(summaryItemFromEntry(e, e.sourceCanvas));
-  }
-  renderSummary(summaryEl, items);
-  // The scope statement names exactly the checks that were run, for one or many images.
-  const scope = reportScope(state.queue.map((id) => state.entries.get(id)).filter((e) => e?.report));
-  renderResultsHeader(headerEl, state.batchTimestamp, scope);
+  const reports = allEntries().filter((e) => e.report).map((e) => e.report);
+  renderSummary(summaryEl, reports, failedForExport().length);
+  // The scope statement names exactly the checks that were run.
+  renderResultsHeader(headerEl, reportChecks(reports[0]));
+  sizeNoteEl.hidden = !reports.some((r) => r.hasText && r.colourPairs.length);
 }
 
 function entriesForExport() {
@@ -459,14 +459,6 @@ document.querySelector('.skip-link').addEventListener('click', (e) => {
 function stamp() {
   return new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
 }
-
-// Inside a sideways-scrolling table, keyboard focus can sit half out of view at
-// narrow widths: bring the whole control into view (WCAG 2.4.11 and 2.4.12).
-results.addEventListener('focusin', ({ target }) => {
-  if (target.matches(':focus-visible') && target.closest('.table-scroll')) {
-    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
-});
 
 // ── Footer ────────────────────────────────────────────────────────────────────
 const footerEl  = document.getElementById('app-footer');

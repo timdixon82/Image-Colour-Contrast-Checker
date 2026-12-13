@@ -8,21 +8,11 @@
 import { makeThumb } from '../render/canvas.js';
 import { isFromFile } from '../core/screenshot-scale.js';
 import {
-  DENSITY_LABEL, DENSITY_OPTIONS, densitySource, DENSITY_SET_ALL_LABEL,
-  DENSITY_SET_ALL_PROMPT, densityLabelSuffix, failedItem, REMOVE_LABEL, removeSuffix,
-  densityFromFile, DENSITY_CHANGE_LABEL, densityChangeSuffix
+  DENSITY_LABEL, DENSITY_OPTIONS, DENSITY_SET_ALL_LABEL, DENSITY_SET_ALL_PROMPT,
+  densityLabelSuffix, failedImage, previewAlt, REMOVE_LABEL, removeSuffix, densityNow, SCALE_FROM_FILE,
+  SCALE_GUESSED, SCALE_SET, DENSITY_CHANGE_LABEL, densityChangeSuffix
 } from '../export/strings.js';
-
-/** A native select with its visible label. */
-function labelledSelect(id, text) {
-  const label = document.createElement('label');
-  label.htmlFor     = id;
-  label.textContent = text;
-  const select = document.createElement('select');
-  select.id        = id;
-  select.className = 'theme-select scale-select';
-  return { label, select };
-}
+import { iconButton } from './icons.js';
 
 function hidden(text) {
   const span = document.createElement('span');
@@ -31,77 +21,77 @@ function hidden(text) {
   return span;
 }
 
+function scaleSelect() {
+  const select = document.createElement('select');
+  select.className = 'theme-select scale-select';
+  return select;
+}
+
+/** Where the scale now set came from. A stated 1 stays a guess: it also means "nothing said". */
+export const scaleSource = (entry) => {
+  if (entry.scaleSet) return SCALE_SET;
+  return isFromFile(entry) ? SCALE_FROM_FILE : SCALE_GUESSED;
+};
+
 /**
- * The control for one image's scale. A scale read from the file is shown as
- * text, with a button that swaps in the dropdown. The file name is spoken but
- * not shown: it is already on screen above.
+ * The control for one image's scale: the scale and where it came from, with a
+ * button that swaps in the dropdown. The file name is spoken but not shown: it
+ * is already on screen beside it.
  */
 export function densityControl(entry, helpId, onChange) {
   const wrap = document.createElement('div');
   wrap.className = 'scale-control';
 
-  const { label, select } = labelledSelect(`${helpId}-${entry.id}`, DENSITY_LABEL);
-  label.append(hidden(densityLabelSuffix(entry.filename)));
-
-  const source = document.createElement('p');
-  source.id        = `${select.id}-source`;
-  source.className = 'scale-source';
-  // A stated 1 is also what "the file says nothing" gives, so it stays a guess.
-  source.textContent = densitySource(entry.guessedScale,
-    entry.guessedScale > 1 && entry.statedScale === entry.guessedScale);
-  select.setAttribute('aria-describedby', `${source.id} ${helpId}`);
-  for (const o of DENSITY_OPTIONS) select.add(new Option(o.label, String(o.value)));
-  select.value = String(entry.screenshotScale);
-  select.addEventListener('change', () => onChange(Number(select.value)));
-
-  if (!isFromFile(entry)) {
-    wrap.append(label, select, source);
-    return wrap;
-  }
-
-  const read = document.createElement('div');
-  read.className = 'scale-read';
-  const text = document.createElement('p');
-  text.append(DENSITY_LABEL, hidden(densityLabelSuffix(entry.filename)), `: ${densityFromFile(entry.screenshotScale)}`);
+  const text = document.createElement('span');
+  text.append(DENSITY_LABEL, hidden(densityLabelSuffix(entry.filename)),
+    `: ${densityNow(entry.screenshotScale, scaleSource(entry))}`);
   const change = document.createElement('button');
   change.type        = 'button';
-  change.className   = 'button scale-change';
+  change.className   = 'link-button scale-change';
   change.textContent = DENSITY_CHANGE_LABEL;
   change.append(hidden(densityChangeSuffix(entry.filename)));
   change.addEventListener('click', () => {
-    wrap.replaceChildren(label, select, source);
+    const select = scaleSelect();
+    select.id = `scale-${entry.id}`;
+    const label = document.createElement('label');
+    label.htmlFor = select.id;
+    label.append(DENSITY_LABEL, hidden(densityLabelSuffix(entry.filename)));
+    if (helpId) select.setAttribute('aria-describedby', helpId);
+    for (const o of DENSITY_OPTIONS) select.add(new Option(o.label, String(o.value)));
+    select.value = String(entry.screenshotScale);
+    // The select stays after a choice, so arrowing through it never moves focus.
+    select.addEventListener('change', () => {
+      entry.scaleSet = true;
+      onChange(Number(select.value));
+    });
+    wrap.replaceChildren(label, select);
     select.focus();
   });
-  read.append(text, change);
-  wrap.append(read);
+  wrap.append(text, change);
   return wrap;
 }
 
 /** The button that takes one chosen file out before it is checked. */
 export function removeButton(entry, entries, onRemove) {
-  const button = document.createElement('button');
-  button.type        = 'button';
-  button.className   = 'button remove-file';
-  button.textContent = REMOVE_LABEL;
-  const name = document.createElement('span');
-  name.className   = 'sr-only';
   const twin = entries.filter((e) => e.filename === entry.filename).length > 1;
-  name.textContent = removeSuffix(entry.filename, twin ? entries.indexOf(entry) + 1 : 0);
-  button.append(name);
+  const button = iconButton('cross',
+    `${REMOVE_LABEL}${removeSuffix(entry.filename, twin ? entries.indexOf(entry) + 1 : 0)}`, 'remove-file');
   button.addEventListener('click', () => onRemove(entry));
   return button;
 }
 
 /**
  * @param {HTMLElement} listEl
+ * @param {HTMLElement} setAllEl  holds "Set all to", beside the step's heading
  * @param {Object[]} entries  each with `sourceCanvas`, or `error` when unreadable
  * @param {string} helpId
  * @param {(scale: number) => void} onSetAll  called after "Set all to" is applied
  * @param {(entry: Object) => void} onRemove
  * @param {() => void} onDensity  called after one image's density changes
  */
-export function renderSettings(listEl, entries, helpId, onSetAll, onRemove, onDensity) {
+export function renderSettings(listEl, setAllEl, entries, helpId, onSetAll, onRemove, onDensity) {
   listEl.replaceChildren();
+  setAllEl.replaceChildren();
   const readable = entries.filter((e) => e.sourceCanvas);
   const controls = new Map();
   let setAll;
@@ -118,41 +108,43 @@ export function renderSettings(listEl, entries, helpId, onSetAll, onRemove, onDe
   };
 
   if (readable.length > 1) {
-    const wrap = document.createElement('div');
-    wrap.className = 'scale-control';
-    const { label, select } = labelledSelect('density-all', DENSITY_SET_ALL_LABEL);
-    setAll = select;
-    select.setAttribute('aria-describedby', helpId);
-    select.add(new Option(DENSITY_SET_ALL_PROMPT, ''));
-    for (const o of DENSITY_OPTIONS) select.add(new Option(o.label, String(o.value)));
-    select.addEventListener('change', () => {
-      const scale = Number(select.value);
+    const label = document.createElement('label');
+    label.htmlFor     = 'density-all';
+    label.textContent = DENSITY_SET_ALL_LABEL;
+    setAll = scaleSelect();
+    setAll.id = 'density-all';
+    setAll.setAttribute('aria-describedby', helpId);
+    setAll.add(new Option(DENSITY_SET_ALL_PROMPT, ''));
+    for (const o of DENSITY_OPTIONS) setAll.add(new Option(`${o.value}x`, String(o.value)));
+    setAll.addEventListener('change', () => {
+      const scale = Number(setAll.value);
       if (!scale) return;
       for (const e of readable) {
         e.screenshotScale = scale;
-        control(e); // redrawn: a changed scale is no longer the file's
+        e.scaleSet = true;
+        control(e); // redrawn: it now says "set by you"
       }
       onSetAll(scale);
     });
-    wrap.append(label, select);
-    listEl.append(wrap);
+    setAllEl.append(label, setAll);
   }
 
   for (const entry of entries) {
     const item = document.createElement('div');
-    item.className = 'density-item';
+    item.className = 'card image-item';
     if (!entry.sourceCanvas) {
-      item.classList.add('density-item-failed');
-      item.textContent = failedItem(entry.filename, entry.error);
+      const error = document.createElement('p');
+      error.className   = 'image-item-failed';
+      error.textContent = failedImage(entry.filename, entry.error);
+      item.append(error);
     } else {
-      // Decorative: the file name beside it says which image this is. Drawn at
-      // twice the largest size shown, to stay sharp on a high density screen.
-      const thumb = makeThumb(entry.sourceCanvas, 480).canvas;
-      thumb.setAttribute('aria-hidden', 'true');
-      thumb.className = 'density-thumb';
+      // Drawn at more than the size shown, to stay sharp on a high density screen.
+      const thumb = document.createElement('img');
+      thumb.className = 'thumb';
+      thumb.src = makeThumb(entry.sourceCanvas, 480).dataUrl;
+      thumb.alt = previewAlt(entry.filename);
       const body = document.createElement('div');
-      const name = document.createElement('p');
-      name.className   = 'density-name';
+      const name = document.createElement('h4');
       name.textContent = entry.filename;
       body.append(name, control(entry));
       item.append(thumb, body);

@@ -53,7 +53,8 @@ describe('announcing the state of the results', () => {
 
 function button() {
   const attrs = {};
-  const note = { textContent: '' };
+  const hidden = new Set();
+  const note = { textContent: '', hidden, classList: { toggle: (c, on) => (on ? hidden.add(c) : hidden.delete(c)) } };
   const comma = { textContent: '' };
   return {
     attrs, note, comma,
@@ -70,11 +71,14 @@ describe('step buttons', () => {
     expect(buttons.map((b) => b.attrs)).toEqual([{}, { 'aria-current': 'step' }, { 'aria-disabled': 'true' }]);
     expect(buttons.map((b) => b.note.textContent)).toEqual(['', '', ' out of date']);
     expect(buttons.map((b) => b.comma.textContent)).toEqual(['', '', ',']);
+    // "out of date" is shown; "not ready" is only spoken.
+    expect(buttons[2].note.hidden.has('sr-only')).toBe(false);
   });
   it('says "not ready" before there is anything', () => {
     const buttons = [button(), button(), button()];
     drawSteps(buttons, 1, view([], undefined, ''), false);
     expect(buttons.map((b) => b.note.textContent)).toEqual(['', ' not ready', ' not ready']);
+    expect(buttons[2].note.hidden.has('sr-only')).toBe(true);
   });
   it('locks every step while images are worked on', () => {
     const buttons = [button(), button(), button()];

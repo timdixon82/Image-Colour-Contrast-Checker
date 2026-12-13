@@ -106,8 +106,8 @@ describe('small text on --neutral-bg never uses --accent', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the check-group label uses --accent-small on --neutral-bg', () => {
-    expect(css).toMatch(/\.check-group-row th\s*\{[^}]*color:\s*var\(--accent-small\)/);
+  it('the checker links on the detail panel use --accent-small', () => {
+    expect(css).toMatch(/\.checker-links a\s*\{[^}]*color:\s*var\(--accent-small\)/);
   });
 });
 
@@ -128,7 +128,11 @@ describe('dropzone keeps the global focus ring (WCAG 2.4.13)', () => {
 });
 
 describe('one button height (--button-height)', () => {
-  it.each(['.button', '.row-toggle', '.glossary-item > summary', '.cb-sim-details > summary'])('%s uses it', (selector) => {
+  it('is 44 pixels', () => {
+    expect(css).toMatch(/--button-height: 2\.75rem;/);
+  });
+
+  it.each(['.button', '.glossary-item > summary'])('%s uses it', (selector) => {
     const rule = css.slice(css.indexOf(`\n${selector} {`));
     expect(rule.slice(0, rule.indexOf('}'))).toMatch(/min-height:\s*var\(--button-height\)/);
   });

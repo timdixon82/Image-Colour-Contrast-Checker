@@ -65,11 +65,13 @@ describe('reports match the screen', () => {
     expect(md).not.toMatch(/\[REVIEW\]|<details/);
   });
 
-  it('Markdown: each hex value sits beside its own swatch', () => {
+  it('Markdown: one picture of both colours, text above background, beside their values', () => {
     const md = buildMarkdown([e], 'now');
-    for (const [label, hex] of [['Text', '888888'], ['Background', 'FFFFFF']]) {
-      expect(md).toMatch(new RegExp(`<img src="data:image/svg\\+xml,[^"]*fill%3D%22%23${hex}[^"]*" alt="" width="14" height="14"> ${label} #${hex}`));
-    }
+    const picture = md.match(/<img src="data:image\/svg\+xml,([^"]*)" alt="" width="14" height="36" align="left">Text #888888<br>Background #FFFFFF/);
+    const svg = decodeURIComponent(picture[1]);
+    expect(svg.indexOf('fill="#888888"')).toBeLessThan(svg.indexOf('fill="#FFFFFF"'));
+    // One outline round the pair, none between the colours.
+    expect(svg.match(/stroke=/g)).toHaveLength(1);
   });
 
   it('Markdown: untrusted file names and image words cannot add HTML or table cells', () => {

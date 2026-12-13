@@ -134,6 +134,24 @@ export function makeThumb(sourceCanvas, size = 40) {
 }
 
 /**
+ * The two colours of a pair as one picture, text above background, touching.
+ * A picture keeps its colours when a browser or extension restyles the page.
+ *
+ * @param {string} fgHex
+ * @param {string} bgHex
+ * @returns {{ canvas: HTMLCanvasElement, dataUrl: string }}
+ */
+export function makeSwatch(fgHex, bgHex) {
+  const canvas = newCanvas(56, 88);
+  const ctx    = canvas.getContext('2d');
+  ctx.fillStyle = fgHex;
+  ctx.fillRect(0, 0, 56, 44);
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 44, 56, 44);
+  return { canvas, dataUrl: canvas.toDataURL('image/png') };
+}
+
+/**
  * Encode the full source canvas as a PNG data URL.
  * Used by the Markdown exporter to embed the original image.
  *

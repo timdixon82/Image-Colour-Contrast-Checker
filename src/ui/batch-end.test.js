@@ -42,7 +42,7 @@ let els;
 const visible = () => ['landing', 'settings', 'results'].filter((k) => !els[k].hidden);
 beforeEach(() => {
   active = null;
-  vi.stubGlobal('document', { createElement: () => el() });
+  vi.stubGlobal('document', { createElement: () => el(), createElementNS: () => el() });
   const results = el();
   const landing = el(), settings = el();
   els = {
@@ -105,7 +105,7 @@ describe('steps', () => {
     expect(els.chosen.hidden).toBe(false);
     expect(els.chosenCount.textContent).toBe('3 images chosen');
     const buttons = els.chosenList.children.map((li) => li.children[1]);
-    expect(buttons.map((b) => b.textContent + b.children[0].textContent))
+    expect(buttons.map((b) => b.children[1].textContent))
       .toEqual(['Remove a.png, number 1', 'Remove b.png', 'Remove a.png, number 3']);
     buttons[1].onclick();
     expect(removed).toEqual(['b.png']);

@@ -53,7 +53,10 @@ export function drawSteps(buttons, current, view, busy) {
     const note  = open ? '' : (stale ? STEP_OUT_OF_DATE : STEP_NOT_READY);
     // The comma is spoken only: shown, it sits alone at the start of the note's line.
     button.querySelector('.step-comma').textContent = note && ',';
-    button.querySelector('.step-note').textContent  = note && ` ${note}`;
+    const noteEl = button.querySelector('.step-note');
+    noteEl.textContent = note && ` ${note}`;
+    // "Out of date" is shown; "not ready" is spoken, and seen as the dashed edge.
+    noteEl.classList.toggle('sr-only', note !== STEP_OUT_OF_DATE);
     if (step === current) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
     if (open && !busy) button.removeAttribute('aria-disabled');

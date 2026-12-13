@@ -1,14 +1,83 @@
 /**
- * The About button sits under the check name in the first column, so focusing it
- * never scrolls the check table sideways.
+ * The results screen: verdict cards that never claim too much, and the detail
+ * cards and override wording of a colour pair.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { checkRows } from './report-view.js';
+import { analyseImage, setPairSize, CHECK_IDS } from '../core/analyse.js';
+import { summaryCards, pairBadges, checkLine, pairChecks, reliesOnChoice } from '../export/checks.js';
+import { screenScope, screenSizeStatus } from '../export/strings.js';
+import { detailContent } from './report-view.js';
+import { scaleSource } from './settings.js';
 
-/** Just enough of an element to see what goes in which cell. */
+// Grey bars on white. 0: passes AA and AAA; 114: fails AAA only; 136: fails AA.
+function report(grey, checks) {
+  const width = 120, height = 60;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  for (const left of [20, 40, 60]) {
+    for (let y = 20; y < 34; y++) for (let x = left; x < left + 8; x++) data.set([grey, grey, grey], (y * width + x) * 4);
+  }
+  return analyseImage({ width, height, data }, [{ text: 'III', score: 1, bbox: { x: 16, y: 18, w: 56, h: 18 } }], 1, checks);
+}
+const card = (cards, id) => cards.find((c) => c.id === id);
+
+describe('verdict cards', () => {
+  it('count the pairs that share the worst result', () => {
+    const cards = summaryCards([report(0), report(136)], 0);
+    expect(card(cards, 'wcag-aa')).toMatchObject({ word: 'Fail', note: '1 of 2 colour pairs fails' });
+  });
+  it('read "Incomplete", not "Pass", while an image was not checked', () => {
+    expect(card(summaryCards([report(0)], 0), 'wcag-aa').word).toBe('Pass');
+    expect(card(summaryCards([report(0)], 1), 'wcag-aa')).toMatchObject({ word: 'Incomplete', status: 'WARN' });
+    expect(card(summaryCards([report(136)], 1), 'wcag-aa').word).toBe('Fail');
+  });
+  it('name the checks behind a Pass on a reduced run, and say what was off', () => {
+    const cards = summaryCards([report(0, ['wcag-aa'])], 0);
+    expect(card(cards, 'wcag-aa').word).toBe('Pass: WCAG AA only');
+    expect(card(cards, 'wcag-aaa')).toMatchObject({ word: 'Not run', note: 'Switched off' });
+  });
+  it('never turn "no text" into a pass', () => {
+    const none = analyseImage({ width: 4, height: 4, data: new Uint8ClampedArray(64).fill(255) }, [], 1);
+    expect(card(summaryCards([none], 0), 'wcag-aa')).toMatchObject({ word: 'No text detected', status: null });
+    expect(card(summaryCards([none, report(0)], 0), 'wcag-aa').note).toContain('1 image has no text to check.');
+  });
+  it('say "Harsh" when that is the only shortfall', () => {
+    const r = report(0, ['cognitive']);
+    r.colourPairs[0].cognitive = { status: 'HARSH', message: 'Very strong contrast' };
+    expect(pairBadges(r.colourPairs[0], r.checks)[0].status).toBe('HARSH');
+    expect(card(summaryCards([r], 0), 'advanced')).toMatchObject({ word: 'Harsh', note: '1 of 1 colour pair is harsh' });
+  });
+});
+
+describe('scope statement on screen', () => {
+  it('names only the checks that ran', () => {
+    expect(screenScope(CHECK_IDS)).toMatch(/^All six checks run\./);
+    expect(screenScope(['wcag-aa', 'cvd'])).toMatch(/^Only these checks run: WCAG AA, Colour vision\. .*check by hand/);
+  });
+});
+
+describe('a text size set by hand', () => {
+  it('is marked on the row and in the detail line', () => {
+    const r = report(136);
+    const [p] = r.colourPairs;
+    setPairSize(r, p, 'large');
+    expect(screenSizeStatus(p, reliesOnChoice(p, r.checks))).toBe('Manual override. A pass here relies on it.');
+    expect(screenSizeStatus(p, false)).toBe('Manual override (detected: under 24 px)');
+    expect(checkLine(pairChecks(p, ['wcag-aa'])[0])).toContain('depends on the text size you set');
+  });
+});
+
+describe('image scale source', () => {
+  it('says read from the file, best guess or set by you', () => {
+    expect(scaleSource({ statedScale: 2, guessedScale: 2, screenshotScale: 2 })).toBe('read from the file');
+    expect(scaleSource({ statedScale: 1, guessedScale: 1, screenshotScale: 1 })).toBe('best guess');
+    expect(scaleSource({ statedScale: 2, guessedScale: 2, screenshotScale: 2, scaleSet: true })).toBe('set by you');
+  });
+});
+
+/** Just enough of an element to see what a detail card holds. */
 function el(tag) {
   const node = {
-    tag, hidden: false, textContent: '', children: [], attrs: {},
+    tag, hidden: false, textContent: '', className: '', children: [], attrs: {},
     append(...kids) { node.children.push(...kids); },
     setAttribute(name, value) { node.attrs[name] = value; },
     addEventListener(type, fn) { node[`on${type}`] = fn; }
@@ -16,24 +85,21 @@ function el(tag) {
   return node;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+describe('detail cards', () => {
+  afterEach(() => vi.unstubAllGlobals());
 
-describe('check table row', () => {
-  it('holds the About button under the check name, and opens a full-width row', () => {
-    vi.stubGlobal('document', { createElement: el, getElementById: () => null });
-    const check = { id: 'apca', label: 'APCA', value: 'Lc 90', status: 'pass', detail: 'Fine' };
-    const [tr, row] = checkRows(check, 'about-1', 4, []);
-
-    expect(tr.children).toHaveLength(4);
-    const [nameCell] = tr.children;
-    const [name, about] = nameCell.children;
-    expect(name.textContent).toBe('APCA');
-    expect(nameCell.attrs['aria-labelledby']).toBe(name.id);
-    expect(about.tag).toBe('button');
-    expect(about.attrs['aria-controls']).toBe(row.id);
-    expect(row.children[0].colSpan).toBe(4);
-    expect(row.hidden).toBe(true);
-    about.onclick();
-    expect(row.hidden).toBe(false);
+  it('show one card per run check, with an "i" button that opens its explanation', () => {
+    vi.stubGlobal('document', { createElement: el, createElementNS: (_, tag) => el(tag) });
+    const [p] = report(136).colourPairs;
+    const [cards] = detailContent(p, ['wcag-aa', 'apca'], 'x');
+    expect(cards.children).toHaveLength(2);
+    const [top, , tip] = cards.children[0].children;
+    const info = top.children[2];
+    expect(info.children[1].textContent).toBe('About WCAG AA');
+    expect(info.attrs['aria-controls']).toBe(tip.id);
+    expect(tip.hidden).toBe(true);
+    info.onclick();
+    expect(tip.hidden).toBe(false);
+    expect(info.attrs['aria-expanded']).toBe('true');
   });
 });

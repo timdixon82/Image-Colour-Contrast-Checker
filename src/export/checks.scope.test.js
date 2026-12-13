@@ -161,7 +161,7 @@ describe('exports', () => {
     expect(md).toContain('**This report checks the image for WCAG AA and APCA only.**');
     expect(md).toContain('WCAG AA');
     expect(md).not.toMatch(/WCAG AAA:|\[WCAG AAA\]/);
-    expect(md).not.toMatch(/\| \[Vestibular\]|\| \[Cognitive\]|\| \[CVD contrast\]/);
+    expect(md).not.toMatch(/\| \[Vestibular\]|\| \[Cognitive\]|\| \[Colour vision\]/);
     expect(md).toContain('| Not run |'); // the WCAG AAA column, as on screen
   });
   it('markdown with everything on has the full scope', () => {

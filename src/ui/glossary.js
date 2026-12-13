@@ -1,18 +1,9 @@
 /**
- * "What the checks mean": the section under the step buttons, opened in place,
- * and the copies of its entries shown beside each check in the results. The
- * text lives once, in index.html.
+ * "What checks can be performed?": the section under the step buttons, opened
+ * in place. The text lives in index.html.
  *
  * @module ui/glossary
  */
-
-/** A copy of one check's explanation, without the entry's own heading. */
-export function explanation(checkId) {
-  const entry = document.getElementById(`check-info-${checkId}`);
-  return [...(entry?.children ?? [])]
-    .filter((child) => child.tagName !== 'SUMMARY')
-    .map((child) => child.cloneNode(true));
-}
 
 /**
  * The button opens and closes the section and keeps focus. A link ending
