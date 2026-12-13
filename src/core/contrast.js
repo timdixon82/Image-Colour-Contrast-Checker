@@ -668,11 +668,12 @@ function darkTextOnly(imageData, x, y, w, h, colour, bg) {
  * the columns of every piece that is not held by dark ink: too few dark pixels
  * (NEAR_INK), dark in too few rows (DARK_ROWS) or too much ink further than
  * `reach` pixels from a dark one (`touching`). A run of dark wider than the box
- * is tall marks every column.
+ * is tall marks every column. With `edges`, the edges of neighbouring shapes
+ * are not counted as ink (see dropEdgeShapes).
  *
  * @returns {{ x1: number, pale: Uint8Array }}  one flag per column from x1
  */
-function inkPieces(imageData, x, y, w, h, { isInk, isDark, reach, touching }) {
+function inkPieces(imageData, x, y, w, h, { isInk, isDark, reach, touching, edges = false }) {
   const { data, width, height } = imageData;
   const x1 = Math.max(0, x - 2), x2 = Math.min(width, x + w + 2);
   const y1 = Math.max(0, y - 2), y2 = Math.min(height, y + h + 2);
@@ -699,6 +700,7 @@ function inkPieces(imageData, x, y, w, h, { isInk, isDark, reach, touching }) {
     }
     return false;
   };
+  if (edges) dropEdgeShapes(ink, wide, byDark);
   const columns = Array.from({ length: wide }, () => ({ ink: 0, dark: 0, touching: 0, rows: [], darkRows: [] }));
   for (let i = 0; i < dark.length; i++) {
     const column = columns[i % wide], row = Math.floor(i / wide);
@@ -721,6 +723,39 @@ function inkPieces(imageData, x, y, w, h, { isInk, isDark, reach, touching }) {
   return { x1, pale };
 }
 
+// The share of the box height, at its top and bottom, that a neighbouring shape
+// may reach into.
+const EDGE_DEPTH = 0.3;
+
+/**
+ * Take out of `ink` the parts that come in over the top or bottom of a box, stay
+ * in that margin and lie away from all dark: the rounded corner or border of a
+ * card next to the label. No letter of the line sits wholly there.
+ */
+function dropEdgeShapes(ink, wide, byDark) {
+  const tall = ink.length / wide, deep = Math.round(tall * EDGE_DEPTH);
+  for (const edge of [0, tall - 1]) {
+    const seen = new Uint8Array(ink.length);
+    for (let start = edge * wide; start < (edge + 1) * wide; start++) {
+      if (!ink[start] || seen[start] || byDark(start)) continue;
+      const part = [start];
+      seen[start] = 1;
+      let inMargin = true;
+      for (let k = 0; k < part.length; k++) {
+        const column = part[k] % wide, row = Math.floor(part[k] / wide);
+        inMargin &&= Math.abs(row - edge) < deep;
+        for (let yy = Math.max(0, row - 1); yy <= Math.min(tall - 1, row + 1); yy++) {
+          for (let xx = Math.max(0, column - 1); xx <= Math.min(wide - 1, column + 1); xx++) {
+            const n = yy * wide + xx;
+            if (ink[n] && !seen[n] && !byDark(n)) { seen[n] = 1; part.push(n); }
+          }
+        }
+      }
+      if (inMargin) for (const i of part) ink[i] = 0;
+    }
+  }
+}
+
 // For strokeCore. Thin text that was blurred or saved as JPEG has no solid
 // colour: nearly every pixel is part background, so the mean of the ink reads
 // black text as a mid tone. Its stroke centres are still dark. All of these must
@@ -729,19 +764,32 @@ function inkPieces(imageData, x, y, w, h, { isInk, isDark, reach, touching }) {
 //     (a pale word beside dark text reads far lower);
 //   - a centre reaches CORE_GATE, a quarter past the 4.5:1 small text needs,
 //     after it is moved towards the background by CORE_NOISE times the noise
-//     there (the 30th percentile of the box's distance from it, in grey levels);
+//     there (the CORE_QUIET percentile of the box's distance from it, in grey
+//     levels, low enough to sit on background in a box full of text);
 //   - every letter-sized piece of the box has such centres (see inkPieces), and
-//     CORE_TOUCHING of its ink is within CORE_REACH pixels of one.
+//     CORE_TOUCHING of its ink is within CORE_REACH pixels of one;
+//   - no paler mark lies apart from all of them (see paleMarkApart).
 // Ink starts CORE_INK from the background (RGB distance), past the colour noise
-// round JPEG strokes. Checked on 2310 renderings of known grey and black text,
-// JPEG, resized and with added noise: no failing colour was passed.
+// round JPEG strokes. shortcut: on strongly sharpened or shadowed text a few
+// failing colours still pass (under 1 in 200 renderings); needs glyph
+// segmentation to do better.
 const CORE_ONLY_BELOW = 4.5;
 const CORE_FLOOR = 3;
 const CORE_GATE = 5.6;
 const CORE_NOISE = 1;
+const CORE_QUIET = 0.15;
 const CORE_INK = 80;
 const CORE_REACH = 2;
 const CORE_TOUCHING = 0.75;
+// For paleMarkApart. A mark is any pixel PALE_INK from the background (RGB
+// distance), or three times the noise. It is accounted for by a pixel reaching
+// PALE_SUPPORT within CORE_REACH. Unaccounted marks are a letter when, within
+// PALE_WIDE of the box height across, they fill rows worth PALE_TALL of it: a
+// line or a speck does not.
+const PALE_INK = 30;
+const PALE_SUPPORT = 4.5;
+const PALE_WIDE = 0.15;
+const PALE_TALL = 0.25;
 
 /**
  * The reading of a box from the centres of its strokes, or null when they do not
@@ -764,7 +812,7 @@ function strokeCore(imageData, x, y, w, h, { bgRgb, fgRgb }) {
       away.push(Math.abs(0.3 * (data[o] - bgRgb[0]) + 0.6 * (data[o + 1] - bgRgb[1]) + 0.1 * (data[o + 2] - bgRgb[2])));
     }
   }
-  const noise = CORE_NOISE * away.sort((a, b) => a - b)[Math.floor(away.length * 0.3)];
+  const noise = CORE_NOISE * away.sort((a, b) => a - b)[Math.floor(away.length * CORE_QUIET)];
   const cores = [];
   const { pale } = inkPieces(imageData, x, y, w, h, {
     isInk: (rgb) => rgbDist(rgb, bgRgb) > CORE_INK,
@@ -775,9 +823,10 @@ function strokeCore(imageData, x, y, w, h, { bgRgb, fgRgb }) {
       return core;
     },
     reach: CORE_REACH,
-    touching: CORE_TOUCHING
+    touching: CORE_TOUCHING,
+    edges: true
   });
-  if (!cores.length || pale.includes(1)) return null;
+  if (!cores.length || pale.includes(1) || paleMarkApart(imageData, x, y, w, h, bgRgb, noise)) return null;
   const fg = [0, 1, 2].map((c) => cores.map((rgb) => rgb[c]).sort((a, b) => a - b)[cores.length >> 1]);
   return {
     contrast: wcagContrast(luminanceFloat(...fg), bgLum),
@@ -786,6 +835,41 @@ function strokeCore(imageData, x, y, w, h, { bgRgb, fgRgb }) {
     fgRgb: fg,
     bgRgb
   };
+}
+
+/**
+ * Is there a mark in the box, too pale to be ink for the stroke centres, that no
+ * dark stroke accounts for? That is a very pale letter or word beside the dark
+ * text, which would otherwise be ignored and pass with it.
+ */
+function paleMarkApart(imageData, x, y, w, h, bgRgb, noise) {
+  const { data, width, height } = imageData;
+  const x1 = Math.max(0, x), y1 = Math.max(0, y);
+  const wide = Math.min(width, x + w) - x1, tall = Math.min(height, y + h) - y1;
+  const bgLum = luminanceFloat(...bgRgb);
+  const faint = Math.max(PALE_INK, 3 * noise);
+  const marked = new Uint8Array(wide * tall);
+  const support = new Uint8Array(wide * tall);
+  for (let i = 0; i < marked.length; i++) {
+    const o = ((y1 + Math.floor(i / wide)) * width + x1 + (i % wide)) * 4;
+    const rgb = [data[o], data[o + 1], data[o + 2]];
+    marked[i] = rgbDist(rgb, bgRgb) > faint ? 1 : 0;
+    support[i] = wcagContrast(luminanceFloat(...rgb), bgLum) >= PALE_SUPPORT ? 1 : 0;
+  }
+  const rows = Array.from({ length: wide }, () => []);
+  for (let i = 0; i < marked.length; i++) {
+    if (!marked[i]) continue;
+    const column = i % wide, row = Math.floor(i / wide);
+    let near = false;
+    for (let yy = Math.max(0, row - CORE_REACH); yy <= Math.min(tall - 1, row + CORE_REACH) && !near; yy++) {
+      for (let xx = Math.max(0, column - CORE_REACH); xx <= Math.min(wide - 1, column + CORE_REACH); xx++) {
+        if (support[yy * wide + xx]) { near = true; break; }
+      }
+    }
+    if (!near) rows[column].push(row);
+  }
+  const across = Math.max(2, Math.round(h * PALE_WIDE)), need = Math.max(3, Math.round(h * PALE_TALL));
+  return rows.some((_, start) => new Set(rows.slice(start, start + across).flat()).size >= need);
 }
 
 /** The lowest reading among a box's strips that says something about its colour. */
