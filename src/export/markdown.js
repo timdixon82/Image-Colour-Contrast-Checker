@@ -11,7 +11,7 @@ import {
   checkerLinkName, CHECK_ELSEWHERE, densityLine,
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
   IMAGE_COLUMNS, PAIR_COLUMNS, UNCHECKED_COLUMNS, CHECK_COLUMNS, NO_TEXT, DEPENDS_ON_SIZE,
-  REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt,
+  REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt, wholeLineAlt, wholeAreaAlt,
   SIZE_OPTIONS, effectiveLarge, isOverridden, screenSizeStatus, swatchText, swatchBackground,
   screenScope, passScopeNote, pairHeading, detailsHeading, failedHeading, failedItem,
   uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE
@@ -29,6 +29,9 @@ import { logoDataUrl } from './logo.js';
 const esc = (s) => String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/\|/g, '&#124;').replace(/[\r\n]+/g, ' ');
+
+/** A picture; brackets in its alt text would otherwise end it early. */
+const image = (alt, src) => `![${esc(alt).replace(/[\\[\]]/g, '\\$&')}](${src})`;
 
 /** One Markdown table: a header row, then the rows. The last `centred` columns are centred. */
 const table = (columns, rows, centred = 0) => [
@@ -68,13 +71,13 @@ function imageHead(entry) {
     ? resultCells(report)
     : [{ short: 'Result', text: NO_TEXT, status: null }];
   return table([...IMAGE_COLUMNS, ...cells.map((c) => c.short)], [[
-    previewDataUrl ? `![${esc(previewAlt(filename))}](${previewDataUrl})` : '',
+    previewDataUrl ? image(previewAlt(filename), previewDataUrl) : '',
     [esc(filename), report.hasText ? densityLine(entry.screenshotScale, entry.scaleSource) : ''].filter(Boolean).join('<br>'),
     ...cells.map(mdCell)
   ]], cells.length);
 }
 
-/** The screen's rows, one per colour pair. The pictures of the text are in the PDF. */
+/** The screen's rows, one per colour pair. Each line's picture is under its details heading, at full width. */
 function pairTable(entry) {
   const { report } = entry;
   const on = reportChecks(report);
@@ -91,11 +94,12 @@ function pairTable(entry) {
 }
 
 /** What the screen shows behind a row's details button: the checks and the two links. */
-function pairDetails(report, p) {
+function pairDetails(report, p, line) {
   const on    = reportChecks(report);
   const twin  = report.colourPairs.some((q) => q !== p && q.fgHex === p.fgHex && q.bgHex === p.bgHex);
 
   const lines = [`##### ${detailsHeading(pairHeading(p, twin), p.examples.map(esc).join(', '))}`, ''];
+  if (line) lines.push(image(wholeLineAlt(p.examples.join(', ')), line), '');
   const checks = pairChecks(p, on);
   const rows = [];
   for (const grp of CHECK_GROUPS) {
@@ -122,20 +126,24 @@ function imageSection(entry) {
   if (cbSimAssets.length) {
     lines.push(`#### ${CB_VIEWS_LABEL}`, '');
     for (const a of cbSimAssets) {
-      lines.push(`![${esc(cbSimAlt(filename, a))}](${a.dataUrl})`, '', `${a.label} (${a.note})`, '');
+      lines.push(image(cbSimAlt(filename, a), a.dataUrl), '', `${a.label} (${a.note})`, '');
     }
   }
 
   const missed = report.unchecked ?? [];
   if (missed.length) {
     lines.push(`#### ${uncheckedHeading(missed.length)}`, '', UNCHECKED_NOTE, '');
-    lines.push(...table(UNCHECKED_COLUMNS.slice(1),
-      missed.map((u, i) => [esc(uncheckedItem(u, i)), uncheckedColours(u)])), '');
+    lines.push(...table(UNCHECKED_COLUMNS, missed.map((u, i) => {
+      const area = entry.uncheckedAssets?.[i];
+      return [area ? image(wholeAreaAlt(u), area) : '', esc(uncheckedItem(u, i)), uncheckedColours(u)];
+    })), '');
   }
 
   if (report.hasText && report.colourPairs.length) {
     lines.push(`#### ${PAIRS_HEADING}`, '', ...pairTable(entry), '');
-    for (const p of orderedPairs(entry)) lines.push(...pairDetails(report, p));
+    for (const p of orderedPairs(entry)) {
+      lines.push(...pairDetails(report, p, entry.pairAssets?.find((a) => a.pair === p)?.lineDataUrl));
+    }
   }
   return lines;
 }

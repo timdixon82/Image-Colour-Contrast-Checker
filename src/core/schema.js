@@ -125,6 +125,7 @@
  * @property {ColourPair} pair
  * @property {string}     [cropDataUrl]  PNG data URL of the row's picture of the text
  * @property {boolean}    [cut]          The picture shows only the start of its line
+ * @property {string}     [lineDataUrl]  PNG data URL of the whole line
  */
 
 /**
@@ -146,5 +147,6 @@
  * @property {1|2|3}        screenshotScale  Image pixels per screen pixel used for text size
  * @property {string}       previewDataUrl  PNG data URL of the resized preview
  * @property {PairAsset[]}  pairAssets
+ * @property {string[]}     [uncheckedAssets]  PNG data URL of each unchecked area, in order
  * @property {CbSimAsset[]} cbSimAssets     Colour-blindness simulations of the image
  */

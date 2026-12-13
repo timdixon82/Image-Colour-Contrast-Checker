@@ -23,6 +23,35 @@ describe('Markdown report', () => {
   });
 });
 
+describe('Markdown report pictures of text', () => {
+  const pair = {
+    fgHex: '#888888', bgHex: '#FFFFFF', contrast: 3.54, pass: false, passAaa: false,
+    required: 4.5, requiredAaa: 7, examples: ['[a]'], bboxes: [], overall: 'FAIL',
+    cvd: { deuteranopia: { contrast: 3.5 }, protanopia: { contrast: 3.5 }, tritanopia: { contrast: 3.5 } },
+    apca: { lc: 50, status: 'PASS', message: '' }, vestibular: { maxSat: 0, status: 'SAFE', message: '' },
+    cognitive: { status: 'PASS', message: '' }, cvdRisk: false
+  };
+  const md = buildMarkdown([{
+    filename: 'shot.png', screenshotScale: 1,
+    pairAssets: [{ pair, cropDataUrl: 'data:start', lineDataUrl: 'data:line', cut: true }],
+    uncheckedAssets: ['data:area'],
+    report: {
+      hasText: true, verdict: 'FAIL', flag: true, detail: '', colourPairs: [pair],
+      unchecked: [{ text: '', place: 'top right', bbox: {} }]
+    }
+  }], 'now');
+
+  it('shows the whole line under the pair details heading, with safe alt text', () => {
+    expect(md).toContain('##### Details: [a]. Text #888888 on #FFFFFF, small text\n\n![The whole line: \\[a\\]](data:line)');
+    expect(md).not.toContain('data:start');
+  });
+
+  it('shows each unchecked area in its row', () => {
+    expect(md).toContain('| Picture | Area | Colours |');
+    expect(md).toContain('| ![The whole area near the top right that could not be checked](data:area) | Area 1:');
+  });
+});
+
 describe('Markdown report text size line', () => {
   const pairEntry = (sizeChoice) => ({
     filename: 'shot.png', screenshotScale: 1, pairAssets: [],

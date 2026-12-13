@@ -100,7 +100,7 @@ ReportData      { hasText, colourPairs[], unchecked[], verdict, flag, detail, ch
                   check ids that were run (CHECK_IDS in core/analyse.js); a report
                   without it ran all six.
 
-PairAsset       { pair, cropDataUrl?, cut? }
+PairAsset       { pair, cropDataUrl?, lineDataUrl?, cut? }
                 — canvas assets built during DOM rendering
 
 CbSimAsset      { key, label, note, dataUrl }

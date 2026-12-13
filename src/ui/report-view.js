@@ -225,18 +225,20 @@ function rowCrop(sourceCanvas, box, { id, words, name }) {
     mark.setAttribute('aria-hidden', 'true');
     line.append(mark);
   }
+  // The screen opens this, and the Markdown report embeds it.
+  const lineDataUrl = cut ? makeClip(sourceCanvas, [box], margin, false).dataUrl : dataUrl;
   const [open, whole] = pictureButton({
     shown: line,
     name: showLine(name),
     alt: wholeLineAlt(words),
-    full: () => makeClip(sourceCanvas, [box], margin, false).dataUrl,
+    full: () => lineDataUrl,
     id: `whole-${id}`
   });
   whole.className += ' whole-line';
   const crop = make('div', 'crop');
   crop.append(open);
   if (cut) crop.append(make('span', 'sr-only', CROP_CUT_HIDDEN));
-  return { crop, whole, dataUrl, cut };
+  return { crop, whole, dataUrl, lineDataUrl, cut };
 }
 
 /** One colour pair: crop, words, text size, colours, verdicts and the details button. */
@@ -255,10 +257,10 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   override.id = `override-${id}`;
   wordsBox.append(make('h4', '', words), override);
 
-  const { crop, whole, dataUrl, cut } = rowCrop(sourceCanvas, p.bboxes[0], {
+  const { crop, whole, dataUrl, lineDataUrl, cut } = rowCrop(sourceCanvas, p.bboxes[0], {
     id, words, name: twin ? `${words}, text ${p.fgHex} on ${p.bgHex}` : words
   });
-  entry.pairAssets.push({ pair: p, cropDataUrl: dataUrl, cut });
+  entry.pairAssets.push({ pair: p, cropDataUrl: dataUrl, lineDataUrl, cut });
 
   const sizeBox = make('div', 'pair-size');
   const label   = make('label', '', SIZE_LABEL);
