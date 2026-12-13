@@ -87,6 +87,14 @@ describe('results layout', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
   });
+
+  it('keeps every step at the width of the step bar, with the checks button one third of it', () => {
+    const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+    expect(page).not.toContain('narrow');
+    expect(css).not.toMatch(/\.(narrow|step|check-glossary) \{[^}]*max-width/);
+    expect(css).toContain('.help-bar .button { width: calc(100% / 3);');
+  });
 });
 
 describe('a text size set by hand', () => {
