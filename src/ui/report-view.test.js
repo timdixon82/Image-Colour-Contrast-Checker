@@ -76,7 +76,7 @@ describe('results layout', () => {
     vi.stubGlobal('document', { createElement: el, createElementNS: (_, tag) => el(tag) });
     const entry = { id: 'a', filename: 'a.png', sourceCanvas: {}, report: { hasText: false, colourPairs: [], checks: CHECK_IDS } };
     const card = renderImageCard(el('div'), entry);
-    expect(card.children.map((c) => c.className)).toEqual(['image-head', 'image-views', 'muted crop-note', 'plain pair-list']);
+    expect(card.children.map((c) => c.className)).toEqual(['image-head', 'image-views', 'plain pair-list']);
     // A native expander, closed to begin with, holding the pictures.
     const views = card.children[1];
     expect(views.tag).toBe('details');
@@ -89,6 +89,14 @@ describe('results layout', () => {
     const order = ['id="help"', 'id="check-glossary"', 'class="steps"'].map((s) => page.indexOf(s));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
+  });
+
+  it('gives every result picture button one width, with its picture centred', () => {
+    const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+    expect(css).toContain('.crop .picture-button, .unchecked .picture-button { width: 11rem; }');
+    expect(css).toContain('.crop .picture-button, .unchecked .picture-button { width: 100%; }');
+    expect(css).toContain('.picture-button .thumb { object-position: center; }');
+    expect(css).not.toMatch(/\.(crop-picture|area-picture) \{[^}]*object-position/);
   });
 
   it('keeps every step at the width of the step bar, with the checks button across all of it', () => {

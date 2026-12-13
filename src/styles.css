@@ -602,6 +602,9 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .picture-button:hover, .picture-button[aria-expanded="true"] { background: var(--accent-subtle); }
 .picture-cue { flex: none; width: 18px; height: 18px; fill: none; stroke: currentcolor; stroke-width: 2.2; stroke-linecap: round; }
 .picture-button[aria-expanded="true"] .picture-cue { transform: rotate(180deg); }
+/* One width for every picture in the results, whatever its shape. */
+.crop .picture-button, .unchecked .picture-button { width: 11rem; }
+.picture-button .thumb { object-position: center; }
 .whole-picture { grid-column: 1 / -1; flex-basis: 100%; min-width: 0; }
 .whole-picture img { display: block; width: 100%; height: auto; border: 1px solid var(--fg-muted); border-radius: 4px; }
 .whole-line:not([hidden]) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-1); }
@@ -758,9 +761,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   padding: var(--space-2) var(--space-4);
 }
 .crop { grid-area: crop; display: flex; min-width: 0; }
-.crop-line { display: flex; align-items: center; gap: var(--space-1); max-width: 100%; }
-.crop-picture { display: block; min-width: 0; max-width: 100%; height: 2.75rem; object-fit: contain; object-position: left; border: 1px solid var(--fg-muted); border-radius: 4px; }
-.crop-more { font-weight: var(--weight-bold); }
+.crop-picture { display: block; min-width: 0; max-width: 100%; height: 2.75rem; object-fit: contain; border: 1px solid var(--fg-muted); border-radius: 4px; }
 .pair-words { grid-area: words; min-width: 0; }
 .override { color: var(--warn); font-weight: var(--weight-bold); font-size: var(--text-xs); }
 .pair-size { grid-area: size; display: grid; font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--fg-muted); }
@@ -800,8 +801,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .image-views[open] > summary::after { transform: rotate(225deg); }
 .image-views > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 /* No second line along the bottom of a card that has nothing under the closed row. */
-.image-views:not([open]):has(+ .crop-note[hidden] + .pair-list:empty:last-child) { border-bottom: 0; }
-.crop-note { padding: var(--space-2) var(--space-4) 0; }
+.image-views:not([open]):has(+ .pair-list:empty:last-child) { border-bottom: 0; }
 .unchecked-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }
 .unchecked-list li > div:not(.whole-picture) { flex: 1 1 14rem; min-width: 0; }
 .area-picture { display: block; max-width: min(12rem, 100%); max-height: 6rem; min-height: 2.75rem; object-fit: contain; border: 1px solid var(--fg-muted); border-radius: 4px; }
@@ -1023,6 +1023,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   .image-head { grid-template-columns: 8rem minmax(0, 1fr); }
   .rollup { grid-column: 1 / -1; margin: 0; }
   .tiles { grid-auto-columns: minmax(0, 1fr); }
+  .crop .picture-button, .unchecked .picture-button { width: 100%; }
   .pair-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--hit);
     grid-template-areas: "words words more" "crop crop crop" "size colours colours" "tiles tiles tiles";
@@ -1035,9 +1036,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   .summary { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .summary .card { padding: var(--space-2) var(--space-3); }
   .image-head { grid-template-columns: minmax(0, 1fr); }
-  .image-head > .picture-button { justify-self: start; width: 9rem; }
   .image-item { grid-template-columns: minmax(0, 1fr) auto; }
-  .image-item > .picture-button { grid-column: 1 / -1; justify-self: start; width: 9rem; }
+  .image-item > .picture-button { grid-column: 1 / -1; }
   .image-item-failed { grid-column: 1; }
   .pair-row { grid-template-columns: minmax(0, 1fr) var(--hit); grid-template-areas: "words more" "crop crop" "size size" "colours colours" "tiles tiles"; }
   .check-options label { grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-3); }

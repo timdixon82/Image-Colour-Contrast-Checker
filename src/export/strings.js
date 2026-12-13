@@ -108,12 +108,8 @@ export const backgroundLabel = (hex) => `Background ${hex}`;
 export const pairHeading = (p, twin = false) =>
   `${textColourLabel(p.fgHex)} on ${p.bgHex}, ${sizeWord(effectiveLarge(p))} text`
   + (twin && isOverridden(p) ? `, detected ${sizeWord(p.detectedLarge)}` : '');
-/** A row picture that stops before the end of its line, and the mark that says so. */
-export const CROP_MARK = '\u2026';
-export const CROP_NOTE = 'Three dots (\u2026) after a picture mean it shows only the start of a long line. The whole line was still checked.';
+/** Said after a row picture that stops before the end of its line. */
 export const CROP_CUT_HIDDEN = 'Picture shows only the start of this line.';
-/** The note on screen, where the picture opens. Reports keep CROP_NOTE. */
-export const SCREEN_CROP_NOTE = `${CROP_NOTE} Select a picture to see the whole line.`;
 /* The pictures that open: each button's name, and the alt text of what it shows. */
 export const showLine = (words) => `Show the whole line: ${words}`;
 export const wholeLineAlt = (words) => `The whole line: ${words}`;

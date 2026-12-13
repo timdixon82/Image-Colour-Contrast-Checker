@@ -14,7 +14,7 @@ import {
   CB_VIEWS_LABEL, forFile, SIZE_OPTIONS, SIZE_LABEL, screenSizeStatus, effectiveLarge, isOverridden,
   swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName,
   uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE,
-  CROP_MARK, SCREEN_CROP_NOTE, CROP_CUT_HIDDEN,
+  CROP_CUT_HIDDEN,
   showLine, wholeLineAlt, showArea, wholeAreaAlt, showPicture, wholePictureAlt
 }                                                                   from '../export/strings.js';
 import {
@@ -110,7 +110,6 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   // The opened picture comes last, so it takes its own row under the header.
   head.append(open, about, rollup, whole);
 
-  const cropNote = make('p', 'muted crop-note', SCREEN_CROP_NOTE);
   const list = make('ul', 'plain pair-list');
   list.setAttribute('role', 'list');
   const drawPairs = () => {
@@ -119,7 +118,6 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
     // The order is fixed when the image is analysed, so a size change never moves a row.
     entry.pairOrder = orderedPairs(entry);
     list.replaceChildren(...entry.pairOrder.map((p) => pairRow(entry, p, pairs.indexOf(p), onSizeChange, drawRollup)));
-    cropNote.hidden = !entry.pairAssets.some((a) => a.cut);
     // Reports print the scale with where it came from, as the control does.
     entry.scaleSource = scaleSource(entry);
   };
@@ -140,7 +138,7 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   renderCbSim(card, entry);
   entry.uncheckedAssets = [];
   if (report.unchecked?.length) card.append(uncheckedList(entry));
-  card.append(cropNote, list);
+  card.append(list);
   drawPairs();
 
   cardsEl.append(card);
@@ -205,7 +203,7 @@ function tiles(report, pair) {
 
 /**
  * The first line of a pair, drawn at one height so its letters stay readable.
- * A long line shows its start, with three dots beside it that a note explains.
+ * A long line shows its start, which screen readers are told after the button.
  * The picture is a button that opens the whole line under the row, in slices
  * when it is too long to be legible as one.
  */
@@ -221,14 +219,7 @@ function rowCrop(sourceCanvas, box, { id, words, name }) {
     // makeClip pads both sides alike, so take the right-hand padding off first.
     shown = { ...box, w: lineStartWidth(pixels, max, margin) - margin };
   }
-  const line = make('span', 'crop-line');
   const { dataUrl } = makeClip(sourceCanvas, [shown], margin, false);
-  line.append(picture(dataUrl, '', 'crop-picture'));
-  if (cut) {
-    const mark = make('span', 'crop-more', CROP_MARK);
-    mark.setAttribute('aria-hidden', 'true');
-    line.append(mark);
-  }
   // The screen opens these, and both reports embed them.
   const height = box.h + 2 * margin;
   const slices = cut
@@ -236,7 +227,7 @@ function rowCrop(sourceCanvas, box, { id, words, name }) {
       makeClip(sourceCanvas, [{ x: box.x + x, y: box.y - margin, w, h: height }], 0, false).dataUrl)
     : [dataUrl];
   const [open, whole] = pictureButton({
-    shown: line,
+    shown: picture(dataUrl, '', 'crop-picture'),
     name: showLine(name),
     alt: wholeLineAlt(words),
     full: () => slices,
