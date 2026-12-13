@@ -33,6 +33,7 @@ import {
   checkerLinkName, CHECK_ELSEWHERE, densityLine, sizeLine,
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
   SUMMARY_COLUMNS, PAIR_COLUMNS, CHECK_COLUMNS, RESULT_LABEL, NO_TEXT, DEPENDS_ON_SIZE,
+  uncheckedHeading, uncheckedItem, UNCHECKED_NOTE,
   REPORT_SIZE_NOTE, CLIP_CAPTION, CB_SIM_HEADING, CB_SIM_NOTE, cbSimAlt, clipAlt, previewAlt,
   textColourLabel, backgroundLabel, pairHeading, textItems, failedHeading, failedItem,
 } from './strings.js';
@@ -471,6 +472,14 @@ function drawImage(doc, entry, first) {
   // Reports only: one sentence naming what failed or passed.
   if (report.hasText) body(doc, resultDetail(report));
   if (report.hasText) body(doc, densityLine(entry.screenshotScale));
+  const missed = report.unchecked ?? [];
+  if (missed.length) {
+    doc.moveDown(0.5);
+    ensureSpace(doc, 80);
+    heading(doc, 4, uncheckedHeading(missed.length), 12);
+    body(doc, UNCHECKED_NOTE);
+    drawList(doc, missed.map(uncheckedItem));
+  }
 
   if (report.hasText && report.colourPairs.length) {
     doc.moveDown(0.5);

@@ -35,6 +35,12 @@ export function normaliseChecks(list) {
   return CHECK_IDS.filter((id) => set.has(id));
 }
 
+/** Where a box sits, in words, for text that can only be listed. */
+function placeOf({ x, y, w, h }, { width, height }) {
+  const third = (at, size, names) => names[Math.max(0, Math.min(2, Math.floor((at / size) * 3)))];
+  return `${third(y + h / 2, height, ['top', 'middle', 'bottom'])} ${third(x + w / 2, width, ['left', 'centre', 'right'])}`;
+}
+
 /** Worst-of colour-vision verdict for one pair: a Fail row, a Review row (risk) or a Pass. */
 export function cvdStatus(p) {
   if (CVD_DICHROMACIES.every((k) => p.cvd[k].pass)) return 'PASS';
@@ -161,16 +167,19 @@ export function setPairSize(report, pair, choice, scale = 1) {
   pair.sizeChoice = large === pair.detectedLarge ? 'detected' : choice;
   const on = report.checks ?? CHECK_IDS;
   annotatePair(pair, scale, on);
-  Object.assign(report, summariseReport(report.colourPairs, on));
+  Object.assign(report, summariseReport(report.colourPairs, on, report.unchecked ?? []));
 }
 
 /** Key that identifies a pair across re-analysis, for keeping hand-set sizes. */
 export const sizeKey = (p) => `${p.fgHex}|${p.bgHex}|${p.detectedLarge}`;
 
-/** Verdict, flag and detail sentence for a set of annotated pairs. */
-function summariseReport(colourPairs, on) {
+/**
+ * Verdict, flag and detail sentence for a set of annotated pairs. Text that
+ * could not be checked never leaves a pass standing.
+ */
+function summariseReport(colourPairs, on, unchecked) {
   const failures = colourPairs.filter((p) => pairFails(p, on));
-  const verdict  = failures.length ? 'FAIL' : 'PASS';
+  const verdict  = failures.length ? 'FAIL' : unchecked.length ? 'INCOMPLETE' : 'PASS';
   const minCr    = Math.min(...colourPairs.map((p) => p.contrast));
   const maxCr    = Math.max(...colourPairs.map((p) => p.contrast));
   const n       = colourPairs.length;
@@ -310,24 +319,32 @@ export function buildColourPairs(findings, threshold = 25) {
  */
 export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK_IDS) {
   const on = normaliseChecks(checks);
-  const words = splitWordsAtGaps(imageData, filterOcrDetections(ocrDetections || []));
+  const all = ocrDetections || [];
+  const words = splitWordsAtGaps(imageData, filterOcrDetections(all));
 
-  if (words.length === 0) {
-    return {
-      hasText: false, colourPairs: [], checks: on,
-      verdict: 'NO_TEXT', flag: false,
-      detail: 'No text detected by OCR'
-    };
+  const boxOf = ({ x, y, w, h }) => ({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
+  const readingOf = ({ x, y, w, h }) => worstStripContrast(imageData, x, y, w, h)?.solid;
+
+  // No detected box leaves the verdict silently: it is judged, or listed here.
+  const unchecked = [];
+  const cannotCheck = (text, bbox) => unchecked.push({ text, bbox, place: placeOf(bbox, imageData) });
+
+  // A box too unsure to be judged as text (it may be an icon) is let go only
+  // when its colours would pass as small text at the strictest level run.
+  const needed = thresholdsFor(0)[on.includes('wcag-aaa') ? 'requiredAaa' : 'required'];
+  for (const w of all) {
+    if (!w.bbox || filterOcrDetections([w]).length) continue;
+    const bbox = boxOf(w.bbox);
+    if (!(readingOf(bbox)?.contrast >= needed)) cannotCheck((w.text || '').trim(), bbox);
   }
 
   const findings = [];
   for (const w of words) {
-    const { x, y, w: bw, h: bh } = w.bbox;
-    const box = [Math.round(x), Math.round(y), Math.round(bw), Math.round(bh)];
-    const result = worstStripContrast(imageData, ...box)?.solid;
-    if (!result) continue;
+    const bbox = boxOf(w.bbox);
+    const result = readingOf(bbox);
+    if (!result) { cannotCheck(w.text, bbox); continue; }
 
-    const { required, requiredAaa } = thresholdsFor(glyphHeight(imageData, ...box, scale));
+    const { required, requiredAaa } = thresholdsFor(glyphHeight(imageData, bbox.x, bbox.y, bbox.w, bbox.h, scale));
     // Rounded down: WCAG does not let 2.995 count as 3. The 1e-6 absorbs float
     // error, so 21 does not become 20.99.
     const cr = Math.floor(result.contrast * 100 + 1e-6) / 100;
@@ -336,7 +353,7 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
       contrast: cr,
       fgHex:    result.fgHex,
       bgHex:    result.bgHex,
-      bbox:     { x: Math.round(x), y: Math.round(y), w: Math.round(bw), h: Math.round(bh) },
+      bbox,
       required, requiredAaa,
       pass:     cr >= required,
       passAaa:  cr >= requiredAaa
@@ -345,9 +362,9 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
 
   if (findings.length === 0) {
     return {
-      hasText: false, colourPairs: [], checks: on,
-      verdict: 'NO_TEXT', flag: false,
-      detail: 'No text detected by OCR'
+      hasText: false, colourPairs: [], unchecked, checks: on, flag: false,
+      verdict: unchecked.length ? 'INCOMPLETE' : 'NO_TEXT',
+      detail:  unchecked.length ? 'No text could be checked' : 'No text detected by OCR'
     };
   }
 
@@ -355,7 +372,7 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
   annotatePairs(colourPairs, scale, on);
 
   return {
-    hasText: true, colourPairs, checks: on,
-    ...summariseReport(colourPairs, on)
+    hasText: true, colourPairs, unchecked, checks: on,
+    ...summariseReport(colourPairs, on, unchecked)
   };
 }

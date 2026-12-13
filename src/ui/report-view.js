@@ -12,10 +12,11 @@ import {
   vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL,
   screenScope, cbSimAlt, previewAlt, NO_TEXT, DEPENDS_ON_SIZE,
   CB_VIEWS_LABEL, forFile, SIZE_OPTIONS, SIZE_LABEL, screenSizeStatus, effectiveLarge, isOverridden,
-  swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName
+  swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName,
+  uncheckedHeading, uncheckedItem, UNCHECKED_NOTE
 }                                                                   from '../export/strings.js';
 import {
-  pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice
+  pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice, imageBadges
 }                                                                   from '../export/checks.js';
 import { densityControl } from './settings.js';
 import { lineStartWidth } from '../core/split-boxes.js';
@@ -118,7 +119,9 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   }
 
   drawRollup();
-  card.append(head, list);
+  card.append(head);
+  if (report.unchecked?.length) card.append(uncheckedList(report.unchecked));
+  card.append(list);
   drawPairs();
 
   // Colour-blindness views apply to the whole image, text or not.
@@ -129,6 +132,15 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
+
+/** The text that was found but could not be checked, listed before the colour pairs. */
+function uncheckedList(unchecked) {
+  const list = make('ul');
+  list.append(...unchecked.map((u) => make('li', '', uncheckedItem(u))));
+  const box = make('div', 'unchecked');
+  box.append(make('h4', '', uncheckedHeading(unchecked.length)), make('p', 'muted', UNCHECKED_NOTE), list);
+  return box;
+}
 
 /** A verdict word as a pill; "Not run" and "No text detected" are plain text. */
 function verdict(text, status) {
@@ -143,7 +155,7 @@ function pillClass(status) {
 
 /** The AA, AAA and Advanced verdicts of one pair, or of the whole image. */
 function tiles(report, pair) {
-  if (!pair && !(report.hasText && report.colourPairs.length)) return make('p', 'no-verdict', NO_TEXT);
+  if (!pair && !imageBadges(report).length) return make('p', 'no-verdict', NO_TEXT);
   const list = make('ul', 'tiles');
   list.setAttribute('role', 'list');
   resultCells(report, pair).forEach((cell, i) => {

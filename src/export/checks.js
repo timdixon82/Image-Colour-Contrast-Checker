@@ -14,7 +14,8 @@ import { thresholdsFor } from '../core/contrast.js';
 import {
   sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
   aaaFailBits, batchAnnouncement, shortfall, RESULT_COLUMN_IDS, NOT_RUN, NO_TEXT,
-  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, SWITCHED_OFF, INCOMPLETE, noTextNote, failedHeading
+  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, SWITCHED_OFF, INCOMPLETE, noTextNote, failedHeading,
+  uncheckedHeading
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -40,6 +41,12 @@ export function reportScope(entries) {
  * a reduced one names the checks that were run and never reads as a full pass.
  */
 export function resultDetail(report) {
+  const missed = report.unchecked?.length;
+  if (!missed) return checkedDetail(report);
+  return `${checkedDetail(report).replace(/\.$/, '')}. ${uncheckedHeading(missed)}.`;
+}
+
+function checkedDetail(report) {
   if (!report.hasText) return report.detail;
   if (!isReduced(report)) return report.flag ? report.detail : withSizeCaveat(report.detail, report, ['wcag-aa']);
   const ids  = reportChecks(report);
@@ -184,6 +191,7 @@ export function dependsOnSize(pairs, group, on = CHECK_IDS) {
 export function batchSummary(reports, failed) {
   const on       = reportChecks(reports[0]);
   const withText = reports.filter((r) => r.hasText && r.colourPairs.length);
+  const missed   = reports.filter((r) => r.unchecked?.length);
   const failing  = (id) => (on.includes(id)
     ? withText.filter((r) => r.colourPairs.some((p) => checkStatus(p, id) === 'FAIL'))
     : []);
@@ -193,7 +201,9 @@ export function batchSummary(reports, failed) {
   const advanced  = lead ? withText.map((r) => imageBadges(r).find((b) => b.id === 'advanced')?.status) : [];
   return batchAnnouncement({
     checked:    reports.length,
-    noText:     reports.length - withText.length,
+    noText:     reports.filter((r) => !withText.includes(r) && !missed.includes(r)).length,
+    unchecked:  missed.length,
+    withText:   withText.length,
     lead,
     leadFails:  leadFails.length,
     aaaFails:   lead === 'wcag-aa' ? failing('wcag-aaa').length : 0,
@@ -301,6 +311,7 @@ export function advancedStatus(p, on = CHECK_IDS) {
 export function statusWord(status) {
   if (status === 'PASS' || status === 'SAFE') return 'Pass';
   if (status === 'FAIL' || status === 'HIGH') return 'Fail';
+  if (status === 'INCOMPLETE') return INCOMPLETE;
   if (status === 'HARSH') return 'Harsh';
   return 'Review'; // WARN
 }
@@ -353,19 +364,24 @@ const worstOf = (statuses) => ['FAIL', 'WARN', 'HARSH'].find((s) => statuses.inc
 
 /**
  * The image-level results, shown on screen and in both exports: every pair must
- * pass for a group to pass. Empty when the image has no text to check.
+ * pass for a group to pass, and no text may be left unchecked. Empty when the
+ * image has no text to check.
  *
  * @param {import('../core/schema.js').ReportData} report
  */
 export function imageBadges(report) {
-  const pairs = report.colourPairs;
-  if (!report.hasText || !pairs.length) return [];
-  const on  = reportChecks(report);
+  const pairs  = report.colourPairs;
+  const missed = report.unchecked?.length;
+  const on     = reportChecks(report);
+  const word   = (status) => (status === 'PASS' && missed ? 'INCOMPLETE' : status);
+  if (!report.hasText || !pairs.length) {
+    return missed ? withStatus({ 'wcag-aa': word('PASS'), 'wcag-aaa': word('PASS'), advanced: word('PASS') }, on) : [];
+  }
   const adv = pairs.map((p) => advancedBadge(p, on));
   return withStatus({
-    'wcag-aa':  pairs.every((p) => p.pass) ? 'PASS' : 'FAIL',
-    'wcag-aaa': pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL',
-    advanced:   worstOf(adv)
+    'wcag-aa':  word(pairs.every((p) => p.pass) ? 'PASS' : 'FAIL'),
+    'wcag-aaa': word(pairs.every((p) => p.passAaa) ? 'PASS' : 'FAIL'),
+    advanced:   word(worstOf(adv))
   }, on);
 }
 
@@ -442,20 +458,26 @@ export function checkLine(c) {
 export function summaryCards(reports, failed) {
   const on     = reportChecks(reports[0]);
   const pairs  = reports.flatMap((r) => (r.hasText ? r.colourPairs : []));
-  const noText = reports.filter((r) => !(r.hasText && r.colourPairs.length)).length;
+  const missed = reports.reduce((n, r) => n + (r.unchecked?.length ?? 0), 0);
+  const noText = reports.filter((r) => !(r.hasText && r.colourPairs.length) && !r.unchecked?.length).length;
   const groups = resultGroups(CHECK_IDS);
   return groups.map(({ id, label }) => {
     const card = { id, label, word: NOT_RUN, status: null, note: SWITCHED_OFF, depends: false };
     if (!resultGroups(on).some((g) => g.id === id)) return card;
-    if (!pairs.length) return { ...card, word: NO_TEXT, note: noTextNote(noText) };
+    const notes = (...first) => [...first, noText ? noTextNote(noText) : ''].filter(Boolean).join('. ');
+    const listed = missed ? uncheckedHeading(missed) : '';
+    if (!pairs.length) {
+      return missed
+        ? { ...card, word: INCOMPLETE, status: 'WARN', note: notes(failed ? failedHeading(failed) : '', listed) }
+        : { ...card, word: NO_TEXT, note: noTextNote(noText) };
+    }
     const statuses = pairs.map((p) => pairBadges(p, on).find((b) => b.id === id).status);
     const status   = worstOf(statuses);
-    let note = summaryCount(status, statuses.filter((s) => s === status).length, pairs.length);
-    if (noText) note = `${note}. ${noTextNote(noText)}`;
+    const note = notes(summaryCount(status, statuses.filter((s) => s === status).length, pairs.length), listed);
     const word = badgeWord({ status, scope: badgeScope(id, on) });
     const depends = dependsOnSize(pairs, id, on);
-    if (status === 'PASS' && failed) {
-      return { ...card, word: INCOMPLETE, status: 'WARN', note: `${failedHeading(failed)}. ${note}`, depends };
+    if (status === 'PASS' && (failed || missed)) {
+      return { ...card, word: INCOMPLETE, status: 'WARN', note: failed ? `${failedHeading(failed)}. ${note}` : note, depends };
     }
     return { ...card, word, status, note, depends };
   });

@@ -249,16 +249,18 @@ export const failedImage = (filename, reason) => `${filename} cannot be opened a
  * The end-of-batch announcement. `lead` is the check id the verdict is stated
  * against (null when no WCAG check ran); the counts are images.
  */
-export function batchAnnouncement({ checked, noText, lead, leadFails, aaaFails, advFails, advReview, review, failed }) {
+export function batchAnnouncement({ checked, noText, unchecked = 0, withText, lead, leadFails, aaaFails, advFails, advReview, review, failed }) {
   const bits = [checked ? `${images(checked)} checked.` : 'No images checked.'];
-  if (checked > noText) {
+  if (withText) {
     const what = lead ? checkNames([lead]) : 'the checks that were run';
-    bits.push(leadFails ? `${leadFails} ${fail(leadFails)} ${what}.` : `None fail ${what}.`);
+    const none = unchecked ? `None of the checked text fails ${what}.` : `None fail ${what}.`;
+    bits.push(leadFails ? `${leadFails} ${fail(leadFails)} ${what}.` : none);
     if (aaaFails > leadFails) bits.push(`${aaaFails} ${fail(aaaFails)} WCAG AAA.`);
     if (advFails) bits.push(`${advFails} ${fail(advFails)} Advanced checks.`);
     if (advReview) bits.push(`${advReview} ${advReview === 1 ? 'needs' : 'need'} review on Advanced checks.`);
     if (review) bits.push(`${review} ${review === 1 ? 'needs' : 'need'} review.`);
   }
+  if (unchecked) bits.push(`${unchecked} ${unchecked === 1 ? 'has' : 'have'} text that could not be checked.`);
   if (noText) bits.push(`${noText} ${noText === 1 ? 'has' : 'have'} no text to check.`);
   if (failed) bits.push(`${failed} could not be checked.`);
   if (checked) bits.push('PDF and Markdown reports are ready to download.');
@@ -291,6 +293,11 @@ export const summaryCount = (status, count, total) => {
 };
 export const SWITCHED_OFF = 'Switched off';
 export const INCOMPLETE = 'Incomplete';
+/** Text that was found but could not be checked: heading, note and each item. */
+export const uncheckedHeading = (n) => `${n} text ${n === 1 ? 'item' : 'items'} could not be checked`;
+export const UNCHECKED_NOTE =
+  'These may be text, but they could not be read well enough to judge. Check their contrast by hand.';
+export const uncheckedItem = ({ text, place }) => `${text || 'Text that could not be read'}, near the ${place}`;
 export const noTextNote = (n) => `${images(n)} ${n === 1 ? 'has' : 'have'} no text to check.`;
 
 export const SIZE_LABEL = 'Text size';

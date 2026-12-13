@@ -29,15 +29,28 @@ export function readingOrder(lines) {
 }
 
 /**
+ * The library stretches the image up to a multiple of 32 pixels each way before
+ * detection and returns boxes in that stretched space. A small box then lands
+ * beside its text, so every box is scaled back.
+ */
+const stretch = (size) => Math.max(Math.ceil(size / 32), 1) * 32 / size;
+
+/**
  * @param {{run: (url: string) => Promise<object[]>}} detection      the library's Detection
  * @param {{run: (boxes: object[]) => Promise<object[]>}} recognition  the library's Recognition
  * @param {string} url
- * @returns {Promise<{text: string, mean: number, box: number[][]}[]>}  one entry per detected box
+ * @param {{width: number, height: number}} size  of the image at `url`
+ * @returns {Promise<{text: string, mean: number, box: number[][]}[]>}  one entry per detected
+ *          box, in the image's own pixels
  */
-export async function detectLines(detection, recognition, url) {
+export async function detectLines(detection, recognition, url, { width, height }) {
   const lines = [];
   for (const lineImage of await detection.run(url)) {
-    lines.push(...await recognition.run([lineImage]));
+    // The library returns nothing for a box it read with low confidence. The box
+    // is kept, with no text, so that it cannot vanish from the verdict.
+    const read = await recognition.run([lineImage]);
+    lines.push(...(read.length ? read : [{ text: '', mean: 0, box: lineImage.box }]));
   }
-  return readingOrder(lines);
+  const sx = stretch(width), sy = stretch(height);
+  return readingOrder(lines).map((line) => ({ ...line, box: line.box.map(([x, y]) => [Math.round(x / sx), Math.round(y / sy)]) }));
 }

@@ -36,6 +36,8 @@ function lineImage(letter, x, y, w = 40, h = 20) {
 }
 
 const boxes = () => [lineImage(2, 700, 101), lineImage(1, 10, 100), lineImage(3, 10, 300)];
+// Multiples of 32 each way, so nothing is stretched.
+const SIZE = { width: 768, height: 320 };
 const recognition = () => Recognition.create({ models: { recognitionPath: 'r', dictionaryPath: 'd' } });
 
 describe('detectLines', () => {
@@ -46,16 +48,30 @@ describe('detectLines', () => {
 
   it('keeps every detected box separate, with its own corners, in reading order', async () => {
     const detection = { run: async () => boxes() };
-    const lines = await detectLines(detection, await recognition(), 'blob:x');
+    const lines = await detectLines(detection, await recognition(), 'blob:x', SIZE);
     expect(lines.map((l) => l.text)).toEqual(['a', 'b', 'c']);
     expect(lines.map((l) => [l.box[0][0], l.box[1][0]])).toEqual([[10, 50], [700, 740], [10, 50]]);
   });
 
   it('a lone character survives the word filter', async () => {
     const detection = { run: async () => [lineImage(1, 10, 100)] };
-    const [line] = await detectLines(detection, await recognition(), 'blob:x');
+    const [line] = await detectLines(detection, await recognition(), 'blob:x', SIZE);
     const word = { text: line.text, score: line.mean, bbox: { x: 10, y: 100, w: 40, h: 20 } };
     expect(filterOcrDetections([word])).toHaveLength(1);
+  });
+
+  it('scales boxes back from the stretched space the library detects in', async () => {
+    const detection = { run: async () => [lineImage(1, 580, 24, 8, 10)] };
+    // 900 by 420 is stretched to 928 by 448.
+    const [line] = await detectLines(detection, await recognition(), 'blob:x', { width: 900, height: 420 });
+    expect(line.box[0]).toEqual([563, 23]);
+    expect(line.box[2]).toEqual([570, 32]);
+  });
+
+  it('keeps a box the library could not read, with no text', async () => {
+    const detection = { run: async () => [lineImage(0, 10, 100)] };
+    const lines = await detectLines(detection, await recognition(), 'blob:x', SIZE);
+    expect(lines).toMatchObject([{ text: '', mean: 0, box: [[10, 100], [50, 100], [50, 120], [10, 120]] }]);
   });
 });
 

@@ -95,7 +95,7 @@ ColourPair      { fgHex, bgHex, contrast, pass, required,
                   The `sizeFlip*` flags mark a result that passes only because
                   of the choice.
 
-ReportData      { hasText, colourPairs[], verdict, flag, detail, checks[] }
+ReportData      { hasText, colourPairs[], unchecked[], verdict, flag, detail, checks[] }
                 — the complete analysis result for one image. `checks` lists the
                   check ids that were run (CHECK_IDS in core/analyse.js); a report
                   without it ran all six.
@@ -164,7 +164,9 @@ One page, one step shown at a time. Above them are a "Steps" navigation of three
 ### adapters/
 - Each file exports `getOcr()` and `runOcrOnUrl(url: string): Promise<OcrWord[]>`.
 - **Never join boxes.** One colour pair is measured per box, so a box that covers two backgrounds gives a wrong pair and a wrong verdict.
-- The OCR library's own `Ocr.detect()` joins every box on the same horizontal midline, across photos and panels. `detect-lines.js` therefore runs detection once, then recognition with one box per call. `paddle-ocr.js` imports the two models from `node_modules/@gutenye/ocr-common/build/` by path, because the package does not export them. After a library upgrade, run `npm run test` (`detect-lines.test.js` uses the real `Recognition` class), then check `npm run dev` and `npm run build` read text.
+- The OCR library's own `Ocr.detect()` joins every box on the same horizontal midline, across photos and panels. `detect-lines.js` therefore runs detection once, then recognition with one box per call. `paddle-ocr.js` imports the two models from `node_modules/@gutenye/ocr-common/build/` by path, because the package does not export them. After a library upgrade, run `npm run test` (`detect-lines.test.js` uses the real `Recognition` class), then check `npm run dev` and `npm run build` read text. `@gutenye/ocr-common` is pinned to an exact version for the same reason.
+- The library stretches the image up to a multiple of 32 pixels before detection and returns boxes in that stretched space. `detect-lines.js` scales them back to image pixels; without that a small box misses its text.
+- **No detected box leaves the verdict silently.** The library returns nothing for a box it read with low confidence, so `detect-lines.js` keeps it with no text. `analyseImage()` lists in `report.unchecked` any box with no colour reading, and any box it will not judge as text whose colours would not pass as small text. While that list is not empty the verdict and badges read Incomplete, never Pass, and the screen and both exports name each item.
 - To add a new OCR engine, create `src/adapters/my-engine.js` with those two exports. Change the import in `main.js`. Nothing else changes.
 
 ### render/canvas.js

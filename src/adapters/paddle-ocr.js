@@ -55,7 +55,14 @@ async function createOcr() {
   // One after the other, as the library's own Ocr.create() does.
   const detection   = await Detection.create(options);
   const recognition = await Recognition.create(options);
-  return { detect: (url) => detectLines(detection, recognition, url) };
+  return {
+    detect: async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return detectLines(detection, recognition, url, { width: image.naturalWidth, height: image.naturalHeight });
+    }
+  };
 }
 
 /**

@@ -24,7 +24,8 @@ import { guessScreenshotScale, statedScale }       from './core/screenshot-scale
 import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
   DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
-  STEPS_BUSY, APP_NAME, stepTitle, RESULTS_SIZE_NOTE
+  STEPS_BUSY, APP_NAME, stepTitle, RESULTS_SIZE_NOTE,
+  uncheckedHeading
 }                                     from './export/strings.js';
 import { wcagLine, advancedLine, overallLine, reportChecks, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
@@ -381,7 +382,9 @@ function changePairSize(entry, pair, choice) {
 
 // Both result lines, so a change is never announced with the Advanced checks left out.
 function updateSummary(report) {
-  return [wcagLine(report), advancedLine(report)].filter(Boolean).join('. ') || overallLine(report);
+  const lines = [wcagLine(report), advancedLine(report)].filter(Boolean).join('. ') || overallLine(report);
+  const missed = report.unchecked?.length;
+  return missed ? `${lines}. ${uncheckedHeading(missed)}` : lines;
 }
 
 function htmlCanvasFrom(maybeOffscreen) {

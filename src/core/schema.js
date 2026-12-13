@@ -91,7 +91,16 @@
  */
 
 /**
- * @typedef {'PASS'|'FAIL'|'NO_TEXT'} Verdict
+ * @typedef {'PASS'|'FAIL'|'INCOMPLETE'|'NO_TEXT'} Verdict
+ */
+
+/**
+ * A detected box whose colours could not be checked. While any exists, the image
+ * never shows a pass.
+ * @typedef {Object} UncheckedText
+ * @property {string} text   What was read, or '' when nothing could be
+ * @property {BBox}   bbox   Location in the source image
+ * @property {string} place  Where it is in words, for example "top right"
  */
 
 /**
@@ -99,6 +108,7 @@
  * @typedef {Object} ReportData
  * @property {boolean}      hasText      True if OCR detected any usable text
  * @property {ColourPair[]} colourPairs  Unique pairs, worst contrast first
+ * @property {UncheckedText[]} [unchecked]  Detected boxes that could not be checked
  * @property {Verdict}      verdict
  * @property {boolean}      flag         True when verdict is FAIL
  * @property {string}       detail       Human-readable summary sentence
