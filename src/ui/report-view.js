@@ -15,14 +15,15 @@ import {
   swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName,
   uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE,
   CROP_CUT_HIDDEN,
-  showLine, wholeLineAlt, showArea, wholeAreaAlt, showPicture, wholePictureAlt
+  showLine, wholeLineAlt, showArea, wholeAreaAlt, showPicture, wholePictureAlt,
+  UNCERTAIN_NOTE, ESTIMATE_DEPENDS, WARNING_ALT
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice, imageBadges
 }                                                                   from '../export/checks.js';
 import { densityControl, scaleSource } from './settings.js';
 import { lineStartWidth, lineSlices } from '../core/split-boxes.js';
-import { iconButton, disclosure, pictureButton } from './icons.js';
+import { iconButton, namedIcon, disclosure, pictureButton } from './icons.js';
 
 /** Widest row crop, in crop heights: under 10rem at the 2.75rem set in styles.css. */
 const CROP_RATIO = 3.6;
@@ -42,6 +43,13 @@ const picture = (src, alt, className) => {
   img.alt = alt;
   return img;
 };
+
+/** A warning triangle and the words that go with it. */
+function estimateNote(tag, text) {
+  const note = make(tag, 'estimate-note');
+  note.append(namedIcon('warning', WARNING_ALT), make('span', '', text));
+  return note;
+}
 
 /**
  * @param {HTMLElement} headerEl
@@ -70,6 +78,7 @@ export function renderSummary(summaryEl, reports, failed) {
     const card = make('div', 'card');
     card.append(make('h3', '', c.label), verdict(c.word, c.status), make('p', 'muted', c.note));
     if (c.depends) card.append(make('p', 'depends-note', DEPENDS_ON_SIZE));
+    if (c.estimate) card.append(estimateNote('p', ESTIMATE_DEPENDS));
     return card;
   }));
 }
@@ -196,6 +205,7 @@ function tiles(report, pair) {
     const item = make('li');
     item.append(make('span', 'tile-label', cell.short), verdict(cell.text, cell.status));
     if (cell.depends) item.append(make('span', 'depends-note', DEPENDS_ON_SIZE));
+    if (cell.estimate) item.append(estimateNote('span', ESTIMATE_DEPENDS));
     list.append(item);
   });
   return list;
@@ -275,6 +285,7 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   const hexes   = make('span');
   hexes.append(make('span', '', swatchText(p.fgHex)), make('br'), make('span', '', swatchBackground(p.bgHex)));
   colours.append(picture(makeSwatch(p.fgHex, p.bgHex).dataUrl, '', 'swatch-picture'), hexes);
+  if (p.uncertain) colours.append(estimateNote('span', UNCERTAIN_NOTE));
 
   const verdicts = make('div', 'pair-tiles');
 

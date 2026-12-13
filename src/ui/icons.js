@@ -7,7 +7,8 @@
 const PATHS = {
   info:  'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v6M12 7.5v.01',
   down:  'M6 9l6 6 6-6',
-  cross: 'M6 6l12 12M18 6L6 18'
+  cross: 'M6 6l12 12M18 6L6 18',
+  warning: 'M12 3L2 21h20zM12 10v5M12 18v.01'
 };
 
 function lineIcon(icon) {
@@ -31,6 +32,15 @@ function namedButton(className, name, ...shown) {
   text.textContent = name;
   button.append(...shown, text);
   return button;
+}
+
+/** An icon that says something on its own: `name` is its text alternative. */
+export function namedIcon(icon, name) {
+  const svg = lineIcon(icon);
+  svg.setAttribute('aria-hidden', 'false');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', name);
+  return svg;
 }
 
 /** A round button, 44 pixels square. `name` is read, not shown. */

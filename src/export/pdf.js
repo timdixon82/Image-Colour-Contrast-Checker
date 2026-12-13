@@ -38,6 +38,7 @@ import {
   REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt, wholeLineAlt, MISSING_GLYPH_NOTE,
   SIZE_OPTIONS, effectiveLarge, isOverridden, screenSizeStatus, swatchText, swatchBackground,
   pairHeading, pairBlockHeading, failedHeading, failedItem, NO_TEXT,
+  UNCERTAIN_NOTE, ESTIMATE_DEPENDS, WARNING_ALT,
 } from './strings.js';
 
 import {
@@ -193,10 +194,14 @@ const th = (content, align = 'left') => ({
   type: 'TH', scope: 'column', content, align, font: 'Medium', fontSize: 8, backgroundColor: '#E7EAED', /* Muted Light --neutral-bg */
 });
 
+/** A cell's warning: the triangle, named for screen readers, and its words. */
+const warned = (text) => ({ text, alt: WARNING_ALT });
+
 /** One result, centred in its column, in the screen's words. */
 const resultCell = (cell) => ({
   content: cell.depends ? `${cell.text}\n${DEPENDS_ON_SIZE}` : cell.text,
   align: 'center', fontSize: 8, ...pillColours(cell.status ?? 'NO_TEXT'),
+  ...(cell.estimate && { warning: warned(ESTIMATE_DEPENDS) }),
 });
 
 /**
@@ -215,7 +220,10 @@ export function summaryTable(entries, failed = 0) {
       cards.map((c) => ({
         content: c.word, align: 'center', font: 'Medium', fontSize: 11, ...pillColours(c.status ?? 'NO_TEXT'),
       })),
-      cards.map((c) => ({ content: c.depends ? `${c.note}\n${DEPENDS_ON_SIZE}` : c.note, align: 'center', fontSize: 9 })),
+      cards.map((c) => ({
+        content: c.depends ? `${c.note}\n${DEPENDS_ON_SIZE}` : c.note, align: 'center', fontSize: 9,
+        ...(c.estimate && { warning: warned(ESTIMATE_DEPENDS) }),
+      })),
     ],
   };
 }
@@ -357,7 +365,8 @@ function pairSummary(report, pair) {
       [
         { type: 'TH', scope: 'row', fontSize: 9, content: pair.examples.join(', ') },
         { fontSize: 8, content: isOverridden(pair) ? `${size}\n${screenSizeStatus(pair, reliesOnChoice(pair, on))}` : size },
-        { fontSize: 8, swatches: [pair.fgHex, pair.bgHex], content: `${swatchText(pair.fgHex)}\n${swatchBackground(pair.bgHex)}` },
+        { fontSize: 8, swatches: [pair.fgHex, pair.bgHex], content: `${swatchText(pair.fgHex)}\n${swatchBackground(pair.bgHex)}`,
+          ...(pair.uncertain && { warning: warned(UNCERTAIN_NOTE) }) },
         ...resultCells(report, pair).map(resultCell),
       ],
     ],

@@ -14,7 +14,8 @@ import {
   REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt, wholeLineAlt, wholeAreaAlt,
   SIZE_OPTIONS, effectiveLarge, isOverridden, screenSizeStatus, swatchText, swatchBackground,
   screenScope, passScopeNote, pairHeading, pairBlockHeading, failedHeading, failedItem,
-  uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE
+  uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE,
+  UNCERTAIN_NOTE, ESTIMATE_DEPENDS, WARNING_ALT
 } from './strings.js';
 import {
   pairChecks, statusWord, CHECK_GROUPS, summaryCards, reliesOnChoice,
@@ -40,14 +41,23 @@ const table = (columns, rows, centred = 0) => [
   ...rows.map((cells) => `| ${cells.join(' | ')} |`)
 ];
 
+/** A warning triangle, then the words that go with it. */
+const warned = (words) => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">'
+    + '<path d="M12 2L1 22h22z" fill="#FFD666" stroke="#1F252D" stroke-width="2"/>'
+    + '<path d="M11 9h2v7h-2zM11 18h2v2h-2z" fill="#1F252D"/></svg>';
+  return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${WARNING_ALT}" width="16" height="16"> ${words}`;
+};
+
 /** A result cell in the screen's words. */
-const mdCell = (c) => (c.status ? `**${c.text}**` : c.text) + (c.depends ? `<br>${DEPENDS_ON_SIZE}` : '');
+const mdCell = (c) => (c.status ? `**${c.text}**` : c.text) + (c.depends ? `<br>${DEPENDS_ON_SIZE}` : '')
+  + (c.estimate ? `<br>${warned(ESTIMATE_DEPENDS)}` : '');
 
 /** The verdict cards: a column for each check group, its result, then what it counts. */
 function summarySection(entries, failed) {
   const cards = summaryCards(entries.map((e) => e.report), failed);
   return table(cards.map((c) => c.label), [
-    cards.map((c) => mdCell({ text: c.word, status: c.status, depends: c.depends })),
+    cards.map((c) => mdCell({ text: c.word, status: c.status, depends: c.depends, estimate: c.estimate })),
     cards.map((c) => c.note)
   ], cards.length);
 }
@@ -85,7 +95,8 @@ function pairSummary(report, p) {
   return table([...PAIR_COLUMNS.slice(1), ...groups.map((g) => g.short)], [[
     p.examples.map(esc).join(', '),
     isOverridden(p) ? `${size}<br>${screenSizeStatus(p, reliesOnChoice(p, on))}` : size,
-    `${swatch(p.fgHex, p.bgHex)}${swatchText(p.fgHex)}<br>${swatchBackground(p.bgHex)}`,
+    `${swatch(p.fgHex, p.bgHex)}${swatchText(p.fgHex)}<br>${swatchBackground(p.bgHex)}`
+      + (p.uncertain ? `<br>${warned(UNCERTAIN_NOTE)}` : ''),
     ...resultCells(report, p).map(mdCell)
   ]], groups.length);
 }

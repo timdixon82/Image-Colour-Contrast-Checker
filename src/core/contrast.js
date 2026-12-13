@@ -282,6 +282,8 @@ function coreShare(labels, rw, rh, which, count) {
  * @property {RegionResult} [solid]  The reading to report and judge: the solid
  *           ink colour where there is one, otherwise the same values. The outer
  *           fields (cluster means) only drive the strip rules.
+ * @property {boolean} [estimated]  `solid` only: read from the stroke centres
+ * @property {boolean} [soft]       `solid` only: blurred or thin text, see isSoft
  */
 
 /**
@@ -586,12 +588,18 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     ...worstOf(list).result,
     solid: worstReading(list, (colour, bg) => darkTextOnly(imageData, x, y, w, h, colour, bg))
   });
+  // `strips` are the box's text strips: none, when it was read some other way.
+  const flagSoft = (read, strips = []) => {
+    if (isSoft(imageData, x, y, w, h, read.solid, strips)) read.solid = { ...read.solid, soft: true };
+    return read;
+  };
   if (first.text.length) {
     const read = report(first.text);
     if (read.solid.contrast < CORE_ONLY_BELOW && first.text.every((m) => m.result.contrast >= CORE_FLOOR) && !first.all.some((m) => m.solidColour())) {
-      read.solid = strokeCore(imageData, x, y, w, h, read.solid) ?? read.solid;
+      const core = strokeCore(imageData, x, y, w, h, read.solid);
+      if (core) read.solid = { ...core, estimated: true };
     }
-    return read;
+    return flagSoft(read, first.text);
   }
 
   const whole = measureRegion(imageData, x, y, w, h, false, true);
@@ -611,11 +619,40 @@ export function worstStripContrast(imageData, x, y, w, h, { dropRibbonLines = tr
     const found = seen
       .filter(({ m, band }) => band < last || seen.some((o) => o.band < last && pairRelation(o.m.result, m.result)))
       .map(({ m }) => m);
-    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return report(found);
+    if (found.length && worstOf(found).result.contrast < whole.result.contrast - BAND_MARGIN) return flagSoft(report(found));
   }
 
-  if (whole) return report([whole]);
-  return first.all.length ? report(first.all) : null;
+  if (whole) return flagSoft(report([whole]));
+  return first.all.length ? flagSoft(report(first.all)) : null;
+}
+
+// For isSoft. Measured on the sweep renderings: of single-colour boxes read
+// more than a quarter out, 94 in 100 are soft; of crisp ones read within a
+// tenth, 1 in 129.
+const SOFT_PEAK = 1.2;
+
+/**
+ * Is the measured colour unreliable because the text is blurred or very thin?
+ * The box then holds pixels well past the reading (its 98th percentile of
+ * contrast is SOFT_PEAK times it) and its strips do not all have a solid
+ * colour. Whether the text is also small is the caller's question.
+ */
+function isSoft(imageData, x, y, w, h, { bgRgb, fgRgb, contrast }, strips) {
+  if (strips.length && strips.every((m) => m.solidColour())) return false;
+  const { data, width, height } = imageData;
+  const bgLum = luminanceFloat(...bgRgb);
+  const towards = luminanceFloat(...fgRgb) < bgLum ? -1 : 1;
+  const inked = [];
+  for (let yy = Math.max(0, y); yy < Math.min(height, y + h); yy++) {
+    for (let xx = Math.max(0, x); xx < Math.min(width, x + w); xx++) {
+      const o = (yy * width + xx) * 4;
+      const rgb = [data[o], data[o + 1], data[o + 2]];
+      const lum = luminanceFloat(...rgb);
+      if (towards * (lum - bgLum) > 0 && rgbDist(rgb, bgRgb) > INK_STEP) inked.push(wcagContrast(lum, bgLum));
+    }
+  }
+  inked.sort((a, b) => a - b);
+  return inked.length > 0 && inked[Math.floor((inked.length - 1) * 0.98)] >= SOFT_PEAK * contrast;
 }
 
 // A strip of small text often has no solid colour (every pixel of a thin stroke

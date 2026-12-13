@@ -88,8 +88,10 @@ export function resultCells(report, pair) {
   return resultGroups(on).map(({ id, short }) => {
     const b = badges.find((x) => x.id === id);
     // No badges means there was no text to judge: say so, never a dash.
-    if (!b) return { short, text: NO_TEXT, status: null, depends: false };
-    return { short, text: badgeWord(b), status: b.status, depends: dependsOnSize(pairs, id, on) };
+    if (!b) return { short, text: NO_TEXT, status: null, depends: false, estimate: false };
+    // A pair's own estimate is marked beside its colours, not on each result.
+    const estimate = !pair && dependsOnEstimate(pairs, id, on);
+    return { short, text: badgeWord(b), status: b.status, depends: dependsOnSize(pairs, id, on), estimate };
   });
 }
 
@@ -108,6 +110,19 @@ export function dependsOnSize(pairs, group, on = CHECK_IDS) {
   }
   const [pass, flip] = group === 'wcag-aa' ? ['pass', 'sizeFlipAa'] : ['passAaa', 'sizeFlipAaa'];
   return pairs.every((p) => p[pass]) && pairs.some((p) => p[flip]);
+}
+
+/**
+ * Whether a pass shown for a whole image, or over all of them, includes a pair
+ * whose colours are less certain.
+ *
+ * @param {import('../core/schema.js').ColourPair[]} pairs
+ * @param {'wcag-aa'|'wcag-aaa'|'advanced'} group
+ */
+export function dependsOnEstimate(pairs, group, on = CHECK_IDS) {
+  if (!pairs.some((p) => p.uncertain)) return false;
+  if (group === 'advanced') return pairs.every((p) => advancedStatus(p, on) !== 'FAIL');
+  return on.includes(group) && pairs.every((p) => p[group === 'wcag-aa' ? 'pass' : 'passAaa']);
 }
 
 /**
@@ -389,7 +404,7 @@ export function summaryCards(reports, failed) {
   const missed = reports.reduce((n, r) => n + (r.unchecked?.length ?? 0), 0);
   const noText = reports.filter((r) => !(r.hasText && r.colourPairs.length) && !r.unchecked?.length).length;
   return resultGroups(on).map(({ id, label }) => {
-    const card = { id, label, status: null, depends: false };
+    const card = { id, label, status: null, depends: false, estimate: false };
     const notes = (...first) => [...first, noText ? noTextNote(noText) : ''].filter(Boolean).join('. ');
     const listed = missed ? uncheckedHeading(missed) : '';
     if (!pairs.length) {
@@ -402,9 +417,10 @@ export function summaryCards(reports, failed) {
     const note = notes(summaryCount(status, statuses.filter((s) => s === status).length, pairs.length), listed);
     const word = badgeWord({ status, scope: badgeScope(id, on) });
     const depends = dependsOnSize(pairs, id, on);
+    const estimate = dependsOnEstimate(pairs, id, on);
     if (status === 'PASS' && (failed || missed)) {
-      return { ...card, word: INCOMPLETE, status: 'WARN', note: failed ? `${failedHeading(failed)}. ${note}` : note, depends };
+      return { ...card, word: INCOMPLETE, status: 'WARN', note: failed ? `${failedHeading(failed)}. ${note}` : note, depends, estimate };
     }
-    return { ...card, word, status, note, depends };
+    return { ...card, word, status, note, depends, estimate };
   });
 }

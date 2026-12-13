@@ -419,6 +419,8 @@ const SWATCH_W = 12;
  * @property {string[]} [swatches]  One colour per line of a string cell, drawn
  *   beside that line as one block with a single outline and no line between the
  *   colours. Decorative: the line's text carries the value.
+ * @property {{text:string, alt:string}} [warning]  Under the content: a warning
+ *   triangle tagged as a Figure named `alt`, and `text` beside it.
  */
 
 /**
@@ -436,6 +438,23 @@ const SWATCH_W = 12;
  * @property {boolean} [flow=false]  Let rows run on from the current page, and draw
  *   the first row again (as an Artifact) at the top of each new page.
  */
+
+/** A warning's triangle and the room kept for it. */
+const WARN_SIZE = 8;
+const WARN_W = 11;
+
+/** Below this text width the triangle sits above its words, so no word is cut. */
+const WARN_STACK = 60;
+
+/** Height of a cell's warning, triangle and words, in the current font. */
+const warningHeight = (doc, { text }, textW) => (textW < WARN_STACK
+  ? WARN_SIZE + 2 + doc.heightOfString(text, { width: textW })
+  : doc.heightOfString(text, { width: textW - WARN_W }));
+
+/** Height of a plain-text cell's content in the current font. */
+const contentHeight = (doc, { content }, textW) => (typeof content === 'string' && content
+  ? doc.heightOfString(content, { width: textW })
+  : doc.currentLineHeight());
 
 /** Width kept beside a cell picture for its mark. */
 const MARK_W = 12;
@@ -508,9 +527,7 @@ export function tableLayout(doc, { rows = [], columnStyles = [], padding = 4 } =
 
       let cellTextH;
       if (typeof content === 'string') {
-        cellTextH = content
-          ? doc.heightOfString(content, { width: textW })
-          : doc.currentLineHeight();
+        cellTextH = contentHeight(doc, cell, textW);
       } else if (Array.isArray(content) && content.length > 0) {
         // For rich spans take the max height across spans
         cellTextH = content.reduce((acc, span) => {
@@ -528,6 +545,11 @@ export function tableLayout(doc, { rows = [], columnStyles = [], padding = 4 } =
       if (cell.image) {
         const { height } = fitImage(doc, cell.image, textW - (content ? MARK_W : 0));
         cellTextH = Math.max(height, content ? cellTextH : 0);
+      }
+
+      if (cell.warning) {
+        doc.font(cell.font || 'Regular').fontSize(fs);
+        cellTextH += warningHeight(doc, cell.warning, colW - 2 * padding) + 2;
       }
 
       // Reset to default font/size after measurement
@@ -782,6 +804,30 @@ export function addTable(doc, options) {
           doc.font('Regular').fontSize(9).fillColor('#000000');
           doc.text(' ', textX, textY, {
             width: textW, link: null, underline: false, oblique: false, continued: false,
+          });
+        });
+      }
+
+      if (cell.warning) {
+        const width = colW - 2 * padding;
+        doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
+        const stacked = width < WARN_STACK;
+        const x = cellX + padding + (stacked ? (width - WARN_SIZE) / 2 : 0);
+        const y = cellY + contentHeight(doc, cell, textW) + padding + 2;
+        const figure = doc.struct('Figure', { alt: cell.warning.alt });
+        cellStruct.add(figure);
+        figure.add(() => {
+          doc.save().lineWidth(0.8).strokeColor(cell.color || '#000000').fillColor(cell.color || '#000000')
+            .moveTo(x + WARN_SIZE / 2, y).lineTo(x + WARN_SIZE, y + WARN_SIZE).lineTo(x, y + WARN_SIZE).closePath().stroke()
+            .rect(x + WARN_SIZE / 2 - 0.5, y + 2.6, 1, 2.8).fill()
+            .rect(x + WARN_SIZE / 2 - 0.5, y + 6, 1, 1).fill()
+            .restore();
+        });
+        figure.end();
+        cellStruct.add(() => {
+          doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#000000');
+          doc.text(cell.warning.text, cellX + padding + (stacked ? 0 : WARN_W), y + (stacked ? WARN_SIZE + 2 : 0), {
+            width: width - (stacked ? 0 : WARN_W), align: stacked ? 'center' : 'left', link: null, underline: false, oblique: false, continued: false,
           });
         });
       }

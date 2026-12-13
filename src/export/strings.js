@@ -100,6 +100,11 @@ export const PAIR_COLUMNS = ['Picture', 'Text', 'Text size', 'Colours'];
 export const UNCHECKED_COLUMNS = ['Picture', 'Area', 'Colours'];
 export const NO_TEXT = 'No text detected';
 export const DEPENDS_ON_SIZE = 'Depends on your text size';
+/** Beside the colours of a pair that is less certain, with a warning triangle. */
+export const UNCERTAIN_NOTE = 'Estimate: small or blurred text. Check by hand.';
+/** Under a pass for an image, or for all of them, that includes such a pair. */
+export const ESTIMATE_DEPENDS = 'Relies on an estimate. Check by hand.';
+export const WARNING_ALT = 'Warning';
 export const CHECK_COLUMNS = ['Check', 'Value', 'Status', 'What it means'];
 export const CHECKS_HEADING = 'What the checks mean';
 export const textColourLabel = (hex) => `Text ${hex}`;

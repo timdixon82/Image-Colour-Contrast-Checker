@@ -204,6 +204,10 @@ function summariseReport(colourPairs, on, unchecked) {
   return { verdict, flag: verdict === 'FAIL', detail };
 }
 
+// A box this tall (screen pixels) is a large line, whatever size its pieces
+// read as: texture behind a title can pass for small glyphs.
+const SMALL_LINE = 48;
+
 // ── OCR filter ───────────────────────────────────────────────────────────────
 
 /**
@@ -273,6 +277,7 @@ export function buildColourPairs(findings, threshold = 25) {
           p.requiredAaa = f.requiredAaa;
         }
         // The worst box goes first: a results row shows bboxes[0] as its picture.
+        if (f.uncertain) p.uncertain = true;
         p.examples[worse ? 'unshift' : 'push'](f.text);
         p.bboxes[worse ? 'unshift' : 'push'](f.bbox);
         merged = true;
@@ -288,6 +293,7 @@ export function buildColourPairs(findings, threshold = 25) {
         required:    f.required,
         passAaa:     f.passAaa,
         requiredAaa: f.requiredAaa,
+        ...(f.uncertain && { uncertain: true }),
         examples:    [f.text],
         bboxes:      [f.bbox]
       });
@@ -376,7 +382,10 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
       bbox,
       required, requiredAaa,
       pass:     cr >= required,
-      passAaa:  cr >= requiredAaa
+      passAaa:  cr >= requiredAaa,
+      // Blur only counts against small text; an estimate always counts.
+      uncertain: !!(result.estimated
+        || (result.soft && required === thresholdsFor(0).required && h / scale < SMALL_LINE))
     });
   }
 

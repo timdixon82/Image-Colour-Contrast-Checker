@@ -79,6 +79,9 @@
  * @property {boolean}  sizeFlipAaa  The choice turns a detected-size AAA fail into a pass
  * @property {boolean}  sizeFlipCvd  The choice turns a detected-size colour vision fail into a pass
  * @property {boolean}  sizeFlipCognitive  The choice turns a detected-size cognitive fail into a pass
+ * @property {boolean}  [uncertain] The colours of one of its boxes are less certain:
+ *                                  estimated from stroke centres, or small blurred
+ *                                  text. Marked in every output; no verdict changes
  * @property {string[]} examples    Sample words from this pair
  * @property {BBox[]}   bboxes      All bboxes that belong to this pair
  * @property {{deuteranopia:CvdContrast,protanopia:CvdContrast,tritanopia:CvdContrast}} cvd
