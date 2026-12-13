@@ -20,7 +20,7 @@ vi.mock('../lib/pdf-ua/index.js', async (orig) => {
 });
 
 import { analyseImage, CHECK_IDS } from '../core/analyse.js';
-import { CHECK_OPTIONS } from './strings.js';
+import { CHECK_OPTIONS, passScopeNote } from './strings.js';
 import {
   pairBadges, badgeWord, wcagLine, advancedLine, resultDetail, imageBadges, overallLine
 } from './checks.js';
@@ -68,7 +68,8 @@ function barePasses(lines, ids) {
     }
     return false;
   };
-  return lines.filter((l) => /\bpass(es)?\b/i.test(l) && !names.some((n) => hasName(l, n)));
+  // The limit on every pass is not a verdict, so it names no check.
+  return lines.filter((l) => l !== passScopeNote() && /\bpass(es)?\b/i.test(l) && !names.some((n) => hasName(l, n)));
 }
 
 describe.each(Object.entries(SELECTIONS))('no bare Pass: %s', (_label, ids) => {

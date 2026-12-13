@@ -3,11 +3,17 @@
  * cards and override wording of a colour pair.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { analyseImage, setPairSize, CHECK_IDS } from '../core/analyse.js';
 import { summaryCards, pairBadges, checkLine, pairChecks, reliesOnChoice } from '../export/checks.js';
 import { screenScope, screenSizeStatus } from '../export/strings.js';
-import { detailContent } from './report-view.js';
+import { detailContent, renderImageCard, renderResultsHeader } from './report-view.js';
 import { scaleSource } from './settings.js';
+
+vi.mock('../render/canvas.js', () => {
+  const picture = () => ({ dataUrl: '' });
+  return { makeClip: picture, makePreview: picture, makeSwatch: picture, makeCbSim: picture };
+});
 
 // Grey bars on white. 0: passes AA and AAA; 114: fails AAA only; 136: fails AA.
 function report(grey, checks) {
@@ -57,6 +63,32 @@ describe('scope statement on screen', () => {
   });
 });
 
+describe('results layout', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says under the scope line what a pass leaves out', () => {
+    let shown;
+    vi.stubGlobal('document', { createElement: el });
+    renderResultsHeader({ replaceChildren: (...kids) => { shown = kids; } }, CHECK_IDS);
+    expect(shown.map((p) => p.textContent)[1]).toMatch(/^A pass covers only the text that was found\./);
+  });
+
+  it('puts the closed colour-blindness views above the result rows', () => {
+    vi.stubGlobal('document', { createElement: el, createElementNS: (_, tag) => el(tag) });
+    const entry = { id: 'a', filename: 'a.png', sourceCanvas: {}, report: { hasText: false, colourPairs: [], checks: CHECK_IDS } };
+    const card = renderImageCard(el('div'), entry);
+    expect(card.children.map((c) => c.className)).toEqual(['image-head', 'image-views', 'sims', 'plain pair-list']);
+    expect(card.children[2].hidden).toBe(true);
+  });
+
+  it('puts "What checks can be performed?" before the step buttons', () => {
+    const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    const order = ['id="help"', 'id="check-glossary"', 'class="steps"'].map((s) => page.indexOf(s));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(order[0]).toBeGreaterThan(-1);
+  });
+});
+
 describe('a text size set by hand', () => {
   it('is marked on the row and in the detail line', () => {
     const r = report(136);
@@ -81,6 +113,7 @@ function el(tag) {
   const node = {
     tag, hidden: false, textContent: '', className: '', children: [], attrs: {},
     append(...kids) { node.children.push(...kids); },
+    replaceChildren(...kids) { node.children = kids; },
     setAttribute(name, value) { node.attrs[name] = value; },
     addEventListener(type, fn) { node[`on${type}`] = fn; }
   };

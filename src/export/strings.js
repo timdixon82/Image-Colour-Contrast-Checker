@@ -284,6 +284,9 @@ export const screenScope = (ids) => (ids.length >= CHECK_OPTIONS.length
   : `Only these checks run: ${CHECK_OPTIONS.filter((o) => ids.includes(o.id)).map((o) => o.label).join(', ')}.`)
   + ' Automated results: check by hand before you cite them.';
 
+/** The limit of any pass, on the results screen and in both reports. */
+export const passScopeNote = () => 'A pass covers only the text that was found. Very faint or small text may be missed.';
+
 /** The line under each verdict card: how many colour pairs share the worst result. */
 export const summaryCount = (status, count, total) => {
   const [one, many] = {

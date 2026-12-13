@@ -90,13 +90,6 @@
     </header>
 
     <main id="app" tabindex="-1">
-      <nav class="steps" aria-label="Steps">
-        <ol role="list">
-          <li><button type="button" class="button" aria-current="step">1 Images<span class="step-comma"></span><span class="step-note sr-only"></span></button></li>
-          <li><button type="button" class="button" aria-disabled="true">2 Settings<span class="step-comma">,</span><span class="step-note sr-only"> not ready</span></button></li>
-          <li><button type="button" class="button" aria-disabled="true">3 Results<span class="step-comma">,</span><span class="step-note sr-only"> not ready</span></button></li>
-        </ol>
-      </nav>
       <div class="help-bar">
         <button type="button" id="help" class="button" aria-expanded="false" aria-controls="check-glossary">What checks can be performed?</button>
       </div>
@@ -145,6 +138,14 @@
         </details>
         <div id="thresholds" class="thresholds"></div>
       </section>
+
+      <nav class="steps" aria-label="Steps">
+        <ol role="list">
+          <li><button type="button" class="button" aria-current="step">1 Images<span class="step-comma"></span><span class="step-note sr-only"></span></button></li>
+          <li><button type="button" class="button" aria-disabled="true">2 Settings<span class="step-comma">,</span><span class="step-note sr-only"> not ready</span></button></li>
+          <li><button type="button" class="button" aria-disabled="true">3 Results<span class="step-comma">,</span><span class="step-note sr-only"> not ready</span></button></li>
+        </ol>
+      </nav>
 
       <p id="file-alert" class="file-alert" role="alert"></p>
       <p id="app-status" class="status" role="status" aria-atomic="true"></p>

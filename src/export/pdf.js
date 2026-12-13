@@ -28,7 +28,7 @@ import {
 } from '../lib/pdf-ua/index.js';
 
 import {
-  APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
+  APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, passScopeNote, checkInfoUrl,
   vestibularCheckerUrl, webaimCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, WEBAIM_LABEL,
   checkerLinkName, CHECK_ELSEWHERE, densityLine, sizeLine,
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
@@ -512,6 +512,7 @@ async function buildDocument(entries, timestamp, failed) {
   generatedBy(doc);
   doc.moveDown(0.5);
   body(doc, reportScope(entries).sentence, { font: 'Medium' });
+  body(doc, passScopeNote());
   doc.moveDown(0.5);
   drawDisclaimer(doc);
 

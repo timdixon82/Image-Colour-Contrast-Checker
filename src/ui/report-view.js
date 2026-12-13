@@ -10,7 +10,7 @@ import { makeClip, makePreview, makeSwatch, makeCbSim } from '../render/canvas.j
 import {
   THRESHOLDS_FOOTER, CVD_TYPES,
   vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL,
-  screenScope, cbSimAlt, previewAlt, NO_TEXT, DEPENDS_ON_SIZE,
+  screenScope, passScopeNote, cbSimAlt, previewAlt, NO_TEXT, DEPENDS_ON_SIZE,
   CB_VIEWS_LABEL, forFile, SIZE_OPTIONS, SIZE_LABEL, screenSizeStatus, effectiveLarge, isOverridden,
   swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName,
   uncheckedHeading, uncheckedItem, UNCHECKED_NOTE
@@ -47,7 +47,10 @@ const picture = (src, alt, className) => {
  * @param {string[]} checks  the check ids that were run
  */
 export function renderResultsHeader(headerEl, checks) {
-  headerEl.replaceChildren(make('p', 'report-scope', screenScope(checks)));
+  headerEl.replaceChildren(
+    make('p', 'report-scope', screenScope(checks)),
+    make('p', 'report-scope', passScopeNote())
+  );
 }
 
 export function renderThresholdsFooter(footerEl) {
@@ -120,12 +123,11 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
 
   drawRollup();
   card.append(head);
+  // Colour-blindness views apply to the whole image, text or not.
+  renderCbSim(card, entry);
   if (report.unchecked?.length) card.append(uncheckedList(report.unchecked));
   card.append(list);
   drawPairs();
-
-  // Colour-blindness views apply to the whole image, text or not.
-  renderCbSim(card, entry);
 
   cardsEl.append(card);
   return card;
@@ -295,7 +297,7 @@ export function detailContent(p, on, id) {
 function renderCbSim(card, entry) {
   const { sourceCanvas, filename, id } = entry;
 
-  const foot   = make('div', 'image-foot');
+  const views  = make('div', 'image-views');
   const button = make('button', 'link-button', CB_VIEWS_LABEL);
   button.type = 'button';
   button.append(make('span', 'sr-only', forFile(filename)));
@@ -303,7 +305,7 @@ function renderCbSim(card, entry) {
   grid.id = `sims-${id}`;
   button.setAttribute('aria-controls', grid.id);
   disclosure(button, grid);
-  foot.append(button);
+  views.append(button);
 
   entry.cbSimAssets = [];
   for (const t of CVD_TYPES) {
@@ -317,5 +319,5 @@ function renderCbSim(card, entry) {
     entry.cbSimAssets.push({ key: t.key, label: t.label, note: t.note, dataUrl: sim.dataUrl });
   }
 
-  card.append(foot, grid);
+  card.append(views, grid);
 }

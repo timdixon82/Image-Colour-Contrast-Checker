@@ -20,12 +20,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { deflateSync } from 'node:zlib';
 
 import { buildPdf, PDF_TEXT_PAIRS } from './pdf.js';
-import { sizeLine } from './strings.js';
+import { sizeLine, passScopeNote } from './strings.js';
 
-// PDF text is compressed, so spy on the size line the PDF asks for instead.
+// PDF text is compressed, so spy on the lines the PDF asks for instead.
 vi.mock('./strings.js', async (orig) => {
   const m = await orig();
-  return { ...m, sizeLine: vi.fn(m.sizeLine) };
+  return { ...m, sizeLine: vi.fn(m.sizeLine), passScopeNote: vi.fn(m.passScopeNote) };
 });
 import { hexToRgb, luminance, wcagContrast } from '../core/contrast.js';
 import { veraPdfAvailable, verapdfXml } from '../lib/pdf-ua/verapdf-test-utils.js';
@@ -205,5 +205,13 @@ describe('pdf text size line', () => {
     await buildPdf([e], '1 June 2026 at 10:00');
     expect(sizeLine).toHaveBeenCalledWith(set);
     expect(sizeLine.mock.results[0].value).toBe('Large: 24 px or more. Manual override (detected: small)');
+  });
+});
+
+describe('pdf pass limit line', () => {
+  it('asks for the line that says what a pass leaves out', async () => {
+    passScopeNote.mockClear();
+    await buildPdf([entries[0]], '1 June 2026 at 10:00');
+    expect(passScopeNote).toHaveBeenCalled();
   });
 });

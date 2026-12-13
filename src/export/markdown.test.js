@@ -13,6 +13,11 @@ describe('Markdown report', () => {
       .toContain('Image scale used: 2x');
   });
 
+  it('says what a pass leaves out, under the scope sentence', () => {
+    expect(buildMarkdown([entry(true)], 'now'))
+      .toMatch(/This report checks .*\*\*\n\nA pass covers only the text that was found\. Very faint or small text may be missed\.\n/);
+  });
+
   it('says nothing about scale when there is no text to size', () => {
     expect(buildMarkdown([entry(false)], 'now')).not.toContain('Image scale used');
   });

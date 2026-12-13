@@ -1,5 +1,5 @@
 /**
- * "What checks can be performed?": the section under the step buttons, opened
+ * "What checks can be performed?": the section above the step buttons, opened
  * in place. The text lives in index.html.
  *
  * @module ui/glossary

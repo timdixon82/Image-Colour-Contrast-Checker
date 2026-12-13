@@ -143,11 +143,11 @@ The orchestrator is `main.js`. It runs this pipeline for each file and calls the
 
 ### The three steps
 
-One page, one step shown at a time. Above them are a "Steps" navigation of three buttons and the "What checks can be performed?" button. `show()` in `main.js` is the only way a step changes: it focuses the step heading, sets the page title and redraws the buttons. Nothing moves on page load, and choosing files does not move on (WCAG 3.2.5).
+One page, one step shown at a time. Above them are the "What checks can be performed?" button, then a "Steps" navigation of three buttons. `show()` in `main.js` is the only way a step changes: it focuses the step heading, sets the page title and redraws the buttons. Nothing moves on page load, and choosing files does not move on (WCAG 3.2.5).
 
 1. Choose images (`#landing`). Files are decoded and the image scale guessed as they are added (`prepare()`). OCR does not run yet. "Continue" goes to step 2. A dropped file that is not an image is named in `#file-alert`.
 2. Settings (`#settings`): image scale per image (the scale, where it came from, and a Change button), one line saying how many checks are on with the six behind "Choose checks", "Check images", then progress. The controls and step buttons are locked while images are checked. A drop here adds the files and stays on the step.
-3. Results (`#results`): scope line, three verdict cards, the download and "Start again" buttons, failed images, the text size note, then a level 3 heading for each image. A drop here adds nothing and says so.
+3. Results (`#results`): scope line and the line saying what a pass leaves out, three verdict cards, the download and "Start again" buttons, failed images, the text size note, then a level 3 heading for each image. A drop here adds nothing and says so.
 
 **Stale results (`ui/steps.js`).** `signature()` covers the file ids, each image scale and the checks. `main.js` keeps the signature that made the results in `state.checked`. Step 3 opens only while it matches; otherwise the button reads "out of date" and the results and downloads cannot be reached. Changing back makes them current again. A change of scale on a result card re-judges at once and updates the signature. A text size choice is not in the signature; it updates at once and is kept through a recheck (`entry.sizeChoices`). `entry.detections` is kept, so a recheck does not read an image's text twice.
 
@@ -224,8 +224,8 @@ One page, one step shown at a time. Above them are a "Steps" navigation of three
   `export/checks.js`. A Pass reads "Incomplete" while an image could not be
   checked.
 - Each image card shows the preview, image scale control, AA, AAA and Advanced
-  tiles, one row per colour pair (crop, words, text size, colours, tiles, a
-  details button), then "Colour-blindness views" behind a button. The row order
+  tiles, "Colour-blindness views" behind a button, then one row per colour pair
+  (crop, words, text size, colours, tiles, a details button). The row order
   is fixed per analysis (`entry.pairOrder`), so a size change never moves a row.
 - The colours are one generated picture (`makeSwatch()`), so a restyled page
   cannot alter them; the hex values are text beside it. Reports pair them the
