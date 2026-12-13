@@ -112,6 +112,15 @@ export const pairHeading = (p, twin = false) =>
 export const CROP_MARK = '\u2026';
 export const CROP_NOTE = 'Three dots (\u2026) after a picture mean it shows only the start of a long line. The whole line was still checked.';
 export const CROP_CUT_HIDDEN = 'Picture shows only the start of this line.';
+/** The note on screen, where the picture opens. Reports keep CROP_NOTE. */
+export const SCREEN_CROP_NOTE = `${CROP_NOTE} Select a picture to see the whole line.`;
+/* The pictures that open: each button's name, and the alt text of what it shows. */
+export const showLine = (words) => `Show the whole line: ${words}`;
+export const wholeLineAlt = (words) => `The whole line: ${words}`;
+export const showArea = ({ text }, i) => `Show the whole of area ${i + 1}${text ? `: may read "${text}"` : ''}`;
+export const wholeAreaAlt = ({ place }) => `The whole area near the ${place} that could not be checked`;
+export const showPicture = (filename) => `Show the whole picture: ${filename}`;
+export const wholePictureAlt = (filename) => `The whole of ${filename}`;
 export const cropAlt = (words, cut) => `Picture of ${cut ? 'the start of ' : ''}the text ${words}`;
 /** A report's heading over one pair's checks, which the screen keeps behind a button. */
 export const detailsHeading = (pair, words) => `Details: ${words}. ${pair}`;

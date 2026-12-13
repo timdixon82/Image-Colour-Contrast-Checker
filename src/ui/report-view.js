@@ -6,22 +6,23 @@
  * @module ui/report-view
  */
 
-import { makeClip, makePreview, makeSwatch, makeCbSim } from '../render/canvas.js';
+import { makeClip, makePreview, makeSwatch, makeCbSim, sourceDataUrl } from '../render/canvas.js';
 import {
   THRESHOLDS_FOOTER, CVD_TYPES,
   vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL,
-  screenScope, passScopeNote, cbSimAlt, previewAlt, NO_TEXT, DEPENDS_ON_SIZE,
+  screenScope, passScopeNote, cbSimAlt, NO_TEXT, DEPENDS_ON_SIZE,
   CB_VIEWS_LABEL, forFile, SIZE_OPTIONS, SIZE_LABEL, screenSizeStatus, effectiveLarge, isOverridden,
   swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName,
-  uncheckedHeading, uncheckedItem, uncheckedColours, uncheckedAlt, UNCHECKED_NOTE,
-  CROP_MARK, CROP_NOTE, CROP_CUT_HIDDEN
+  uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE,
+  CROP_MARK, SCREEN_CROP_NOTE, CROP_CUT_HIDDEN,
+  showLine, wholeLineAlt, showArea, wholeAreaAlt, showPicture, wholePictureAlt
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice, imageBadges
 }                                                                   from '../export/checks.js';
 import { densityControl, scaleSource } from './settings.js';
 import { lineStartWidth } from '../core/split-boxes.js';
-import { iconButton, disclosure } from './icons.js';
+import { iconButton, disclosure, pictureButton } from './icons.js';
 
 /** Widest row crop, in crop heights: under 10rem at the 2.75rem set in styles.css. */
 const CROP_RATIO = 3.6;
@@ -97,9 +98,17 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   about.append(title);
   const rollup = make('div', 'rollup');
   const drawRollup = () => rollup.replaceChildren(tiles(entry.report));
-  head.append(picture(entry.previewDataUrl, previewAlt(filename), 'thumb'), about, rollup);
+  const [open, whole] = pictureButton({
+    shown: picture(entry.previewDataUrl, '', 'thumb'),
+    name: showPicture(filename),
+    alt: wholePictureAlt(filename),
+    full: () => sourceDataUrl(sourceCanvas),
+    id: `whole-image-${id}`
+  });
+  // The opened picture comes last, so it takes its own row under the header.
+  head.append(open, about, rollup, whole);
 
-  const cropNote = make('p', 'muted crop-note', CROP_NOTE);
+  const cropNote = make('p', 'muted crop-note', SCREEN_CROP_NOTE);
   const list = make('ul', 'plain pair-list');
   list.setAttribute('role', 'list');
   const drawPairs = () => {
@@ -150,9 +159,16 @@ function uncheckedList(entry) {
     const words = make('div');
     words.append(make('p', '', uncheckedItem(u, i)), make('p', 'muted', `Colours: ${uncheckedColours(u)}`));
     const item = make('li');
-    item.append(picture(dataUrl, uncheckedAlt(u), 'area-picture'));
+    const [open, whole] = pictureButton({
+      shown: picture(dataUrl, '', 'area-picture'),
+      name: showArea(u, i),
+      alt: wholeAreaAlt(u),
+      full: () => dataUrl,
+      id: `whole-area-${entry.id}-${i}`
+    });
+    item.append(open);
     if (u.fgHex) item.append(picture(makeSwatch(u.fgHex, u.bgHex).dataUrl, '', 'swatch-picture'));
-    item.append(words);
+    item.append(words, whole);
     list.append(item);
   });
   const box = make('div', 'unchecked');
@@ -188,27 +204,39 @@ function tiles(report, pair) {
 /**
  * The first line of a pair, drawn at one height so its letters stay readable.
  * A long line shows its start, with three dots beside it that a note explains.
+ * The picture is a button that opens the whole line under the row.
  */
-function rowCrop(sourceCanvas, box) {
+function rowCrop(sourceCanvas, box, { id, words, name }) {
   // The margin grows with the text: a read box can sit tight on, or inside, the letters.
   const margin = Math.ceil(box.h / 4);
   const max    = Math.floor(CROP_RATIO * (box.h + 2 * margin)) - margin;
   const cut    = box.w + margin > max;
   let shown = box;
   if (cut) {
-    const line = sourceCanvas.getContext('2d').getImageData(box.x, box.y, box.w, box.h);
+    const pixels = sourceCanvas.getContext('2d').getImageData(box.x, box.y, box.w, box.h);
     // makeClip pads both sides alike, so take the right-hand padding off first.
-    shown = { ...box, w: lineStartWidth(line, max, margin) - margin };
+    shown = { ...box, w: lineStartWidth(pixels, max, margin) - margin };
   }
-  const crop = make('div', 'crop');
+  const line = make('span', 'crop-line');
   const { dataUrl } = makeClip(sourceCanvas, [shown], margin, false);
-  crop.append(picture(dataUrl, '', 'crop-picture'));
+  line.append(picture(dataUrl, '', 'crop-picture'));
   if (cut) {
     const mark = make('span', 'crop-more', CROP_MARK);
     mark.setAttribute('aria-hidden', 'true');
-    crop.append(mark, make('span', 'sr-only', CROP_CUT_HIDDEN));
+    line.append(mark);
   }
-  return { crop, dataUrl, cut };
+  const [open, whole] = pictureButton({
+    shown: line,
+    name: showLine(name),
+    alt: wholeLineAlt(words),
+    full: () => makeClip(sourceCanvas, [box], margin, false).dataUrl,
+    id: `whole-${id}`
+  });
+  whole.className += ' whole-line';
+  const crop = make('div', 'crop');
+  crop.append(open);
+  if (cut) crop.append(make('span', 'sr-only', CROP_CUT_HIDDEN));
+  return { crop, whole, dataUrl, cut };
 }
 
 /** One colour pair: crop, words, text size, colours, verdicts and the details button. */
@@ -227,7 +255,9 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   override.id = `override-${id}`;
   wordsBox.append(make('h4', '', words), override);
 
-  const { crop, dataUrl, cut } = rowCrop(sourceCanvas, p.bboxes[0]);
+  const { crop, whole, dataUrl, cut } = rowCrop(sourceCanvas, p.bboxes[0], {
+    id, words, name: twin ? `${words}, text ${p.fgHex} on ${p.bgHex}` : words
+  });
   entry.pairAssets.push({ pair: p, cropDataUrl: dataUrl, cut });
 
   const sizeBox = make('div', 'pair-size');
@@ -269,7 +299,7 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   });
   paint();
 
-  row.append(wordsBox, crop, sizeBox, colours, verdicts, more);
+  row.append(wordsBox, crop, sizeBox, colours, verdicts, more, whole);
   item.append(row, detail);
   return item;
 }

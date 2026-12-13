@@ -1,5 +1,5 @@
 /**
- * Small line icons and the round icon-only button that shows one.
+ * Small line icons and the buttons that show one.
  *
  * @module ui/icons
  */
@@ -10,11 +10,7 @@ const PATHS = {
   cross: 'M6 6l12 12M18 6L6 18'
 };
 
-/** A round button, 44 pixels square. `name` is read, not shown. */
-export function iconButton(icon, name, className = '') {
-  const button = document.createElement('button');
-  button.type      = 'button';
-  button.className = `icon-button ${className}`.trim();
+function lineIcon(icon) {
   const ns  = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -23,11 +19,23 @@ export function iconButton(icon, name, className = '') {
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('d', PATHS[icon]);
   svg.append(path);
+  return svg;
+}
+
+function namedButton(className, name, ...shown) {
+  const button = document.createElement('button');
+  button.type      = 'button';
+  button.className = className;
   const text = document.createElement('span');
   text.className   = 'sr-only';
   text.textContent = name;
-  button.append(svg, text);
+  button.append(...shown, text);
   return button;
+}
+
+/** A round button, 44 pixels square. `name` is read, not shown. */
+export function iconButton(icon, name, className = '') {
+  return namedButton(`icon-button ${className}`.trim(), name, lineIcon(icon));
 }
 
 /** Makes `button` open and close `panel` in place. Focus stays on the button. */
@@ -38,4 +46,36 @@ export function disclosure(button, panel) {
   };
   show(false);
   button.addEventListener('click', () => show(panel.hidden));
+}
+
+/**
+ * A picture that is itself a button: it opens the whole picture in the page.
+ *
+ * @param {Object} opts
+ * @param {Node} opts.shown      what the closed button shows; its images need no alt
+ * @param {string} opts.name     the button's name
+ * @param {string} opts.alt      alt text of the whole picture
+ * @param {() => string} opts.full  its source, drawn only when first opened
+ * @param {string} opts.id       id of the panel
+ * @returns {[HTMLButtonElement, HTMLDivElement]}  the button and its panel
+ */
+export function pictureButton({ shown, name, alt, full, id }) {
+  const cue = lineIcon('down');
+  cue.setAttribute('class', 'picture-cue');
+  const button = namedButton('picture-button', name, shown, cue);
+  const panel = document.createElement('div');
+  panel.className = 'whole-picture';
+  panel.id = id;
+  button.setAttribute('aria-controls', id);
+  disclosure(button, panel);
+  let drawn = false;
+  button.addEventListener('click', () => {
+    if (drawn) return;
+    drawn = true;
+    const img = document.createElement('img');
+    img.src = full();
+    img.alt = alt;
+    panel.append(img);
+  });
+  return [button, panel];
 }

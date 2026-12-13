@@ -582,6 +582,29 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .image-item { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: var(--space-4); align-items: center; padding: var(--space-3); overflow-wrap: anywhere; }
 .image-item-failed { grid-column: 1 / 3; color: var(--fail); font-weight: var(--weight-bold); }
 .thumb { display: block; width: 100%; max-width: 12rem; height: auto; max-height: 12rem; object-fit: contain; object-position: left; border: 1px solid var(--fg-muted); border-radius: 6px; }
+
+/* A picture that opens in full. The chevron under it is the visible cue. */
+.picture-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  max-width: 100%;
+  padding: 3px;
+  background: transparent;
+  border: 1px solid var(--fg-muted);
+  border-radius: 8px;
+  color: var(--accent-small);
+  cursor: pointer;
+}
+.picture-button:hover, .picture-button[aria-expanded="true"] { background: var(--accent-subtle); }
+.picture-cue { flex: none; width: 18px; height: 18px; fill: none; stroke: currentcolor; stroke-width: 2.2; stroke-linecap: round; }
+.picture-button[aria-expanded="true"] .picture-cue { transform: rotate(180deg); }
+.whole-picture { grid-column: 1 / -1; flex-basis: 100%; min-width: 0; }
+.whole-picture img { display: block; width: 100%; height: auto; border: 1px solid var(--fg-muted); border-radius: 4px; }
+.whole-line img { max-height: 12rem; object-fit: contain; object-position: left; }
 .scale-control { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); overflow-wrap: anywhere; }
 .scale-help { border-left: 4px solid var(--warn); background: var(--warn-bg); color: var(--warn); padding: var(--space-2) var(--space-3); padding-inline-end: max(var(--space-3), calc(100% - 65ch)); border-radius: 6px; font-size: var(--text-sm); }
 .button[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
@@ -733,7 +756,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   align-items: center;
   padding: var(--space-2) var(--space-4);
 }
-.crop { grid-area: crop; display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.crop { grid-area: crop; display: flex; min-width: 0; }
+.crop-line { display: flex; align-items: center; gap: var(--space-1); max-width: 100%; }
 .crop-picture { display: block; min-width: 0; max-width: 100%; height: 2.75rem; object-fit: contain; object-position: left; border: 1px solid var(--fg-muted); border-radius: 4px; }
 .crop-more { font-weight: var(--weight-bold); }
 .pair-words { grid-area: words; min-width: 0; }
@@ -1010,9 +1034,9 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   .summary { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .summary .card { padding: var(--space-2) var(--space-3); }
   .image-head { grid-template-columns: minmax(0, 1fr); }
-  .image-head .thumb { max-width: 9rem; }
+  .image-head > .picture-button { justify-self: start; width: 9rem; }
   .image-item { grid-template-columns: minmax(0, 1fr) auto; }
-  .image-item .thumb { grid-column: 1 / -1; }
+  .image-item > .picture-button { grid-column: 1 / -1; justify-self: start; width: 9rem; }
   .image-item-failed { grid-column: 1; }
   .pair-row { grid-template-columns: minmax(0, 1fr) var(--hit); grid-template-areas: "words more" "crop crop" "size size" "colours colours" "tiles tiles"; }
   .check-options label { grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-3); }

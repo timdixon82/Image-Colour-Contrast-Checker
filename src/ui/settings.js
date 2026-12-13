@@ -5,14 +5,14 @@
  * @module ui/settings
  */
 
-import { makeThumb } from '../render/canvas.js';
+import { makeThumb, sourceDataUrl } from '../render/canvas.js';
 import { isFromFile } from '../core/screenshot-scale.js';
 import {
   DENSITY_LABEL, DENSITY_OPTIONS, DENSITY_SET_ALL_LABEL, DENSITY_SET_ALL_PROMPT,
-  densityLabelSuffix, failedImage, previewAlt, REMOVE_LABEL, removeSuffix, densityNow, SCALE_FROM_FILE,
+  densityLabelSuffix, failedImage, showPicture, wholePictureAlt, REMOVE_LABEL, removeSuffix, densityNow, SCALE_FROM_FILE,
   SCALE_GUESSED, SCALE_SET, DENSITY_CHANGE_LABEL, densityChangeSuffix
 } from '../export/strings.js';
-import { iconButton } from './icons.js';
+import { iconButton, pictureButton } from './icons.js';
 
 function hidden(text) {
   const span = document.createElement('span');
@@ -136,20 +136,26 @@ export function renderSettings(listEl, setAllEl, entries, helpId, onSetAll, onRe
       const error = document.createElement('p');
       error.className   = 'image-item-failed';
       error.textContent = failedImage(entry.filename, entry.error);
-      item.append(error);
+      item.append(error, removeButton(entry, entries, onRemove));
     } else {
       // Drawn at more than the size shown, to stay sharp on a high density screen.
       const thumb = document.createElement('img');
       thumb.className = 'thumb';
       thumb.src = makeThumb(entry.sourceCanvas, 480).dataUrl;
-      thumb.alt = previewAlt(entry.filename);
+      thumb.alt = '';
+      const [open, whole] = pictureButton({
+        shown: thumb,
+        name: showPicture(entry.filename),
+        alt: wholePictureAlt(entry.filename),
+        full: () => sourceDataUrl(entry.sourceCanvas),
+        id: `whole-set-${entry.id}`
+      });
       const body = document.createElement('div');
       const name = document.createElement('h4');
       name.textContent = entry.filename;
       body.append(name, control(entry));
-      item.append(thumb, body);
+      item.append(open, body, removeButton(entry, entries, onRemove), whole);
     }
-    item.append(removeButton(entry, entries, onRemove));
     listEl.append(item);
   }
 }
