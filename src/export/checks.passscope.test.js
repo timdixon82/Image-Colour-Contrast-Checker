@@ -24,7 +24,7 @@ vi.mock('../lib/pdf-ua/index.js', async (orig) => {
 import { analyseImage, CHECK_IDS } from '../core/analyse.js';
 import { CHECK_OPTIONS, passScopeNote } from './strings.js';
 import {
-  pairBadges, badgeWord, wcagLine, advancedLine, resultDetail, imageBadges, overallLine
+  pairBadges, badgeWord, wcagLine, advancedLine, imageBadges, overallLine, summaryCards
 } from './checks.js';
 import { buildMarkdown } from './markdown.js';
 import { buildPdf } from './pdf.js';
@@ -72,7 +72,9 @@ function barePasses(lines, ids) {
     return false;
   };
   // The limit on every pass is not a verdict, so it names no check.
-  return lines.filter((l) => l !== passScopeNote() && /\bpass(es)?\b/i.test(l) && !names.some((n) => hasName(l, n)));
+  // Nor is a card's count of pairs, which sits under the check's name.
+  const count = /(^|\| )\d+ of \d+ colour pairs? pass(es)?/;
+  return lines.filter((l) => l !== passScopeNote() && !count.test(l) && /\bpass(es)?\b/i.test(l) && !names.some((n) => hasName(l, n)));
 }
 
 /** Markdown lines, with each table cell prefixed by its column heading. */
@@ -80,9 +82,13 @@ function headedLines(md) {
   let head = null;
   return md.split('\n').flatMap((line, i, all) => {
     if (!line.startsWith('|')) { head = null; return [line]; }
-    if (all[i + 1]?.startsWith('|---')) { head = line.split(' | '); return []; }
+    if (/^\|(---|:---:)\|/.test(all[i + 1] ?? '')) {
+      const full = { AA: 'WCAG AA', AAA: 'WCAG AAA', Advanced: 'Advanced checks' };
+      head = line.split(' | ').map((c) => { const name = c.replace(/^\| | \|$/g, ''); return full[name] ?? name; });
+      return [];
+    }
     // The check tables name the check on each row, so those rows stay whole.
-    if (!head || /^\| Check\b/.test(head.join(' | '))) return [line];
+    if (!head || head[0] === 'Check') return [line];
     return line.split(' | ').map((cell, n) => `${head[n]} ${cell}`);
   });
 }
@@ -92,7 +98,7 @@ describe.each(Object.entries(SELECTIONS))('no bare Pass: %s', (_label, ids) => {
     for (const rgb of COLOURS) {
       const r = report(rgb, ids);
       const screen = [
-        ...imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`), resultDetail(r), overallLine(r), wcagLine(r), advancedLine(r),
+        ...imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`), overallLine(r), wcagLine(r), advancedLine(r),
         ...r.colourPairs.flatMap((p) => pairBadges(p, ids).map((b) => `${b.label} ${badgeWord(b)}`))
       ].filter(Boolean);
       expect(barePasses(screen, ids), 'screen').toEqual([]);
@@ -132,20 +138,16 @@ describe('a pass names only the checks that passed', () => {
     expect(words(report(grey, both))).toEqual(['WCAG AA Pass', 'WCAG AAA Fail']);
   });
 
-  it('Markdown summary, result line and PDF text never claim an AAA pass', async () => {
+  it('Markdown and PDF tables put Pass and Fail in their own columns', async () => {
     const r = report(grey, both);
     const md = buildMarkdown([entryFor(r)], 'now');
-    expect(md).toContain('| Image | WCAG AA | WCAG AAA |\n');
-    expect(md).toContain('| **Pass** | **Fail** |');
-    expect(md).toContain('**Result:** WCAG AA: **Pass** · WCAG AAA: **Fail**');
-    expect(md).toContain('Passes: WCAG AA only. Fail: WCAG AAA.');
+    expect(md).toContain('| WCAG AA | WCAG AAA |\n|:---:|:---:|\n| **Pass** | **Fail** |');
+    expect(md).toContain('| Image | File | AA | AAA |\n');
     expect(md).not.toContain('PASS: WCAG AA and WCAG AAA');
-    expect(md).not.toContain('Passes: WCAG AA and WCAG AAA');
     pdfText.length = 0;
     await buildPdf([entryFor(r)], 'now');
     const text = pdfText.join('\n');
-    expect(text).toContain('WCAG AA: Pass');
-    expect(text).toContain('WCAG AAA: Fail');
+    expect(text).toContain('WCAG AA\nWCAG AAA\nPass\nFail');
     expect(text).not.toMatch(/pass(es)?: WCAG AA and/i);
   });
 
@@ -154,8 +156,7 @@ describe('a pass names only the checks that passed', () => {
   });
 
   it('uses singular agreement for one combination', () => {
-    const fail = resultDetail(report([136, 136, 136], both));
-    expect(fail).toMatch(/^1 of 1 colour combination fails /);
+    expect(summaryCards([report([136, 136, 136], both)], 0)[0].note).toBe('1 of 1 colour pair fails');
     expect(overallLine(report(grey, ['wcag-aa', 'apca', 'cvd', 'vestibular', 'cognitive']))).not.toMatch(/\b1 need review/);
   });
 });

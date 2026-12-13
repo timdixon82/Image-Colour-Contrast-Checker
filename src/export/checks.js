@@ -9,12 +9,11 @@
  * @module export/checks
  */
 
-import { CHECK_IDS, pairFails, cvdStatus } from '../core/analyse.js';
-import { thresholdsFor } from '../core/contrast.js';
+import { CHECK_IDS, cvdStatus } from '../core/analyse.js';
 import {
-  sizeFlippedNote, scopeSentence, splitWithScope, passNote, groupAllPass,
-  aaaFailBits, batchAnnouncement, shortfall, NO_TEXT,
-  DEPENDS_ON_SIZE, SIZE_DETECTED, isOverridden, summaryCount, INCOMPLETE, noTextNote, failedHeading,
+  sizeFlippedNote, passNote, groupAllPass,
+  aaaFailBits, batchAnnouncement, NO_TEXT,
+  DEPENDS_ON_SIZE, summaryCount, INCOMPLETE, noTextNote, failedHeading,
   uncheckedHeading
 } from './strings.js';
 
@@ -24,66 +23,11 @@ export const reportChecks = (report) => report?.checks ?? CHECK_IDS;
 /** True when fewer than all six checks were run. */
 export const isReduced = (report) => reportChecks(report).length < CHECK_IDS.length;
 
-/**
- * The scope statement for the top of every export. Uses the first entry: one
- * batch shares one selection.
- *
- * @param {import('../core/schema.js').AnalysedEntry[]} entries
- * @returns {{ sentence: string }}
- */
-export function reportScope(entries) {
-  const ids = reportChecks(entries[0]?.report);
-  return { sentence: scopeSentence(ids) };
-}
-
-/**
- * The result sentence for an image. A full report keeps the analysis wording;
- * a reduced one names the checks that were run and never reads as a full pass.
- */
-export function resultDetail(report) {
-  const missed = report.unchecked?.length;
-  if (!missed) return checkedDetail(report);
-  return `${checkedDetail(report).replace(/\.$/, '')}. ${uncheckedHeading(missed)}.`;
-}
-
-function checkedDetail(report) {
-  if (!report.hasText) return report.detail;
-  if (!isReduced(report)) return report.flag ? report.detail : withSizeCaveat(report.detail, report, ['wcag-aa']);
-  const ids  = reportChecks(report);
-  const n    = report.colourPairs.length;
-  const fail = report.colourPairs.filter((p) => pairFails(p, ids)).length;
-  const pairsWord = `colour combination${n === 1 ? '' : 's'}`;
-  const { passed, failed, review } = passSplit(report);
-  if (fail) {
-    const bad = report.colourPairs.filter((p) => ids.some((id) => severity(checkStatus(p, id)) === 2)).length;
-    return `${bad} of ${n} ${pairsWord} ${bad === 1 ? 'fails' : 'fail'} at least one check. ${shortfall(failed, review)}.`;
-  }
-  // The verdict is decided by AA, so a run check can still be short of a pass: name it.
-  return withSizeCaveat(`${n} ${pairsWord} checked. ${splitWithScope(passed, failed, review)}`, report, passed);
-}
-
 /** The pair flag saying a check passes only because of the size set by hand. */
 const SIZE_FLAGS = { 'wcag-aa': 'sizeFlipAa', 'wcag-aaa': 'sizeFlipAaa', cvd: 'sizeFlipCvd', cognitive: 'sizeFlipCognitive' };
 
 const reliesOnSetSize = (report, ids) =>
   report.colourPairs.some((p) => ids.some((id) => p[SIZE_FLAGS[id]]));
-
-/** Whether a check passes this pair only because OCR detected the text as large. */
-function reliesOnDetectedSize(p, id) {
-  if (!p.detectedLarge || isOverridden(p)) return false;
-  const small = thresholdsFor(0);
-  if (id === 'wcag-aa' || id === 'cognitive') return p.pass && p.contrast < small.required;
-  if (id === 'wcag-aaa') return p.passAaa && p.contrast < small.requiredAaa;
-  return id === 'cvd' && cvdStatus(p) === 'PASS' && Object.values(p.cvd).some((c) => c.contrast < small.required);
-}
-
-/** A sentence that claims a pass, followed by the screen's text size warnings that apply. */
-function withSizeCaveat(sentence, report, passed) {
-  const caveats = [];
-  if (reliesOnSetSize(report, passed)) caveats.push(`${DEPENDS_ON_SIZE}.`);
-  if (report.colourPairs.some((p) => passed.some((id) => reliesOnDetectedSize(p, id)))) caveats.push(SIZE_DETECTED);
-  return caveats.length ? [`${sentence.replace(/\.$/, '')}.`, ...caveats].join(' ') : sentence;
-}
 
 /**
  * The warning on an "all pass" group line. A detected size needs none here: the
@@ -93,20 +37,6 @@ const lineCaveat = (report, ids) => (reliesOnSetSize(report, ids) ? `. ${DEPENDS
 
 /** One check's status for one pair, as pairChecks() reports it. */
 const checkStatus = (p, id) => pairChecks(p, [id])[0].status;
-
-/**
- * The run checks every pair passes cleanly, and the run checks short of that:
- * failed by any pair, or otherwise needing review.
- */
-function passSplit(report) {
-  const worst = (id) => Math.max(...report.colourPairs.map((p) => severity(checkStatus(p, id))));
-  const ids   = reportChecks(report);
-  return {
-    passed: ids.filter((id) => worst(id) === 0),
-    failed: ids.filter((id) => worst(id) === 2),
-    review: ids.filter((id) => worst(id) === 1)
-  };
-}
 
 /**
  * The mark beside a pair: 'fail' when a run check fails the pair, 'warn' when

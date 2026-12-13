@@ -45,10 +45,10 @@ const inOrder = (text, parts) => {
 };
 
 const ORDER = [
-  'Image Colour Contrast Audit', 'All checks have been included', 'generated automatically',
-  '1 image could not be checked', 'Summary', 'Results for each image', 'shot.png',
-  'Image scale used: 1x', 'Colour combinations', 'on #FFFFFF, large text',
-  'Manual override (detected: small)', 'Depends on your text size', 'Check elsewhere',
+  'Image Colour Contrast Audit', 'All checks have been included', 'Automated results', 'very pale text',
+  'Summary', '1 image could not be checked', 'Text size is detected', 'Results for each image', 'shot.png',
+  'Image scale: 1x', 'Colour combinations', 'Manual override. A pass here relies on it.', 'Depends on your text size',
+  'on #FFFFFF, large text', 'Check elsewhere',
   'WebAIM', 'VADchecker', 'What the checks mean'
 ];
 
@@ -59,15 +59,17 @@ describe('reports match the screen', () => {
   it('Markdown: section order, columns and headings', () => {
     const md = buildMarkdown([e], 'now', failed);
     inOrder(md.slice(md.indexOf('## Image')), ORDER);
-    expect(md).toContain('| Colours | Text and size | WCAG AA | WCAG AAA | Advanced checks |');
-    expect(md).toContain('##### Text #888888 on #FFFFFF, large text');
+    expect(md).toContain('| WCAG AA | WCAG AAA | Advanced checks |\n|:---:|:---:|:---:|');
+    expect(md).toContain('| Image | File | AA | AAA | Advanced |\n|---|---|:---:|:---:|:---:|');
+    expect(md).toContain('| Text | Text size | Colours | AA | AAA | Advanced |\n|---|---|---|:---:|:---:|:---:|');
+    expect(md).toContain('##### Details: &lt;bb&gt;&#124;. Text #888888 on #FFFFFF, large text');
     expect(md).toContain('aria-label="WebAIM Contrast Checker, text #888888 on #FFFFFF">WebAIM</a>');
     expect(md).not.toMatch(/\[REVIEW\]|<details/);
   });
 
   it('Markdown: one picture of both colours, text above background, beside their values', () => {
     const md = buildMarkdown([e], 'now');
-    const picture = md.match(/<img src="data:image\/svg\+xml,([^"]*)" alt="" width="14" height="36" align="left">Text #888888<br>Background #FFFFFF/);
+    const picture = md.match(/<img src="data:image\/svg\+xml,([^"]*)" alt="" width="14" height="36" align="left">#888888 text<br>#FFFFFF background/);
     const svg = decodeURIComponent(picture[1]);
     expect(svg.indexOf('fill="#888888"')).toBeLessThan(svg.indexOf('fill="#FFFFFF"'));
     // One outline round the pair, none between the colours.
@@ -77,7 +79,7 @@ describe('reports match the screen', () => {
   it('Markdown: untrusted file names and image words cannot add HTML or table cells', () => {
     const md = buildMarkdown([e], 'now', failed);
     expect(md).toContain('broken&#124;&lt;x&gt;.png: could not be read');
-    expect(md).toContain('"&lt;bb&gt;&#124;"');
+    expect(md).toContain('| &lt;bb&gt;&#124; |');
   });
 
   it('PDF: same section order and words', async () => {

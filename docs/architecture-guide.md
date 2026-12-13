@@ -100,14 +100,14 @@ ReportData      { hasText, colourPairs[], unchecked[], verdict, flag, detail, ch
                   check ids that were run (CHECK_IDS in core/analyse.js); a report
                   without it ran all six.
 
-PairAsset       { pair, clipDataUrl? }
+PairAsset       { pair, cropDataUrl?, cut? }
                 — canvas assets built during DOM rendering
 
 CbSimAsset      { key, label, note, dataUrl }
                 — one whole-image colour-blindness simulation
 
-AnalysedEntry   { id, filename, report, screenshotScale, previewDataUrl,
-                  pairAssets[], cbSimAssets[] }
+AnalysedEntry   { id, filename, report, screenshotScale, scaleSource,
+                  previewDataUrl, pairAssets[], uncheckedAssets[], cbSimAssets[] }
                 — everything the export modules need; no DOM or app state
 ```
 
@@ -196,22 +196,22 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
   `sizeFlippedNote(level)` in its detail here (AA, AAA, CVD and Cognitive rows), so every format shows it.
 - `resultCells(report, pair?)` gives the three result cells of a table row and
   `orderedPairs(entry)` the row order. Screen and exports both use them.
-- `sizeLine(pair)` in `strings.js` is the text size wording in both exports
-  (`Large: 24 px or more. Manual override (detected: small)`).
 
 ### export/ (pdf.js, markdown.js)
 - Both accept `AnalysedEntry[]` as defined in `schema.js`, plus the list of
   images that could not be checked (`{ filename, error }`).
 - They must not import from `ui/`, `adapters/`, or `core/image.js`.
 - Reports follow the screen: logo and app name, "Image Colour Contrast Audit",
-  scope and disclaimer, failed images, Summary, Results for each image, What
-  the checks mean. Each image has preview, result line, image scale, Colour
-  combinations, then Colour-blindness simulation. Change the screen and both
-  exports together.
-- Each colour pair has its own level 5 heading, a one-row table with the
-  screen's five columns, the checks table, the two checker links and the crop.
-  Nothing is collapsed.
-- Reports only: one `resultDetail()` sentence under each result line.
+  scope and pass lines, Summary (the verdict cards as a table), failed images,
+  the text size note, Results for each image, What the checks mean. Each image
+  has its header table (thumbnail, image scale, results), Colour-blindness
+  views, unchecked areas, one Colour combinations table (a row per pair), then
+  "Details" for each pair. Change the screen and both exports together.
+- In the PDF the header table and the rows table use the same result column
+  widths, so results line up. Cell pictures are tagged Figures
+  (`cell.image` in `lib/pdf-ua`), and `flow: true` repeats the header row as an
+  Artifact on a new page. Markdown has the same order and column names, and no
+  pictures of the text or of unchecked areas.
 - File names, error messages and OCR words are untrusted: escape them in
   Markdown (`esc()`). In the PDF, keep headings with their content using
   `ensureSpace()`, and never let PDFKit break a page inside a Figure.
@@ -224,7 +224,7 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
   `export/checks.js`. A Pass reads "Incomplete" while an image could not be
   checked.
 - Each image card shows the preview, image scale control, AA, AAA and Advanced
-  tiles, "Colour-blindness views" behind a button, then one row per colour pair
+  tiles, "Colour-blindness views" in a native `details` section, then one row per colour pair
   (crop, words, text size, colours, tiles, a details button). The row order
   is fixed per analysis (`entry.pairOrder`), so a size change never moves a row.
 - The colours are one generated picture (`makeSwatch()`), so a restyled page
@@ -239,7 +239,7 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
 - With AA on, a pair fails the report verdict when it fails AA, as before. With AA off, any failing check that was run counts (`pairFails()`). `overall` counts only the checks that were run.
 - `pairChecks`, `pairBadges` and `advancedStatus` take the list as a second argument; `wcagLine` and `advancedLine` read it from the report and return an empty string when none of their checks ran. Renderers skip empty lines and empty groups. There are no "Not run" check rows.
 - Image-level results (WCAG AA, WCAG AAA, Advanced checks) come from `imageBadges()` in `export/checks.js`, used by the screen and both exports. Cards, tiles, columns and rows exist only for checks that were run (`resultGroups()`); nothing reads "Not run".
-- The results screen and every export open with the same line (`scopeSentence()`): "The following checks have been included: WCAG AA. Not included: WCAG AAA and Advanced checks." or "All checks have been included: ...". A result shown beside its check's name is a plain "Pass". A part-run Advanced group keeps its checks on the pass ("Pass: APCA only"), and results that stand alone stay scoped: `resultDetail()` gives "Passes: X. Needs review: Y.", and `wcagLine()`/`advancedLine()` end "all pass WCAG AA only". All the wording is in `export/strings.js`.
+- The results screen and every export open with the same line (`scopeSentence()`): "The following checks have been included: WCAG AA. Not included: WCAG AAA and Advanced checks." or "All checks have been included: ...". A result shown beside its check's name is a plain "Pass". A part-run Advanced group keeps its checks on the pass ("Pass: APCA only"), and results that stand alone stay scoped: `wcagLine()`/`advancedLine()` (announcements) end "all pass WCAG AA only". All the wording is in `export/strings.js`.
 - `ui/check-options.js` builds the control, (a polite line saying how many are on, a "Choose checks" button, a fieldset of six checkboxes and an alert line). `main.js` reads the selection once per batch (`state.batchChecks`), so one report has one scope, and "Check images" refuses to start when none is on.
 - The selection is remembered in `localStorage` under `iccc-checks` (a JSON list of ids, nothing else). All six on removes the key. Blocked, empty or corrupt storage means all on. The privacy page says so. The service worker and the Content Security Policy needed no change: `localStorage` is not a network request and the policy has no storage rule.
 

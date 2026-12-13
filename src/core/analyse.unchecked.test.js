@@ -13,8 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { decodePng } from './__fixtures__/decode-png.js';
 import { detectLines } from '../adapters/detect-lines.js';
 import { analyseImage, CHECK_IDS } from './analyse.js';
-import { summaryCards, imageBadges, batchSummary, resultDetail } from '../export/checks.js';
+import { summaryCards, imageBadges, batchSummary } from '../export/checks.js';
 import { buildMarkdown } from '../export/markdown.js';
+import { uncheckedItem, uncheckedColours } from '../export/strings.js';
 
 const fixture = (name) => readFileSync(fileURLToPath(new URL(`./__fixtures__/${name}`, import.meta.url)));
 const cases = JSON.parse(fixture('lone-boxes.json'));
@@ -88,7 +89,7 @@ describe('a box with no colour reading', () => {
   it('is listed in the Markdown report', () => {
     const md = buildMarkdown([{ filename: 'a.png', report, screenshotScale: 1 }], 'now');
     expect(md).toContain('1 text item could not be checked');
-    expect(md).toContain('SALE, near the top left');
+    expect(md).toContain('may read &quot;SALE&quot;, near the top left');
   });
 
   it('turns a pass for the rest of the image into Incomplete', () => {
@@ -98,7 +99,7 @@ describe('a box with no colour reading', () => {
     expect(out.verdict).toBe('INCOMPLETE');
     expect(imageBadges(out)[0].status).toBe('INCOMPLETE');
     expect(summaryCards([out], 0)[0].word).toBe('Incomplete');
-    expect(resultDetail(out)).toContain('1 text item could not be checked');
+    expect(summaryCards([out], 0)[0].note).toContain('1 text item could not be checked');
     expect(batchSummary([out], 0)).toContain('None of the checked text fails WCAG AA.');
   });
 });
@@ -117,7 +118,13 @@ describe('a box the reader is not sure of', () => {
     expect(report.verdict).toBe('INCOMPLETE');
     expect(report.unchecked).toMatchObject([{ text: '', place: 'top right' }]);
     expect(buildMarkdown([{ filename: 'a.png', report, screenshotScale: 1 }], 'now'))
-      .toContain('Text that could not be read, near the top right');
+      .toContain('Area 1: no text could be read, near the top right, ');
+    // Each area says where it is and, when they could be read, its two colours.
+    const [u] = report.unchecked;
+    expect(u.across).toBe(Math.round(((u.bbox.x + u.bbox.w / 2) / image.width) * 100));
+    expect(uncheckedItem(u, 0)).toContain(`${u.across}% from the left and ${u.down}% from the top`);
+    expect(uncheckedColours(u)).toMatch(/^#[0-9A-F]{6} and #[0-9A-F]{6} \(estimate\)$/i);
+    expect(uncheckedColours({})).toBe('Colours could not be measured');
   });
 
   it('judges the level by the checks that are on', () => {

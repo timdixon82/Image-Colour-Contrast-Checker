@@ -28,19 +28,20 @@ import {
 } from '../lib/pdf-ua/index.js';
 
 import {
-  APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, passScopeNote, checkInfoUrl,
+  APP_NAME, SITE_URL, THRESHOLDS_FOOTER, screenScope, passScopeNote, checkInfoUrl,
   vestibularCheckerUrl, webaimCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, WEBAIM_LABEL,
-  checkerLinkName, CHECK_ELSEWHERE, densityLine, sizeLine,
+  checkerLinkName, CHECK_ELSEWHERE, densityLine,
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
-  SUMMARY_COLUMNS, PAIR_COLUMNS, CHECK_COLUMNS, RESULT_LABEL, NO_TEXT, DEPENDS_ON_SIZE,
-  uncheckedHeading, uncheckedItem, UNCHECKED_NOTE,
-  REPORT_SIZE_NOTE, CLIP_CAPTION, CB_SIM_HEADING, CB_SIM_NOTE, cbSimAlt, clipAlt, previewAlt,
-  textColourLabel, backgroundLabel, pairHeading, textItems, failedHeading, failedItem,
+  IMAGE_COLUMNS, PAIR_COLUMNS, UNCHECKED_COLUMNS, CHECK_COLUMNS, DEPENDS_ON_SIZE,
+  uncheckedHeading, uncheckedItem, uncheckedColours, uncheckedAlt, UNCHECKED_NOTE,
+  REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt, CROP_MARK, CROP_NOTE, cropAlt,
+  SIZE_OPTIONS, effectiveLarge, isOverridden, screenSizeStatus, swatchText, swatchBackground,
+  pairHeading, detailsHeading, failedHeading, failedItem, NO_TEXT,
 } from './strings.js';
 
 import {
-  pairChecks, wcagLine, advancedLine, badgeWord, statusWord, CHECK_GROUPS,
-  reportChecks, reportScope, imageBadges, resultDetail, resultCells, resultGroups, orderedPairs, dependsOnSize,
+  pairChecks, statusWord, CHECK_GROUPS, summaryCards, reliesOnChoice,
+  reportChecks, resultCells, resultGroups, orderedPairs,
 } from './checks.js';
 
 import { LOGO_RECTS, LOGO_SIZE } from './logo.js';
@@ -53,7 +54,6 @@ export const PDF_TEXT_PAIRS = [
   { name: 'muted text on white',           fg: '#444B55', bg: '#FFFFFF' },
   { name: 'link text on white',            fg: '#234A73', bg: '#FFFFFF' },
   { name: 'white on header band',          fg: '#FFFFFF', bg: '#234A73' },
-  { name: 'text on disclaimer panel',      fg: '#2B3138', bg: '#EDE6D2' },
   { name: 'text on table header',          fg: '#2B3138', bg: '#E7EAED' },
   { name: 'link text on table header',     fg: '#234A73', bg: '#E7EAED' },
   { name: 'text on group row',             fg: '#2B3138', bg: '#D2D8DE' },
@@ -112,12 +112,13 @@ async function loadFonts() {
 
 // Available page width for A4 with 40 pt left/right margins
 const PAGE_W = 515;
-const RESULT_COL_W = 90;
-// Summary table words: file names and results alike, above the 10 pt body text.
-const SUMMARY_SIZE = 11;
-// Colours, then text and size, then a column for each result: adds up to PAGE_W.
-const COLOURS_COL_W = 120;
-const PAIR_RESULT_COL_W = 80;
+// One column widths for both tables of an image, so its results sit directly above
+// the same columns of its rows: picture, then text, size and colours, then a column
+// for each result.
+const PICTURE_W = 108;
+const SIZE_COL_W = 58;
+const COLOURS_COL_W = 102;
+const RESULT_COL_W = 52;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -128,7 +129,7 @@ function statusStyle(status) {
   return 'warn';
 }
 
-function pillCell(status, label = statusWord(status)) {
+function pillColours(status) {
   // Muted Light palette — print-safe; all five checkers SAFE/PASS.
   const colours = {
     pass:    { backgroundColor: '#DDEEE2', color: '#1E5631' },
@@ -136,8 +137,7 @@ function pillCell(status, label = statusWord(status)) {
     warn:    { backgroundColor: '#EDE6D2', color: '#4E3C18' },
     neutral: { backgroundColor: '#E7EAED', color: '#444B55' },
   };
-  const c = colours[statusStyle(status)] || colours.neutral;
-  return { text: label, ...c, font: { size: SUMMARY_SIZE }, padding: [6, 2, 6, 2] };
+  return colours[statusStyle(status)] || colours.neutral;
 }
 
 /**
@@ -186,27 +186,34 @@ function writeParagraph(doc, spans) {
   p.end();
 }
 
-/** Words and colours for one result cell, in the screen's words. */
-function resultText(cell) {
-  return cell.depends ? `${cell.text}\n${DEPENDS_ON_SIZE}` : cell.text;
-}
+/** A column header cell for addTable. */
+const th = (content, align = 'left') => ({
+  type: 'TH', scope: 'column', content, align, font: 'Medium', fontSize: 8, backgroundColor: '#E7EAED', /* Muted Light --neutral-bg */
+});
+
+/** One result, centred in its column, in the screen's words. */
+const resultCell = (cell) => ({
+  content: cell.depends ? `${cell.text}\n${DEPENDS_ON_SIZE}` : cell.text,
+  align: 'center', fontSize: 8, ...pillColours(cell.status ?? 'NO_TEXT'),
+});
 
 /**
- * The summary table: the screen's columns and words.
+ * The verdict cards as a table: a column for each check group, its result, then
+ * the line that says what the result counts.
  *
  * @param {import('../core/schema.js').AnalysedEntry[]} entries
+ * @param {number} [failed]  images that could not be checked
  */
-export function summaryTable(entries) {
-  const head = (text) => ({ type: 'TH', scope: 'column', text, font: { src: 'Medium' }, backgroundColor: '#E7EAED' }); /* Muted Light --neutral-bg */
-  const groups = resultGroups(reportChecks(entries[0]?.report));
+export function summaryTable(entries, failed = 0) {
+  const cards = summaryCards(entries.map((e) => e.report), failed);
   return {
-    columnStyles: [{ width: PAGE_W - RESULT_COL_W * groups.length }, ...groups.map(() => ({ width: RESULT_COL_W }))],
-    data: [
-      [...SUMMARY_COLUMNS, ...groups.map((g) => g.label)].map(head),
-      ...entries.map((e) => [
-        { text: e.filename, font: { size: SUMMARY_SIZE } },
-        ...resultCells(e.report).map((c) => pillCell(c.status ?? 'NO_TEXT', resultText(c))),
-      ]),
+    columnStyles: cards.map(() => ({ width: PAGE_W / cards.length })),
+    rows: [
+      cards.map((c) => th(c.label, 'center')),
+      cards.map((c) => ({
+        content: c.word, align: 'center', font: 'Medium', fontSize: 11, ...pillColours(c.status ?? 'NO_TEXT'),
+      })),
+      cards.map((c) => ({ content: c.depends ? `${c.note}\n${DEPENDS_ON_SIZE}` : c.note, align: 'center', fontSize: 9 })),
     ],
   };
 }
@@ -222,21 +229,6 @@ function ensureSpace(doc, height) {
 function fittedHeight(doc, src, [maxW, maxH]) {
   const img = doc.openImage(normaliseImageSrc(src));
   return img.height * Math.min(maxW / img.width, maxH / img.height);
-}
-
-/**
- * A heading, any lines of text and an image, kept on one page. PDFKit must
- * never break the page inside the Figure itself.
- */
-function figureBlock(doc, { heading, lines = [], src, alt, box }) {
-  const height = fittedHeight(doc, src, box);
-  ensureSpace(doc, height + (heading ? 30 : 0) + lines.length * 16);
-  if (heading) addHeading(doc, heading.level, heading.text, { font: 'Medium', fontSize: heading.size });
-  for (const line of lines) addParagraph(doc, line, { font: 'Regular', fontSize: 10, fillColor: '#2B3138' });
-  const top = doc.y;
-  addFigure(doc, src, alt, { fit: box });
-  doc.x = doc.page.margins.left;
-  doc.y = top + height + 8;
 }
 
 /** A section heading at the left margin. */
@@ -280,45 +272,6 @@ function generatedBy(doc) {
   ]);
 }
 
-function drawDisclaimer(doc) {
-  const PAD   = 10;
-  const textW = PAGE_W - PAD * 2;
-  doc.font('Regular').fontSize(9);
-  const height = doc.heightOfString(DISCLAIMER_TEXT, { width: textW }) + PAD * 2;
-  const top  = doc.y;
-  const left = doc.page.margins.left;
-  artifact(doc, (d) => {
-    d.roundedRect(left, top, PAGE_W, height, 4).fill('#EDE6D2'); /* Muted Light --warn-bg */
-  });
-  const p = doc.struct('P');
-  doc.addStructure(p);
-  p.add(() => {
-    doc.font('Regular').fontSize(9).fillColor('#2B3138') /* Muted Light --fg */
-       .text(DISCLAIMER_TEXT, left + PAD, top + PAD, { link: null, underline: false, oblique: false, width: textW });
-  });
-  p.end();
-  doc.x = left;
-  doc.y = top + height + 12;
-}
-
-/** The image's result line: each group named, as the screen's badges are. */
-function drawResultLine(doc, report) {
-  const colours = { pass: '#1E5631', fail: '#822727', warn: '#4E3C18', neutral: '#444B55' }; /* Muted Light palette */
-  const on = reportChecks(report);
-  const verdicts = imageBadges(report).map((b) => ({
-    text: `${b.label}: ${badgeWord(b)}` + (dependsOnSize(report.colourPairs, b.id, on) ? ` (${DEPENDS_ON_SIZE})` : ''),
-    status: b.status,
-  }));
-  if (!verdicts.length) verdicts.push({ text: NO_TEXT, status: 'NO_TEXT' });
-  writeParagraph(doc, [
-    { text: `${RESULT_LABEL} `, font: 'Medium', fontSize: 10, color: '#2B3138' },
-    ...verdicts.flatMap((v, i) => [
-      ...(i ? [{ text: ' · ', font: 'Regular', fontSize: 10, color: '#2B3138' }] : []),
-      { text: v.text, font: 'Medium', fontSize: 10, color: colours[statusStyle(v.status)] },
-    ]),
-  ]);
-}
-
 /** A tagged list. */
 function drawList(doc, items) {
   const list = doc.struct('L');
@@ -338,41 +291,106 @@ function drawList(doc, items) {
   list.end();
 }
 
-/** A column header cell for addTable. */
-const th = (content) => ({
-  type: 'TH', scope: 'column', content, font: 'Medium', fontSize: 9, backgroundColor: '#E7EAED', /* Muted Light --neutral-bg */
-});
+/** The screen's image header: thumbnail, name and scale, then the results. */
+function drawImageHead(doc, entry) {
+  const { report, filename, previewDataUrl } = entry;
+  // An image with no text has no results: the screen says so in their place.
+  const cells = report.hasText || report.unchecked?.length ? resultCells(report) : [];
+  const n = cells.length || 1;
+  const widths = [PICTURE_W, PAGE_W - PICTURE_W - RESULT_COL_W * n, ...Array(n).fill(RESULT_COL_W)];
+  const results = cells.length ? cells : [{ short: 'Result', text: NO_TEXT, status: null }];
+  if (!cells.length) widths.splice(1, 2, widths[1] - RESULT_COL_W, RESULT_COL_W * 2);
+  addTable(doc, {
+    columnStyles: widths.map((width) => ({ width })),
+    rows: [
+      [...IMAGE_COLUMNS.map((c) => th(c)), ...results.map((c) => th(c.short, 'center'))],
+      [
+        previewDataUrl
+          ? { content: '', image: { src: previewDataUrl, alt: previewAlt(filename), box: [PICTURE_W, 90] } }
+          : { content: '' },
+        { type: 'TH', scope: 'row', fontSize: 9,
+          content: [filename, report.hasText ? densityLine(entry.screenshotScale, entry.scaleSource) : ''].filter(Boolean).join('\n') },
+        ...results.map(resultCell),
+      ],
+    ],
+  });
+  doc.moveDown(0.5);
+}
 
-/** One colour pair: its heading, its row from the screen's table, then all the detail. */
-function drawPair(doc, report, pair, asset) {
+/** Each area that could not be checked: its picture, where it is and its colours. */
+function drawUnchecked(doc, entry) {
+  const missed = entry.report.unchecked ?? [];
+  if (!missed.length) return;
+  ensureSpace(doc, 110);
+  heading(doc, 4, uncheckedHeading(missed.length), 12);
+  body(doc, UNCHECKED_NOTE);
+  doc.moveDown(0.3);
+  addTable(doc, {
+    flow: true,
+    columnStyles: [PICTURE_W, PAGE_W - PICTURE_W - COLOURS_COL_W, COLOURS_COL_W].map((width) => ({ width })),
+    rows: [
+      UNCHECKED_COLUMNS.map((c) => th(c)),
+      ...missed.map((u, i) => [
+        entry.uncheckedAssets?.[i]
+          ? { content: '', image: { src: entry.uncheckedAssets[i], alt: uncheckedAlt(u), box: [PICTURE_W, 60] } }
+          : { content: '' },
+        { type: 'TH', scope: 'row', fontSize: 9, content: uncheckedItem(u, i) },
+        { fontSize: 9, content: uncheckedColours(u), ...(u.fgHex && { swatches: [u.fgHex, u.bgHex] }) },
+      ]),
+    ],
+  });
+  doc.moveDown(0.5);
+}
+
+/** The screen's rows, one per colour pair, in one table. */
+function drawRows(doc, entry) {
+  const { report } = entry;
+  const on = reportChecks(report);
+  const groups = resultGroups(on);
+  const textW = PAGE_W - PICTURE_W - SIZE_COL_W - COLOURS_COL_W - RESULT_COL_W * groups.length;
+  const assets = new Map((entry.pairAssets || []).map((a) => [a.pair, a]));
+
+  ensureSpace(doc, 120);
+  heading(doc, 4, PAIRS_HEADING, 12);
+  if ([...assets.values()].some((a) => a.cut)) {
+    body(doc, CROP_NOTE, { fontSize: 9, fillColor: '#444B55' }); /* Muted Light --fg-muted */
+    doc.moveDown(0.3);
+  }
+  addTable(doc, {
+    flow: true,
+    columnStyles: [PICTURE_W, textW, SIZE_COL_W, COLOURS_COL_W, ...groups.map(() => RESULT_COL_W)].map((width) => ({ width })),
+    rows: [
+      [...PAIR_COLUMNS.map((c) => th(c)), ...groups.map((g) => th(g.short, 'center'))],
+      ...orderedPairs(entry).map((pair) => {
+        const asset = assets.get(pair);
+        const words = pair.examples.join(', ');
+        const size = SIZE_OPTIONS[effectiveLarge(pair) ? 1 : 0].label;
+        return [
+          asset?.cropDataUrl
+            ? { content: asset.cut ? CROP_MARK : '', align: 'right', image: { src: asset.cropDataUrl, alt: cropAlt(words, asset.cut), box: [PICTURE_W, 32] } }
+            : { content: '' },
+          { type: 'TH', scope: 'row', fontSize: 9, content: words },
+          { fontSize: 8, content: isOverridden(pair) ? `${size}\n${screenSizeStatus(pair, reliesOnChoice(pair, on))}` : size },
+          { fontSize: 8, swatches: [pair.fgHex, pair.bgHex], content: `${swatchText(pair.fgHex)}\n${swatchBackground(pair.bgHex)}` },
+          ...resultCells(report, pair).map(resultCell),
+        ];
+      }),
+    ],
+  });
+  doc.moveDown(0.5);
+}
+
+/** What the screen shows behind a row's details button: the checks and the two links. */
+function drawDetails(doc, report, pair) {
   const on   = reportChecks(report);
   const twin = report.colourPairs.some((q) => q !== pair && q.fgHex === pair.fgHex && q.bgHex === pair.bgHex);
 
   doc.moveDown(0.5);
   ensureSpace(doc, 150);
-  heading(doc, 5, pairHeading(pair, twin), 11);
-  const words = pair.examples.map((e) => `"${e}"`).join(', ');
-  const groups = resultGroups(on);
-  const textW = PAGE_W - COLOURS_COL_W - PAIR_RESULT_COL_W * groups.length;
-  addTable(doc, {
-    columnStyles: [COLOURS_COL_W, textW, ...groups.map(() => PAIR_RESULT_COL_W)].map((width) => ({ width })),
-    rows: [
-      [...PAIR_COLUMNS, ...groups.map((g) => g.label)].map(th),
-      [
-        { type: 'TH', scope: 'row', fontSize: 9, swatches: [pair.fgHex, pair.bgHex],
-          content: `${textColourLabel(pair.fgHex)}\n${backgroundLabel(pair.bgHex)}` },
-        { fontSize: 9, content: [words, textItems(pair.bboxes.length), sizeLine(pair)].filter(Boolean).join('\n') },
-        ...resultCells(report, pair).map((c) => {
-          const pill = pillCell(c.status ?? 'NO_TEXT', resultText(c));
-          return { content: pill.text, backgroundColor: pill.backgroundColor, color: pill.color, fontSize: 9 };
-        }),
-      ],
-    ],
-  });
-  doc.moveDown(0.5);
+  heading(doc, 5, detailsHeading(pairHeading(pair, twin), pair.examples.join(', ')), 11);
 
   const checks = pairChecks(pair, on);
-  const rows = [CHECK_COLUMNS.map(th)];
+  const rows = [CHECK_COLUMNS.map((c) => th(c))];
   for (const grp of CHECK_GROUPS) {
     if (!checks.some((ch) => ch.group === grp.id)) continue;
     rows.push([
@@ -382,11 +400,10 @@ function drawPair(doc, report, pair, asset) {
       { content: '' }, { content: '' }, { content: '' },
     ]);
     for (const c of checks.filter((ch) => ch.group === grp.id)) {
-      const pill = pillCell(c.status);
       rows.push([
         { content: [{ text: c.label, link: checkInfoUrl(c.id), color: '#234A73', underline: true }] }, /* Muted Light --accent */
         { content: c.value || '—' },
-        { content: pill.text, backgroundColor: pill.backgroundColor, color: pill.color, fontSize: 8 },
+        { content: statusWord(c.status), fontSize: 8, ...pillColours(c.status) },
         { content: c.detail, oblique: true },
       ]);
     }
@@ -408,27 +425,19 @@ function drawPair(doc, report, pair, asset) {
     });
     p.end();
   }
-
-  if (asset?.clipDataUrl) {
-    doc.moveDown(0.3);
-    figureBlock(doc, { lines: [CLIP_CAPTION], src: asset.clipDataUrl, alt: clipAlt(pair), box: [360, 320] });
-  }
 }
 
 /** The four colour-blindness pictures, two to a row. */
 function drawSimulations(doc, entry) {
   const COL_GAP = 15;
   const COL_W   = Math.floor((PAGE_W - COL_GAP) / 2);
-  const BOX     = [COL_W - 5, COL_W - 5];
+  const BOX     = [COL_W - 5, 180];
   const LABEL_H = 20;
   const assets  = entry.cbSimAssets;
   const rowH    = fittedHeight(doc, assets[0].dataUrl, BOX) + 4 + LABEL_H;
 
-  doc.moveDown(0.5);
-  ensureSpace(doc, rowH + 60);
-  heading(doc, 4, CB_SIM_HEADING, 12);
-  body(doc, CB_SIM_NOTE);
-  doc.moveDown(0.3);
+  ensureSpace(doc, rowH + 30);
+  heading(doc, 4, CB_VIEWS_LABEL, 12);
 
   for (let row = 0; row < assets.length; row += 2) {
     ensureSpace(doc, rowH);
@@ -443,8 +452,8 @@ function drawSimulations(doc, entry) {
       doc.addStructure(label);
       label.add(() => {
         doc.font('Regular').fontSize(8).fillColor('#444B55') /* Muted Light --fg-muted */
-           .text(`${asset.label}: ${asset.note}`, x(col), rowTop + rowH - LABEL_H, {
-             continued: false, link: null, underline: false, oblique: true, width: COL_W,
+           .text(`${asset.label} (${asset.note})`, x(col), rowTop + rowH - LABEL_H, {
+             continued: false, link: null, underline: false, oblique: false, width: COL_W,
            });
       });
       label.end();
@@ -457,45 +466,20 @@ function drawSimulations(doc, entry) {
 /** One image, in the order the screen shows it. */
 function drawImage(doc, entry, first) {
   const { report, filename } = entry;
-  const preview = entry.previewDataUrl;
-  const box = [PAGE_W, 360];
   if (first) {
-    ensureSpace(doc, 70 + (preview ? fittedHeight(doc, preview, box) : 0));
+    ensureSpace(doc, 200);
     heading(doc, 2, IMAGES_HEADING, 14);
   } else {
     doc.addPage();
   }
-
-  if (preview) {
-    figureBlock(doc, { heading: { level: 3, text: filename, size: 13 }, src: preview, alt: previewAlt(filename), box });
-  } else {
-    heading(doc, 3, filename, 13);
-  }
-
-  drawResultLine(doc, report);
-  // Reports only: one sentence naming what failed or passed.
-  if (report.hasText) body(doc, resultDetail(report));
-  if (report.hasText) body(doc, densityLine(entry.screenshotScale));
-  const missed = report.unchecked ?? [];
-  if (missed.length) {
-    doc.moveDown(0.5);
-    ensureSpace(doc, 80);
-    heading(doc, 4, uncheckedHeading(missed.length), 12);
-    body(doc, UNCHECKED_NOTE);
-    drawList(doc, missed.map(uncheckedItem));
-  }
-
-  if (report.hasText && report.colourPairs.length) {
-    doc.moveDown(0.5);
-    ensureSpace(doc, 230);
-    heading(doc, 4, PAIRS_HEADING, 12);
-    for (const line of [wcagLine(report), advancedLine(report)]) if (line) body(doc, line);
-    body(doc, REPORT_SIZE_NOTE, { fillColor: '#444B55' }); /* Muted Light --fg-muted */
-    const assetMap = new Map((entry.pairAssets || []).map((a) => [a.pair, a]));
-    for (const pair of orderedPairs(entry)) drawPair(doc, report, pair, assetMap.get(pair));
-  }
-
+  heading(doc, 3, filename, 13);
+  drawImageHead(doc, entry);
   if (entry.cbSimAssets?.length) drawSimulations(doc, entry);
+  drawUnchecked(doc, entry);
+  if (report.hasText && report.colourPairs.length) {
+    drawRows(doc, entry);
+    for (const pair of orderedPairs(entry)) drawDetails(doc, report, pair);
+  }
 }
 
 // ── Document builder ─────────────────────────────────────────────────────────
@@ -515,10 +499,17 @@ async function buildDocument(entries, timestamp, failed) {
   body(doc, timestamp, { fontSize: 9, fillColor: '#444B55' });
   generatedBy(doc);
   doc.moveDown(0.5);
-  body(doc, reportScope(entries).sentence, { font: 'Medium' });
+  const checks = reportChecks(entries[0]?.report);
+  body(doc, screenScope(checks));
   body(doc, passScopeNote());
   doc.moveDown(0.5);
-  drawDisclaimer(doc);
+
+  if (entries.length) {
+    ensureSpace(doc, 120);
+    heading(doc, 2, SUMMARY_HEADING, 14);
+    addTable(doc, summaryTable(entries, failed.length));
+    doc.moveDown();
+  }
 
   if (failed.length) {
     heading(doc, 2, failedHeading(failed.length), 14);
@@ -526,15 +517,7 @@ async function buildDocument(entries, timestamp, failed) {
     doc.moveDown();
   }
 
-  ensureSpace(doc, 90);
-  heading(doc, 2, SUMMARY_HEADING, 14);
-  doc.table({
-    structParent: doc,
-    defaultStyle: { fontSize: 10 },
-    ...summaryTable(entries),
-  });
-  doc.x = doc.page.margins.left;
-  doc.moveDown();
+  if (entries.some((e) => e.report.hasText && e.report.colourPairs.length)) body(doc, REPORT_SIZE_NOTE);
 
   entries.forEach((entry, i) => drawImage(doc, entry, i === 0));
 

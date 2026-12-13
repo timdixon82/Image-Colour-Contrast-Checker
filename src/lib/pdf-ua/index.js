@@ -413,6 +413,9 @@ const SWATCH_W = 12;
  * @property {string}  [font]
  * @property {number}  [fontSize]
  * @property {'left'|'center'|'right'} [align='left']
+ * @property {{src:(string|Buffer), alt:string, box:[number,number]}} [image]  A picture,
+ *   tagged as a Figure in this cell, fitted into `box`. Any `content` is a short
+ *   mark set beside it, on its bottom line.
  * @property {string[]} [swatches]  One colour per line of a string cell, drawn
  *   beside that line as one block with a single outline and no line between the
  *   colours. Decorative: the line's text carries the value.
@@ -430,7 +433,37 @@ const SWATCH_W = 12;
  * @property {string}  [borderColor='#cccccc']
  * @property {number}  [borderWidth=0.5]
  * @property {number}  [padding=4]
+ * @property {boolean} [flow=false]  Let rows run on from the current page, and draw
+ *   the first row again (as an Artifact) at the top of each new page.
  */
+
+/** Width kept beside a cell picture for its mark. */
+const MARK_W = 12;
+
+/** A cell picture's bytes and the size it takes inside its box and column. */
+function fitImage(doc, { src, box }, columnW) {
+  const data = normaliseImageSrc(src);
+  const img = doc.openImage(data);
+  const scale = Math.min(Math.min(box[0], columnW) / img.width, box[1] / img.height);
+  return { src: data, width: img.width * scale, height: img.height * scale };
+}
+
+/** The header row drawn again on a new page: decoration only, the table has it once. */
+function repeatRow(doc, row, colWidths, y, height, padding) {
+  let x = doc.page.margins.left;
+  artifact(doc, (d) => {
+    row.forEach((cell, i) => {
+      if (cell.backgroundColor) d.save().rect(x, y, colWidths[i], height).fill(cell.backgroundColor).restore();
+      d.save().lineWidth(0.5).rect(x, y, colWidths[i], height).stroke('#cccccc').restore();
+      d.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#000000')
+        .text(cell.content || ' ', x + padding, y + padding, {
+          width: colWidths[i] - 2 * padding, align: cell.align || 'left', link: null, underline: false, oblique: false, continued: false,
+        });
+      x += colWidths[i];
+    });
+  });
+  return y + height;
+}
 
 /**
  * Add a PDF/UA-1 compliant table with optional inline hyperlinks in cells.
@@ -460,6 +493,7 @@ export function addTable(doc, options) {
     borderColor = '#cccccc',
     borderWidth = 0.5,
     padding = 4,
+    flow = false,
   } = options || {};
 
   const margins     = doc.page.margins;
@@ -515,6 +549,11 @@ export function addTable(doc, options) {
         cellTextH = doc.currentLineHeight();
       }
 
+      if (cell.image) {
+        const { height } = fitImage(doc, cell.image, textW - (content ? MARK_W : 0));
+        cellTextH = Math.max(height, content ? cellTextH : 0);
+      }
+
       // Reset to default font/size after measurement
       doc.font('Regular').fontSize(9);
       maxCellH = Math.max(maxCellH, cellTextH);
@@ -528,7 +567,7 @@ export function addTable(doc, options) {
   const totalTableH   = rowHeights.reduce((s, h) => s + h, 0);
   const fullPageH     = doc.page.height - doc.page.margins.top - doc.page.margins.bottom;
   const availableH    = (doc.page.height - doc.page.margins.bottom) - doc.y;
-  if (totalTableH <= fullPageH && totalTableH > availableH) {
+  if (flow ? (rowHeights[0] + (rowHeights[1] ?? 0)) > availableH : totalTableH <= fullPageH && totalTableH > availableH) {
     doc.addPage();
   }
 
@@ -558,7 +597,12 @@ export function addTable(doc, options) {
     if (rowY + rowH > pageBottom) {
       doc.addPage();
       rowY = doc.page.margins.top;
+      if (flow && rowIdx > 0) rowY = repeatRow(doc, rows[0], colWidths, rowY, rowHeights[0], padding);
     }
+
+    // A row header names every cell of its row, including those before it.
+    const headerCol = row.findIndex((c) => c.type === 'TH' && c.scope !== 'column');
+    if (headerCol >= 0) lastRowHeaderId = new String(`${tablePrefix}-r${rowIdx}-c${headerCol}`);
 
     const tr = doc.struct('TR');
     tr.dictionary.data.ID = new String(`${tablePrefix}-r${rowIdx}`);
@@ -620,8 +664,20 @@ export function addTable(doc, options) {
       // ── Cell content closure ───────────────────────────────────────────
       const indent = cell.swatches ? SWATCH_W : 0;
       const textX = cellX + padding + indent;
-      const textY = cellY + padding;
+      let textY = cellY + padding;
       const textW = colW - 2 * padding - indent;
+
+      if (cell.image) {
+        const room = textW - (content ? MARK_W : 0);
+        const { src, width, height } = fitImage(doc, cell.image, room);
+        const figure = doc.struct('Figure', { alt: cell.image.alt });
+        cellStruct.add(figure);
+        const at = { x: cellX + padding + (room - width) / 2, y: textY };
+        figure.add(() => { doc.image(src, at.x, at.y, { width, height, link: null }); });
+        figure.end();
+        doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
+        textY += Math.max(0, height - doc.currentLineHeight(true));
+      }
 
       if (cell.swatches) {
         doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9);
@@ -636,7 +692,9 @@ export function addTable(doc, options) {
         });
       }
 
-      if (typeof content === 'string') {
+      if (cell.image && !content) {
+        // The picture is the whole cell.
+      } else if (typeof content === 'string') {
         // Plain cell — single text run
         cellStruct.add(() => {
           doc.font(cell.font || 'Regular');

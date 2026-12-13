@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { analyseImage, setPairSize, sizeKey } from './analyse.js';
-import { sizeLine, sizeStatus, sizeFlippedNote } from '../export/strings.js';
+import { sizeStatus, effectiveLarge, sizeFlippedNote } from '../export/strings.js';
 import { pairChecks } from '../export/checks.js';
 
 // Three #888888 bars (3.54:1 on white: passes large text AA only), 14 px high,
@@ -29,7 +29,7 @@ describe('text size set by hand', () => {
       sizeChoice: 'detected', detectedLarge: false, required: 4.5, requiredAaa: 7,
       pass: false, sizeFlipAa: false, sizeFlipAaa: false
     });
-    expect(sizeLine(pair)).toBe('Small: under 24 px');
+    expect(effectiveLarge(pair)).toBe(false);
   });
 
   it('large text lowers the thresholds, flips AA to a pass and labels it', () => {
@@ -40,7 +40,8 @@ describe('text size set by hand', () => {
     expect(pair).toMatchObject({ required: 3, requiredAaa: 4.5, pass: true, passAaa: false, sizeFlipAa: true, sizeFlipAaa: false });
     expect(pair.contrast).toBe(before);
     expect(report).toMatchObject({ verdict: 'PASS', flag: false });
-    expect(sizeLine(pair)).toBe('Large: 24 px or more. Manual override (detected: small)');
+    expect(effectiveLarge(pair)).toBe(true);
+    expect(sizeStatus(pair)).toBe('Manual override (detected: small)');
     const [aa, aaa] = pairChecks(pair);
     expect(aa.detail).toMatch(/depends on the text size you set/);
     expect(aaa.detail).not.toMatch(/depends on/);
@@ -65,7 +66,8 @@ describe('text size set by hand', () => {
     Object.assign(pair, { detectedLarge: true, required: 3, requiredAaa: 4.5, pass: true });
     setPairSize(report, pair, 'small', 1);
     expect(pair).toMatchObject({ required: 4.5, requiredAaa: 7, pass: false, sizeFlipAa: false });
-    expect(sizeLine(pair)).toBe('Small: under 24 px. Manual override (detected: large)');
+    expect(effectiveLarge(pair)).toBe(false);
+    expect(sizeStatus(pair)).toBe('Manual override (detected: large)');
   });
 
   const verdicts = (p) => structuredClone({

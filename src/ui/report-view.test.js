@@ -69,15 +69,19 @@ describe('results layout', () => {
     let shown;
     vi.stubGlobal('document', { createElement: el });
     renderResultsHeader({ replaceChildren: (...kids) => { shown = kids; } }, CHECK_IDS);
-    expect(shown.map((p) => p.textContent)[1]).toMatch(/^A pass covers only the text that was found\./);
+    expect(shown.map((p) => p.textContent)[1]).toMatch(/^Single characters and very pale text .* a pass covers only the text that was found\./);
   });
 
   it('puts the closed colour-blindness views above the result rows', () => {
     vi.stubGlobal('document', { createElement: el, createElementNS: (_, tag) => el(tag) });
     const entry = { id: 'a', filename: 'a.png', sourceCanvas: {}, report: { hasText: false, colourPairs: [], checks: CHECK_IDS } };
     const card = renderImageCard(el('div'), entry);
-    expect(card.children.map((c) => c.className)).toEqual(['image-head', 'image-views', 'sims', 'plain pair-list']);
-    expect(card.children[2].hidden).toBe(true);
+    expect(card.children.map((c) => c.className)).toEqual(['image-head', 'image-views', 'muted crop-note', 'plain pair-list']);
+    // A native expander, closed to begin with, holding the pictures.
+    const views = card.children[1];
+    expect(views.tag).toBe('details');
+    expect(views.children.map((c) => c.tag)).toEqual(['summary', 'div']);
+    expect(views.attrs.open).toBeUndefined();
   });
 
   it('puts "What checks can be performed?" before the step buttons', () => {

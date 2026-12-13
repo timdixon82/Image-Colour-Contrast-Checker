@@ -10,16 +10,16 @@ const entry = (hasText) => ({
 describe('Markdown report', () => {
   it('states the image scale used for an image with text', () => {
     expect(buildMarkdown([entry(true)], 'now'))
-      .toContain('Image scale used: 2x');
+      .toContain('Image scale: 2x');
   });
 
   it('says what a pass leaves out, under the scope sentence', () => {
     expect(buildMarkdown([entry(true)], 'now'))
-      .toMatch(/All checks have been included: .*\*\*\n\nA pass covers only the text that was found\. Very faint or small text may be missed\.\n/);
+      .toMatch(/All checks have been included: .*cite them\.\n\nSingle characters and very pale text may not be found at all, especially at 16 px and under, so a pass covers only the text that was found\. Check such text by hand\.\n/);
   });
 
   it('says nothing about scale when there is no text to size', () => {
-    expect(buildMarkdown([entry(false)], 'now')).not.toContain('Image scale used');
+    expect(buildMarkdown([entry(false)], 'now')).not.toContain('Image scale:');
   });
 });
 
@@ -41,12 +41,12 @@ describe('Markdown report text size line', () => {
 
   it('shows the size choice alone when no override was made', () => {
     expect(buildMarkdown([pairEntry('detected')], 'now'))
-      .toContain('Small: under 24 px');
+      .toContain('| Under 24 px |');
   });
 
   it('says the size was set by the user and labels the dependent pass', () => {
     const md = buildMarkdown([pairEntry('large')], 'now');
-    expect(md).toContain('Large: 24 px or more. Manual override (detected: small)');
+    expect(md).toContain('24 px or more<br>Manual override. A pass here relies on it.');
     expect(md).toContain('depends on the text size you set');
   });
 });

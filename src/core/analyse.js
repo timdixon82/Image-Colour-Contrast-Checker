@@ -327,7 +327,15 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
 
   // No detected box leaves the verdict silently: it is judged, or listed here.
   const unchecked = [];
-  const cannotCheck = (text, bbox) => unchecked.push({ text, bbox, place: placeOf(bbox, imageData) });
+  const percent = (at, size) => Math.round((at / size) * 100);
+  const cannotCheck = (text, bbox, reading) => unchecked.push({
+    text,
+    bbox,
+    place:  placeOf(bbox, imageData),
+    across: percent(bbox.x + bbox.w / 2, imageData.width),
+    down:   percent(bbox.y + bbox.h / 2, imageData.height),
+    ...(reading && { fgHex: reading.fgHex, bgHex: reading.bgHex })
+  });
 
   // A box too unsure to be judged as text (it may be an icon) is let go only
   // when its colours would pass as small text at the strictest level run.
@@ -335,7 +343,8 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
   for (const w of all) {
     if (!w.bbox || filterOcrDetections([w]).length) continue;
     const bbox = boxOf(w.bbox);
-    if (!(readingOf(bbox)?.contrast >= needed)) cannotCheck((w.text || '').trim(), bbox);
+    const reading = readingOf(bbox);
+    if (!(reading?.contrast >= needed)) cannotCheck((w.text || '').trim(), bbox, reading);
   }
 
   const findings = [];

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { analyseImage } from '../core/analyse.js';
-import { batchSummary, pairBadges, badgeWord, wcagLine, imageBadges, resultDetail } from '../export/checks.js';
+import { batchSummary, pairBadges, badgeWord, wcagLine, imageBadges } from '../export/checks.js';
 import { buildMarkdown } from '../export/markdown.js';
 import { batchEnd, showStep, renderChosen } from './batch-end.js';
 
@@ -140,11 +140,6 @@ describe('announcement verdict', () => {
     flagged.colourPairs[0].apca = { status: 'WARN' };
     expect(say([flagged])).toBe('1 image checked. None fail WCAG AA. 1 needs review on Advanced checks.');
   });
-  it('names only the checks that did not pass in the failure sentence', () => {
-    expect(resultDetail(report(136, ['wcag-aa', 'wcag-aaa', 'cvd']))).not.toContain('Passes');
-    const aaaOnly = resultDetail(report(114, ['wcag-aaa', 'cvd']));
-    expect(aaaOnly).toBe('1 of 1 colour combination fails at least one check. Fail: WCAG AAA.');
-  });
 });
 
 describe('screen and exports say "Fail" for an AAA failure', () => {
@@ -154,8 +149,8 @@ describe('screen and exports say "Fail" for an AAA failure', () => {
       expect(badgeWord(pairBadges(r.colourPairs[0], r.checks)[1])).toBe('Fail');
       expect(wcagLine(r)).toContain('1 fails WCAG AAA');
       const md = buildMarkdown([{ filename: 'a.png', screenshotScale: 1, pairAssets: [], report: r }], 'now');
-      expect(md).toContain('1 fails WCAG AAA');
-      expect(`${md} ${imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`).join(' ')} ${resultDetail(r)}`).not.toMatch(/need(s)? review: WCAG|WCAG contrast.*review/i);
+      expect(md).toContain('1 of 1 colour pair fails');
+      expect(`${md} ${imageBadges(r).map((b) => `${b.label} ${badgeWord(b)}`).join(' ')}`).not.toMatch(/need(s)? review: WCAG|WCAG contrast.*review/i);
     });
   }
   it('counts AA and AAA-only failures apart', () => {

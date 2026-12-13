@@ -13,17 +13,18 @@ import {
   screenScope, passScopeNote, cbSimAlt, previewAlt, NO_TEXT, DEPENDS_ON_SIZE,
   CB_VIEWS_LABEL, forFile, SIZE_OPTIONS, SIZE_LABEL, screenSizeStatus, effectiveLarge, isOverridden,
   swatchText, swatchBackground, detailsName, aboutName, checkHint, screenLinkText, screenLinkName,
-  uncheckedHeading, uncheckedItem, UNCHECKED_NOTE
+  uncheckedHeading, uncheckedItem, uncheckedColours, uncheckedAlt, UNCHECKED_NOTE,
+  CROP_MARK, CROP_NOTE, CROP_CUT_HIDDEN
 }                                                                   from '../export/strings.js';
 import {
   pairChecks, resultCells, reportChecks, orderedPairs, statusWord, summaryCards, checkLine, reliesOnChoice, imageBadges
 }                                                                   from '../export/checks.js';
-import { densityControl } from './settings.js';
+import { densityControl, scaleSource } from './settings.js';
 import { lineStartWidth } from '../core/split-boxes.js';
 import { iconButton, disclosure } from './icons.js';
 
-/** Widest row crop, in crop heights: 10.5rem at the 2.75rem set in styles.css. */
-const CROP_RATIO = 3.8;
+/** Widest row crop, in crop heights: under 10rem at the 2.75rem set in styles.css. */
+const CROP_RATIO = 3.6;
 
 const make = (tag, className = '', text = '') => {
   const node = document.createElement(tag);
@@ -72,8 +73,8 @@ export function renderSummary(summaryEl, reports, failed) {
 
 /**
  * Render a single per-image card and append it to cardsEl.
- * Also populates entry.previewDataUrl, entry.pairAssets and entry.cbSimAssets
- * so the export modules can consume them without touching the DOM again.
+ * Also populates entry.previewDataUrl, entry.pairAssets, entry.uncheckedAssets,
+ * entry.cbSimAssets and entry.scaleSource so the export modules can consume them without touching the DOM again.
  *
  * @param {HTMLElement} cardsEl
  * @param {Object} entry  App-internal entry augmented with sourceCanvas
@@ -98,6 +99,7 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   const drawRollup = () => rollup.replaceChildren(tiles(entry.report));
   head.append(picture(entry.previewDataUrl, previewAlt(filename), 'thumb'), about, rollup);
 
+  const cropNote = make('p', 'muted crop-note', CROP_NOTE);
   const list = make('ul', 'plain pair-list');
   list.setAttribute('role', 'list');
   const drawPairs = () => {
@@ -106,6 +108,9 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
     // The order is fixed when the image is analysed, so a size change never moves a row.
     entry.pairOrder = orderedPairs(entry);
     list.replaceChildren(...entry.pairOrder.map((p) => pairRow(entry, p, pairs.indexOf(p), onSizeChange, drawRollup)));
+    cropNote.hidden = !entry.pairAssets.some((a) => a.cut);
+    // Reports print the scale with where it came from, as the control does.
+    entry.scaleSource = scaleSource(entry);
   };
 
   // Density only affects text size, so an image without text has no choice to make.
@@ -122,8 +127,9 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
   card.append(head);
   // Colour-blindness views apply to the whole image, text or not.
   renderCbSim(card, entry);
-  if (report.unchecked?.length) card.append(uncheckedList(report.unchecked));
-  card.append(list);
+  entry.uncheckedAssets = [];
+  if (report.unchecked?.length) card.append(uncheckedList(entry));
+  card.append(cropNote, list);
   drawPairs();
 
   cardsEl.append(card);
@@ -132,10 +138,23 @@ export function renderImageCard(cardsEl, entry, onScaleChange, onSizeChange) {
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
 
-/** The text that was found but could not be checked, listed before the colour pairs. */
-function uncheckedList(unchecked) {
-  const list = make('ul');
-  list.append(...unchecked.map((u) => make('li', '', uncheckedItem(u))));
+/** The areas that could not be checked, each with its picture, listed before the colour pairs. */
+function uncheckedList(entry) {
+  const { sourceCanvas } = entry;
+  const { unchecked } = entry.report;
+  const list = make('ul', 'plain unchecked-list');
+  list.setAttribute('role', 'list');
+  unchecked.forEach((u, i) => {
+    const { dataUrl } = makeClip(sourceCanvas, [u.bbox], Math.ceil(u.bbox.h / 2), false);
+    entry.uncheckedAssets.push(dataUrl);
+    const words = make('div');
+    words.append(make('p', '', uncheckedItem(u, i)), make('p', 'muted', `Colours: ${uncheckedColours(u)}`));
+    const item = make('li');
+    item.append(picture(dataUrl, uncheckedAlt(u), 'area-picture'));
+    if (u.fgHex) item.append(picture(makeSwatch(u.fgHex, u.bgHex).dataUrl, '', 'swatch-picture'));
+    item.append(words);
+    list.append(item);
+  });
   const box = make('div', 'unchecked');
   box.append(make('h4', '', uncheckedHeading(unchecked.length)), make('p', 'muted', UNCHECKED_NOTE), list);
   return box;
@@ -168,7 +187,7 @@ function tiles(report, pair) {
 
 /**
  * The first line of a pair, drawn at one height so its letters stay readable.
- * A long line shows its start, with a mark beside it to say there is more.
+ * A long line shows its start, with three dots beside it that a note explains.
  */
 function rowCrop(sourceCanvas, box) {
   // The margin grows with the text: a read box can sit tight on, or inside, the letters.
@@ -182,13 +201,14 @@ function rowCrop(sourceCanvas, box) {
     shown = { ...box, w: lineStartWidth(line, max, margin) - margin };
   }
   const crop = make('div', 'crop');
-  crop.append(picture(makeClip(sourceCanvas, [shown], margin, false).dataUrl, '', 'crop-picture'));
+  const { dataUrl } = makeClip(sourceCanvas, [shown], margin, false);
+  crop.append(picture(dataUrl, '', 'crop-picture'));
   if (cut) {
-    const mark = make('span', 'crop-more', '\u2026');
+    const mark = make('span', 'crop-more', CROP_MARK);
     mark.setAttribute('aria-hidden', 'true');
-    crop.append(mark);
+    crop.append(mark, make('span', 'sr-only', CROP_CUT_HIDDEN));
   }
-  return crop;
+  return { crop, dataUrl, cut };
 }
 
 /** One colour pair: crop, words, text size, colours, verdicts and the details button. */
@@ -199,8 +219,6 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   // Two rows can hold the same words; their colours keep the control names apart.
   const twin  = report.colourPairs.some((q) => q !== p && q.examples.join(', ') === words);
 
-  entry.pairAssets.push({ pair: p, clipDataUrl: makeClip(sourceCanvas, p.bboxes).dataUrl });
-
   const item = make('li', 'pair');
   const row  = make('div', 'pair-row');
 
@@ -209,7 +227,8 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   override.id = `override-${id}`;
   wordsBox.append(make('h4', '', words), override);
 
-  const crop = rowCrop(sourceCanvas, p.bboxes[0]);
+  const { crop, dataUrl, cut } = rowCrop(sourceCanvas, p.bboxes[0]);
+  entry.pairAssets.push({ pair: p, cropDataUrl: dataUrl, cut });
 
   const sizeBox = make('div', 'pair-size');
   const label   = make('label', '', SIZE_LABEL);
@@ -288,21 +307,18 @@ export function detailContent(p, on, id) {
 
 /**
  * Colour-blindness views: the source image transformed for each common
- * colour-vision deficiency, behind one button. Also populates
+ * colour-vision deficiency, in one expanding section. Also populates
  * entry.cbSimAssets so the export modules can embed the same images.
  */
 function renderCbSim(card, entry) {
-  const { sourceCanvas, filename, id } = entry;
+  const { sourceCanvas, filename } = entry;
 
-  const views  = make('div', 'image-views');
-  const button = make('button', 'link-button', CB_VIEWS_LABEL);
-  button.type = 'button';
-  button.append(make('span', 'sr-only', forFile(filename)));
+  // A native expander: keyboard and open or closed state come with it.
+  const views   = make('details', 'image-views');
+  const summary = make('summary', '', CB_VIEWS_LABEL);
+  summary.append(make('span', 'sr-only', forFile(filename)));
   const grid = make('div', 'sims');
-  grid.id = `sims-${id}`;
-  button.setAttribute('aria-controls', grid.id);
-  disclosure(button, grid);
-  views.append(button);
+  views.append(summary, grid);
 
   entry.cbSimAssets = [];
   for (const t of CVD_TYPES) {
@@ -316,5 +332,5 @@ function renderCbSim(card, entry) {
     entry.cbSimAssets.push({ key: t.key, label: t.label, note: t.note, dataUrl: sim.dataUrl });
   }
 
-  card.append(views, grid);
+  card.append(views);
 }

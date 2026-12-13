@@ -6,23 +6,21 @@
  */
 
 import {
-  APP_NAME, SITE_URL, THRESHOLDS_FOOTER, DISCLAIMER_TEXT, checkInfoUrl,
+  APP_NAME, SITE_URL, THRESHOLDS_FOOTER, checkInfoUrl,
   vestibularCheckerUrl, webaimCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, WEBAIM_LABEL,
-  checkerLinkName, CHECK_ELSEWHERE, densityLine, sizeLine,
+  checkerLinkName, CHECK_ELSEWHERE, densityLine,
   REPORT_TITLE, SUMMARY_HEADING, IMAGES_HEADING, PAIRS_HEADING, CHECKS_HEADING,
-  SUMMARY_COLUMNS, PAIR_COLUMNS, CHECK_COLUMNS, RESULT_LABEL, NO_TEXT, DEPENDS_ON_SIZE,
-  REPORT_SIZE_NOTE, CLIP_CAPTION, CB_SIM_HEADING, CB_SIM_NOTE, cbSimAlt, clipAlt, previewAlt,
-  passScopeNote, textColourLabel, backgroundLabel, pairHeading, textItems, failedHeading, failedItem, uncheckedHeading, uncheckedItem, UNCHECKED_NOTE
+  IMAGE_COLUMNS, PAIR_COLUMNS, UNCHECKED_COLUMNS, CHECK_COLUMNS, NO_TEXT, DEPENDS_ON_SIZE,
+  REPORT_SIZE_NOTE, CB_VIEWS_LABEL, cbSimAlt, previewAlt,
+  SIZE_OPTIONS, effectiveLarge, isOverridden, screenSizeStatus, swatchText, swatchBackground,
+  screenScope, passScopeNote, pairHeading, detailsHeading, failedHeading, failedItem,
+  uncheckedHeading, uncheckedItem, uncheckedColours, UNCHECKED_NOTE
 } from './strings.js';
 import {
-  pairChecks, wcagLine, advancedLine, badgeWord, statusWord, CHECK_GROUPS,
-  reportChecks, reportScope, imageBadges, resultDetail, resultCells, resultGroups, orderedPairs, dependsOnSize
+  pairChecks, statusWord, CHECK_GROUPS, summaryCards, reliesOnChoice,
+  reportChecks, resultCells, resultGroups, orderedPairs
 } from './checks.js';
 import { logoDataUrl } from './logo.js';
-
-function anchor(filename) {
-  return filename.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
 
 /*
  * File names, error messages and words read from an image are untrusted: stop
@@ -32,26 +30,23 @@ const esc = (s) => String(s)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/\|/g, '&#124;').replace(/[\r\n]+/g, ' ');
 
-/** One Markdown table: a header row, then the rows. */
-const table = (columns, rows) => [
+/** One Markdown table: a header row, then the rows. The last `centred` columns are centred. */
+const table = (columns, rows, centred = 0) => [
   `| ${columns.join(' | ')} |`,
-  `|${columns.map(() => '---|').join('')}`,
+  `|${columns.map((_, i) => (i >= columns.length - centred ? ':---:|' : '---|')).join('')}`,
   ...rows.map((cells) => `| ${cells.join(' | ')} |`)
 ];
 
 /** A result cell in the screen's words. */
 const mdCell = (c) => (c.status ? `**${c.text}**` : c.text) + (c.depends ? `<br>${DEPENDS_ON_SIZE}` : '');
 
-/** A table's columns: the fixed ones, then one for each group that was run. */
-const columnsFor = (fixed, report) => [...fixed, ...resultGroups(reportChecks(report)).map((g) => g.label)];
-
-/** The image's result line: each group named, as the screen's badges are. */
-function resultLine(report) {
-  const badges = imageBadges(report);
-  if (!badges.length) return `**${RESULT_LABEL}** ${NO_TEXT}`;
-  const on = reportChecks(report);
-  return `**${RESULT_LABEL}** ${badges.map((b) => `${b.label}: **${badgeWord(b)}**`
-    + (dependsOnSize(report.colourPairs, b.id, on) ? ` (${DEPENDS_ON_SIZE})` : '')).join(' · ')}`;
+/** The verdict cards: a column for each check group, its result, then what it counts. */
+function summarySection(entries, failed) {
+  const cards = summaryCards(entries.map((e) => e.report), failed);
+  return table(cards.map((c) => c.label), [
+    cards.map((c) => mdCell({ text: c.word, status: c.status, depends: c.depends })),
+    cards.map((c) => c.note)
+  ], cards.length);
 }
 
 /** A link whose spoken name says which colour pair it checks, as on screen. */
@@ -66,19 +61,41 @@ const swatch = (fg, bg) => {
   return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" width="14" height="36" align="left">`;
 };
 
-/** One colour pair: its heading, its row from the screen's table, then all the detail. */
-function pairSection(report, p, asset) {
+/** The screen's image header: name, image scale and results. */
+function imageHead(entry) {
+  const { filename, report, previewDataUrl } = entry;
+  const cells = report.hasText || report.unchecked?.length
+    ? resultCells(report)
+    : [{ short: 'Result', text: NO_TEXT, status: null }];
+  return table([...IMAGE_COLUMNS, ...cells.map((c) => c.short)], [[
+    previewDataUrl ? `![${esc(previewAlt(filename))}](${previewDataUrl})` : '',
+    [esc(filename), report.hasText ? densityLine(entry.screenshotScale, entry.scaleSource) : ''].filter(Boolean).join('<br>'),
+    ...cells.map(mdCell)
+  ]], cells.length);
+}
+
+/** The screen's rows, one per colour pair. The pictures of the text are in the PDF. */
+function pairTable(entry) {
+  const { report } = entry;
+  const on = reportChecks(report);
+  const groups = resultGroups(on);
+  return table([...PAIR_COLUMNS.slice(1), ...groups.map((g) => g.short)], orderedPairs(entry).map((p) => {
+    const size = SIZE_OPTIONS[effectiveLarge(p) ? 1 : 0].label;
+    return [
+      p.examples.map(esc).join(', '),
+      isOverridden(p) ? `${size}<br>${screenSizeStatus(p, reliesOnChoice(p, on))}` : size,
+      `${swatch(p.fgHex, p.bgHex)}${swatchText(p.fgHex)}<br>${swatchBackground(p.bgHex)}`,
+      ...resultCells(report, p).map(mdCell)
+    ];
+  }), groups.length);
+}
+
+/** What the screen shows behind a row's details button: the checks and the two links. */
+function pairDetails(report, p) {
   const on    = reportChecks(report);
   const twin  = report.colourPairs.some((q) => q !== p && q.fgHex === p.fgHex && q.bgHex === p.bgHex);
-  const words = p.examples.map((e) => `"${esc(e)}"`).join(', ');
 
-  const lines = [`##### ${pairHeading(p, twin)}`, ''];
-  lines.push(...table(columnsFor(PAIR_COLUMNS, report), [[
-    `${swatch(p.fgHex, p.bgHex)}${textColourLabel(p.fgHex)}<br>${backgroundLabel(p.bgHex)}`,
-    [words, textItems(p.bboxes.length), sizeLine(p)].filter(Boolean).join('<br>'),
-    ...resultCells(report, p).map(mdCell)
-  ]]), '');
-
+  const lines = [`##### ${detailsHeading(pairHeading(p, twin), p.examples.map(esc).join(', '))}`, ''];
   const checks = pairChecks(p, on);
   const rows = [];
   for (const grp of CHECK_GROUPS) {
@@ -94,39 +111,31 @@ function pairSection(report, p, asset) {
   lines.push(CHECK_ELSEWHERE, '');
   lines.push(`- ${checkerLink(WEBAIM_LABEL, webaimCheckerUrl(p.fgHex, p.bgHex), p)}`);
   lines.push(`- ${checkerLink(VESTIBULAR_CHECKER_BRAND_LABEL, vestibularCheckerUrl(p.fgHex, p.bgHex), p)}`, '');
-
-  if (asset?.clipDataUrl) lines.push(CLIP_CAPTION, '', `![${clipAlt(p)}](${asset.clipDataUrl})`, '');
   return lines;
 }
 
 /** One image, in the order the screen shows it. */
 function imageSection(entry) {
-  const { filename, report, previewDataUrl, pairAssets = [], cbSimAssets = [] } = entry;
-  const lines = [`### ${esc(filename)}`, ''];
-  if (previewDataUrl) lines.push(`![${esc(previewAlt(filename))}](${previewDataUrl})`, '');
-  lines.push(resultLine(report), '');
-  // Reports only: one sentence naming what failed or passed.
-  if (report.hasText) lines.push(resultDetail(report), '');
-  if (report.hasText) lines.push(densityLine(entry.screenshotScale), '');
+  const { filename, report, cbSimAssets = [] } = entry;
+  const lines = [`### ${esc(filename)}`, '', ...imageHead(entry), ''];
+
+  if (cbSimAssets.length) {
+    lines.push(`#### ${CB_VIEWS_LABEL}`, '');
+    for (const a of cbSimAssets) {
+      lines.push(`![${esc(cbSimAlt(filename, a))}](${a.dataUrl})`, '', `${a.label} (${a.note})`, '');
+    }
+  }
+
   const missed = report.unchecked ?? [];
   if (missed.length) {
     lines.push(`#### ${uncheckedHeading(missed.length)}`, '', UNCHECKED_NOTE, '');
-    lines.push(...missed.map((u) => `- ${esc(uncheckedItem(u))}`), '');
+    lines.push(...table(UNCHECKED_COLUMNS.slice(1),
+      missed.map((u, i) => [esc(uncheckedItem(u, i)), uncheckedColours(u)])), '');
   }
 
   if (report.hasText && report.colourPairs.length) {
-    lines.push(`#### ${PAIRS_HEADING}`, '');
-    for (const line of [wcagLine(report), advancedLine(report)]) if (line) lines.push(line, '');
-    lines.push(REPORT_SIZE_NOTE, '');
-    const assetByPair = new Map(pairAssets.map((a) => [a.pair, a]));
-    for (const p of orderedPairs(entry)) lines.push(...pairSection(report, p, assetByPair.get(p)));
-  }
-
-  if (cbSimAssets.length) {
-    lines.push(`#### ${CB_SIM_HEADING}`, '', CB_SIM_NOTE, '');
-    for (const a of cbSimAssets) {
-      lines.push(`![${esc(cbSimAlt(filename, a))}](${a.dataUrl})`, '', `${a.label}: ${a.note}`, '');
-    }
+    lines.push(`#### ${PAIRS_HEADING}`, '', ...pairTable(entry), '');
+    for (const p of orderedPairs(entry)) lines.push(...pairDetails(report, p));
   }
   return lines;
 }
@@ -145,10 +154,11 @@ export function buildMarkdown(entries, timestamp, failed = []) {
     `## ${REPORT_TITLE}`, '',
     timestamp, '',
     `Generated by [${APP_NAME}](${SITE_URL})`, '',
-    `**${reportScope(entries).sentence}**`, '',
-    passScopeNote(), '',
-    `> ${DISCLAIMER_TEXT}`, ''
+    screenScope(reportChecks(entries[0]?.report)), '',
+    passScopeNote(), ''
   ];
+
+  if (entries.length) lines.push(`## ${SUMMARY_HEADING}`, '', ...summarySection(entries, failed.length), '');
 
   if (failed.length) {
     lines.push(`## ${failedHeading(failed.length)}`, '');
@@ -156,11 +166,7 @@ export function buildMarkdown(entries, timestamp, failed = []) {
     lines.push('');
   }
 
-  lines.push(`## ${SUMMARY_HEADING}`, '');
-  lines.push(...table(columnsFor(SUMMARY_COLUMNS, entries[0]?.report), entries.map((e) => [
-    `[${esc(e.filename)}](#${anchor(e.filename)})`,
-    ...resultCells(e.report).map(mdCell)
-  ])), '');
+  if (entries.some((e) => e.report.hasText && e.report.colourPairs.length)) lines.push(REPORT_SIZE_NOTE, '');
 
   lines.push(`## ${IMAGES_HEADING}`, '');
   for (const entry of entries) lines.push(...imageSection(entry));

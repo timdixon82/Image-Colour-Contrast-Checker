@@ -16,11 +16,6 @@ export const THRESHOLDS_FOOTER =
   + 'Large text is judged from the height of the letters, after dividing by the image scale of each image; when in doubt it counts as normal text. '
   + 'Detected via PaddleOCR PP-OCRv4.';
 
-export const DISCLAIMER_TEXT =
-  'This report is generated automatically to help speed up accessibility review. '
-  + 'Results are indicative only — manual verification is required before '
-  + 'citing for formal WCAG compliance.';
-
 /** The image scale control on each image, and the line reports print. */
 export const DENSITY_OPTIONS = [
   { value: 1, label: '1x: standard screen' },
@@ -42,7 +37,7 @@ export const DENSITY_HELP =
 export const DENSITY_SET_ALL_LABEL = 'Set all to';
 export const DENSITY_SET_ALL_PROMPT = 'Choose';
 export const densitySetAll = (scale) => `Image scale for every image is now ${scale}x.`;
-export const densityLine = (scale) => `Image scale used: ${scale}x`;
+export const densityLine = (scale, source) => `${DENSITY_LABEL}: ${source ? densityNow(scale, source) : `${scale}x`}`;
 export const densityChanged = (filename, scale, summary) =>
   `Image scale for ${filename} is now ${scale}x. Results updated. ${summary}`;
 
@@ -76,11 +71,7 @@ export const filesAdded = (n, next) => `${chosenCount(n)}.${next ? ' Press Conti
 export const stepTitle = (step, name) => `Step ${step} of 3: ${name}`;
 
 /** The per-pair text size control, the note beside it, and the lines reports print. */
-export const SIZE_CHOICES = [
-  { value: 'large',    label: 'Large: 24 px or more' },
-  { value: 'small',    label: 'Small: under 24 px' }
-];
-/** Printed once above each image's colour pairs in reports. */
+/** Reports print these once, above the images. */
 export const SIZE_DETECTED = 'Text size is detected by OCR (text recognition) and may be wrong.';
 const SIZE_MEANS    = 'Large means 24 px or more, or 18.66 px or more if bold.';
 export const REPORT_SIZE_NOTE = `${SIZE_DETECTED} ${SIZE_MEANS}`;
@@ -91,10 +82,6 @@ export const isOverridden = (p) => p.sizeChoice === 'large' || p.sizeChoice === 
 export const sizeStatus = (p) => isOverridden(p)
   ? `Manual override (detected: ${sizeWord(p.detectedLarge)})`
   : 'Detected from the image';
-/** A report's size words for one pair: the choice shown on screen, and any override. */
-export const sizeLine = (p) =>
-  SIZE_CHOICES.find((o) => o.value === sizeWord(effectiveLarge(p))).label
-  + (isOverridden(p) ? `. ${sizeStatus(p)}` : '');
 /** Label for a result that passes only because of the size set by hand; level is 'AA' or 'AAA'. */
 export const sizeFlippedNote = (level) =>
   ` This ${level} pass depends on the text size you set; it fails at the detected size.`;
@@ -107,12 +94,12 @@ export const REPORT_TITLE = 'Image Colour Contrast Audit';
 export const SUMMARY_HEADING = 'Summary';
 export const IMAGES_HEADING = 'Results for each image';
 export const PAIRS_HEADING = 'Colour combinations';
-/** The fixed columns of each table; a result column follows for each group that was run. */
-export const SUMMARY_COLUMNS = ['Image'];
-export const PAIR_COLUMNS = ['Colours', 'Text and size'];
+/** The fixed columns of each report table; a result column follows for each group that was run. */
+export const IMAGE_COLUMNS = ['Image', 'File'];
+export const PAIR_COLUMNS = ['Picture', 'Text', 'Text size', 'Colours'];
+export const UNCHECKED_COLUMNS = ['Picture', 'Area', 'Colours'];
 export const NO_TEXT = 'No text detected';
 export const DEPENDS_ON_SIZE = 'Depends on your text size';
-export const RESULT_LABEL = 'Result:';
 export const CHECK_COLUMNS = ['Check', 'Value', 'Status', 'What it means'];
 export const CHECKS_HEADING = 'What the checks mean';
 export const textColourLabel = (hex) => `Text ${hex}`;
@@ -121,12 +108,14 @@ export const backgroundLabel = (hex) => `Background ${hex}`;
 export const pairHeading = (p, twin = false) =>
   `${textColourLabel(p.fgHex)} on ${p.bgHex}, ${sizeWord(effectiveLarge(p))} text`
   + (twin && isOverridden(p) ? `, detected ${sizeWord(p.detectedLarge)}` : '');
-export const textItems = (n) => `${n} text ${n === 1 ? 'item' : 'items'}`;
-export const CLIP_CAPTION = 'Where this combination appears in the image';
-export const CB_SIM_HEADING = 'Colour-blindness simulation';
-export const CB_SIM_NOTE = 'How this image may appear to viewers with the most common colour-vision deficiencies.';
+/** A row picture that stops before the end of its line, and the mark that says so. */
+export const CROP_MARK = '\u2026';
+export const CROP_NOTE = 'Three dots (\u2026) after a picture mean it shows only the start of a long line. The whole line was still checked.';
+export const CROP_CUT_HIDDEN = 'Picture shows only the start of this line.';
+export const cropAlt = (words, cut) => `Picture of ${cut ? 'the start of ' : ''}the text ${words}`;
+/** A report's heading over one pair's checks, which the screen keeps behind a button. */
+export const detailsHeading = (pair, words) => `Details: ${words}. ${pair}`;
 export const cbSimAlt = (filename, t) => `${filename} simulated for ${t.label} (${t.note})`;
-export const clipAlt = (p) => `${CLIP_CAPTION}: text ${p.fgHex} on ${p.bgHex}`;
 export const previewAlt = (filename) => `Preview of ${filename}`;
 
 /** Links to the two outside checkers, in the expanded detail. */
@@ -232,21 +221,6 @@ export const namesForPass = (ids) => checkNames(ids) + (ids.length === 1 ? ' onl
 /** The scope text after a Pass on a part-run Advanced group: "Pass: APCA only". */
 export const passNote = (ids) => namesForPass(ids);
 
-/** The run checks short of a pass, each named: "Fail: WCAG AAA. Needs review: APCA". */
-export const shortfall = (failed, review) =>
-  [failed.length ? `Fail: ${checkNames(failed)}` : '', review.length ? `Needs review: ${checkNames(review)}` : '']
-    .filter(Boolean).join('. ');
-
-/**
- * Result sentence for a reduced run: which checks pass, fail and need review,
- * each named. A pass never appears without the checks it covers.
- */
-export const splitWithScope = (passed, failed, review) => {
-  const rest = shortfall(failed, review);
-  return [passed.length ? `Passes: ${namesForPass(passed)}.` : '', rest ? `${rest}.` : '']
-    .filter(Boolean).join(' ');
-};
-
 const fail = (n) => (n === 1 ? 'fails' : 'fail');
 const images = (n) => `${n} ${n === 1 ? 'image' : 'images'}`;
 
@@ -298,7 +272,8 @@ export const CHECKS_BLOCKED = 'No checks are on, so nothing was analysed. Turn o
 export const screenScope = (ids) => `${scopeSentence(ids)} Automated results: check by hand before you cite them.`;
 
 /** The limit of any pass, on the results screen and in both reports. */
-export const passScopeNote = () => 'A pass covers only the text that was found. Very faint or small text may be missed.';
+export const passScopeNote = () => 'Single characters and very pale text may not be found at all, especially at 16 px and under, '
+  + 'so a pass covers only the text that was found. Check such text by hand.';
 
 /** The line under each verdict card: how many colour pairs share the worst result. */
 export const summaryCount = (status, count, total) => {
@@ -312,7 +287,13 @@ export const INCOMPLETE = 'Incomplete';
 export const uncheckedHeading = (n) => `${n} text ${n === 1 ? 'item' : 'items'} could not be checked`;
 export const UNCHECKED_NOTE =
   'These may be text, but they could not be read well enough to judge. Check their contrast by hand.';
-export const uncheckedItem = ({ text, place }) => `${text || 'Text that could not be read'}, near the ${place}`;
+/** One unchecked area: its number, what was read there if anything, and where it is. */
+export const uncheckedItem = ({ text, place, across, down }, i) =>
+  `Area ${i + 1}: ${text ? `may read "${text}"` : 'no text could be read'}, near the ${place}`
+  + (across === undefined ? '' : `, ${across}% from the left and ${down}% from the top`);
+export const uncheckedColours = ({ fgHex, bgHex }) =>
+  (fgHex ? `${fgHex} and ${bgHex} (estimate)` : 'Colours could not be measured');
+export const uncheckedAlt = ({ place }) => `The area near the ${place} that could not be checked`;
 export const noTextNote = (n) => `${images(n)} ${n === 1 ? 'has' : 'have'} no text to check.`;
 
 export const SIZE_LABEL = 'Text size';

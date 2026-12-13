@@ -101,6 +101,10 @@
  * @property {string} text   What was read, or '' when nothing could be
  * @property {BBox}   bbox   Location in the source image
  * @property {string} place  Where it is in words, for example "top right"
+ * @property {number} across Its centre, as a percentage of the width from the left
+ * @property {number} down   Its centre, as a percentage of the height from the top
+ * @property {string} [fgHex] The two colours read there, when any could be
+ * @property {string} [bgHex]
  */
 
 /**
@@ -119,7 +123,8 @@
  * Canvas assets generated for one ColourPair (built during report rendering).
  * @typedef {Object} PairAsset
  * @property {ColourPair} pair
- * @property {string}     [clipDataUrl]  PNG data URL of the failing-region crop
+ * @property {string}     [cropDataUrl]  PNG data URL of the row's picture of the text
+ * @property {boolean}    [cut]          The picture shows only the start of its line
  */
 
 /**

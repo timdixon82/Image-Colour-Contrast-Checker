@@ -678,7 +678,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* ── Results ─────────────────────────────────────────────────────────────── */
 
-.report-scope { color: var(--fg-muted); font-size: var(--text-sm); text-align: center; }
+.report-scope { color: var(--fg-muted); font-size: var(--text-sm); }
 
 .failures {
   padding: var(--space-2) var(--space-3);
@@ -706,13 +706,16 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 
 /* One column per card shown, so one or two cards still fill the width. */
 .summary { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-3); }
-.summary .card { display: grid; justify-items: start; gap: var(--space-2); align-content: start; }
+.summary .card { display: grid; justify-items: center; gap: var(--space-2); align-content: start; text-align: center; }
 .step .summary h3 { font-size: var(--text-base); }
 .summary .pill { font-size: var(--text-lg); padding: var(--space-1) var(--space-5); border-radius: 8px; }
 
-.tiles { display: grid; grid-template-columns: repeat(3, 4.75rem); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.tiles li { display: grid; justify-items: start; align-content: start; gap: 2px; min-width: 0; line-height: var(--leading-tight); }
-.tiles .pill { border-radius: 8px; max-width: 100%; }
+/* One equal column for each group run, the same in the image header and every row. */
+.tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 5.25rem; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.tiles li { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; line-height: var(--leading-tight); text-align: center; }
+.tiles .pill { border-radius: 8px; max-width: 100%; padding-inline: 6px; }
+/* The header tiles leave the room the row's details button takes, so columns line up. */
+.rollup { margin-inline-end: calc(var(--hit) + var(--space-3)); }
 .tile-label { font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--fg-muted); }
 
 /* ── Image cards ─────────────────────────────────────────────────────────── */
@@ -724,7 +727,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .pair:last-child { border-bottom: 0; }
 .pair-row {
   display: grid;
-  grid-template-columns: 12rem minmax(8rem, 1fr) 9.5rem 10.5rem auto var(--hit);
+  grid-template-columns: 11rem minmax(6rem, 1fr) 9rem auto auto var(--hit);
   grid-template-areas: "crop words size colours tiles more";
   gap: var(--space-3);
   align-items: center;
@@ -752,10 +755,32 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .checker-links { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0 0; }
 .checker-links a { display: inline-flex; align-items: center; min-height: var(--hit); color: var(--accent-small); } /* --accent is under 7:1 on --neutral-bg in the dark themes */
 
-.image-views { padding: var(--space-2) var(--space-4); }
-/* A rule between the views and the results; none under the views when a card has no results. */
-.sims + .unchecked, .sims + .pair-list:not(:empty) { border-top: 1px solid var(--border); }
-.sims { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space-3); padding: 0 var(--space-4) var(--space-4); }
+/* A full width header row; the chevron is drawn, so it is never read out. */
+.image-views { border-bottom: 1px solid var(--border); }
+.image-views > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--button-height);
+  padding: var(--space-2) var(--space-4);
+  background: var(--neutral-bg);
+  font-weight: var(--weight-bold);
+  list-style: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.image-views > summary::-webkit-details-marker { display: none; }
+.image-views > summary::after { content: ''; flex: none; width: 0.6rem; height: 0.6rem; margin-inline-end: var(--space-3); border: solid currentcolor; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.image-views[open] > summary::after { transform: rotate(225deg); }
+.image-views > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+/* No second line along the bottom of a card that has nothing under the closed row. */
+.image-views:not([open]):has(+ .crop-note[hidden] + .pair-list:empty:last-child) { border-bottom: 0; }
+.crop-note { padding: var(--space-2) var(--space-4) 0; }
+.unchecked-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-block: var(--space-2); }
+.unchecked-list li > div { flex: 1 1 14rem; min-width: 0; }
+.area-picture { display: block; max-width: min(12rem, 100%); max-height: 6rem; min-height: 2.75rem; object-fit: contain; border: 1px solid var(--fg-muted); border-radius: 4px; }
+.sims { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
 .sims figure { margin: 0; font-size: var(--text-sm); }
 
 /* ── Check glossary ──────────────────────────────────────────────────────── */
@@ -763,8 +788,6 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .check-glossary { margin: 0 0 var(--space-3); }
 /* Boxes fill the content width; their text stays within 80 characters a line (WCAG 1.4.8). */
 .glossary-intro, .glossary-item > p, .thresholds-line { max-width: 65ch; }
-.step .report-scope { max-width: 60ch; margin-inline: auto; }
-#size-note { max-width: 65ch; }
 .glossary-intro { color: var(--fg-muted); font-size: var(--text-sm); margin: 0 0 var(--space-4); }
 .glossary-group { font-size: var(--text-sm); color: var(--accent-small); margin: var(--space-4) 0 var(--space-2); }
 .glossary-item { border: 1px solid var(--border); border-radius: 8px; margin-bottom: var(--space-2); }
@@ -971,6 +994,10 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .privacy-back { margin-top: 40px; border-top: 1px solid var(--border); padding-top: 20px; }
 
 @media (width <= 1100px) {
+  /* Header and row tiles both take the full width, in the same equal columns. */
+  .image-head { grid-template-columns: 8rem minmax(0, 1fr); }
+  .rollup { grid-column: 1 / -1; margin: 0; }
+  .tiles { grid-auto-columns: minmax(0, 1fr); }
   .pair-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--hit);
     grid-template-areas: "words words more" "crop crop crop" "size colours colours" "tiles tiles tiles";
@@ -981,15 +1008,13 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   body { font-size: 14px; }
   #app { padding-inline: var(--space-4); }
   .summary { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .summary .card { grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; padding: var(--space-2) var(--space-3); }
-  .summary .card p { grid-column: 1 / -1; }
+  .summary .card { padding: var(--space-2) var(--space-3); }
   .image-head { grid-template-columns: minmax(0, 1fr); }
   .image-head .thumb { max-width: 9rem; }
   .image-item { grid-template-columns: minmax(0, 1fr) auto; }
   .image-item .thumb { grid-column: 1 / -1; }
   .image-item-failed { grid-column: 1; }
   .pair-row { grid-template-columns: minmax(0, 1fr) var(--hit); grid-template-areas: "words more" "crop crop" "size size" "colours colours" "tiles tiles"; }
-  .tiles { grid-template-columns: repeat(3, minmax(0, 4.75rem)); }
   .check-options label { grid-template-columns: auto minmax(0, 1fr); gap: 0 var(--space-3); }
   .check-options label .muted { grid-column: 2; }}
 
