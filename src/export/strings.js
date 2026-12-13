@@ -104,6 +104,8 @@ export const DEPENDS_ON_SIZE = 'Depends on your text size';
 export const UNCERTAIN_NOTE = 'Estimate: small or blurred text. Check by hand.';
 /** Under a pass for an image, or for all of them, that includes such a pair. */
 export const ESTIMATE_DEPENDS = 'Relies on an estimate. Check by hand.';
+/** Said in a spoken summary that also reports a fail, so the note is not heard as part of it. */
+export const PASS_ESTIMATE = 'A pass relies on an estimate. Check by hand.';
 export const WARNING_ALT = 'Warning';
 export const CHECK_COLUMNS = ['Check', 'Value', 'Status', 'What it means'];
 export const CHECKS_HEADING = 'What the checks mean';
@@ -250,12 +252,13 @@ export const failedImage = (filename, reason) => `${filename} cannot be opened a
  * The end-of-batch announcement. `lead` is the check id the verdict is stated
  * against (null when no WCAG check ran); the counts are images.
  */
-export function batchAnnouncement({ checked, noText, unchecked = 0, withText, lead, leadFails, aaaFails, advFails, advReview, review, failed }) {
+export function batchAnnouncement({ checked, noText, unchecked = 0, withText, lead, leadFails, aaaFails, advFails, advReview, review, failed, estimated = false }) {
   const bits = [checked ? `${images(checked)} checked.` : 'No images checked.'];
   if (withText) {
     const what = lead ? checkNames([lead]) : 'the checks that were run';
     const none = unchecked ? `None of the checked text fails ${what}.` : `None fail ${what}.`;
     bits.push(leadFails ? `${leadFails} ${fail(leadFails)} ${what}.` : none);
+    if (estimated) bits.push(leadFails ? PASS_ESTIMATE : ESTIMATE_DEPENDS);
     if (aaaFails > leadFails) bits.push(`${aaaFails} ${fail(aaaFails)} WCAG AAA.`);
     if (advFails) bits.push(`${advFails} ${fail(advFails)} Advanced checks.`);
     if (advReview) bits.push(`${advReview} ${advReview === 1 ? 'needs' : 'need'} review on Advanced checks.`);

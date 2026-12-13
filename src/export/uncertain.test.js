@@ -24,17 +24,17 @@ vi.mock('../render/canvas.js', () => {
 });
 
 import { analyseImage } from '../core/analyse.js';
-import { summaryCards, resultCells, pairChecks } from './checks.js';
+import { summaryCards, resultCells, pairChecks, batchSummary, summaryLines } from './checks.js';
 import { buildMarkdown } from './markdown.js';
 import { buildPdf } from './pdf.js';
-import { UNCERTAIN_NOTE, ESTIMATE_DEPENDS } from './strings.js';
+import { UNCERTAIN_NOTE, ESTIMATE_DEPENDS, PASS_ESTIMATE } from './strings.js';
 import { pairRow } from '../ui/report-view.js';
 
 /**
  * Strokes 6 px apart. `blurred` gives each a part-covered pixel either side of
  * an uneven, at most nearly covered centre; otherwise all three are solid.
  */
-function image(ink, { blurred = true, height = 34, tall = 14, boxH = tall + 4 } = {}) {
+function image(ink, { blurred = true, height = 34, tall = 14, boxH = tall + 4, score = 1 } = {}) {
   let seed = 3;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const strokes = 24, width = 20 + strokes * 6;
@@ -48,7 +48,7 @@ function image(ink, { blurred = true, height = 34, tall = 14, boxH = tall + 4 } 
     data.set([255 + (ink - 255) * share + shift, 255 + (ink - 255) * share + shift, 255 + (ink - 255) * share + shift, 255], i * 4);
   }
   return analyseImage({ width, height, data },
-    [{ text: 'Illi', score: 1, bbox: { x: 8, y: 8, w: width - 16, h: boxH } }], 1);
+    [{ text: 'Illi', score, bbox: { x: 8, y: 8, w: width - 16, h: boxH } }], 1);
 }
 
 const estimated = () => image(0);          // blurred black: passes on the stroke estimate
@@ -88,6 +88,57 @@ describe('passes that rely on an estimate say so', () => {
     expect(resultCells(estimated())[0].estimate).toBe(true);
     expect(summaryCards([soft()], 0).find((c) => c.id === 'wcag-aa').estimate).toBe(false);
     expect(summaryCards([crisp()], 0).find((c) => c.id === 'wcag-aa').estimate).toBe(false);
+  });
+});
+
+describe('spoken messages never give a pass without the note', () => {
+  const failing = () => image(0xaa, { blurred: false });
+  const unsure = ESTIMATE_DEPENDS.replace(/\.$/, '');
+
+  it('at the end of a batch', () => {
+    expect(batchSummary([estimated()], 0)).toContain(`None fail WCAG AA. ${ESTIMATE_DEPENDS}`);
+    expect(batchSummary([estimated(), failing()], 0)).toContain(`1 fails WCAG AA. ${PASS_ESTIMATE}`);
+    expect(batchSummary([crisp()], 0)).not.toMatch(/estimate/);
+    expect(batchSummary([soft()], 0)).not.toMatch(/estimate/);
+  });
+  it('after a size or scale change', () => {
+    const all = summaryLines(estimated());
+    expect(all).toContain('all pass');
+    expect(all.split(unsure)).toHaveLength(2);
+    const some = estimated();
+    some.colourPairs.push(...failing().colourPairs);
+    expect(summaryLines(some)).toContain(PASS_ESTIMATE.replace(/\.$/, ''));
+    expect(summaryLines(crisp())).not.toMatch(/estimate/);
+    expect(summaryLines(soft())).not.toMatch(/estimate/);
+  });
+});
+
+describe('a box the reader is not sure of, passing only by an estimate', () => {
+  it('is listed as unchecked, never dropped', () => {
+    const r = image(0, { score: 0.1 });
+    expect(r.unchecked).toHaveLength(1);
+    expect(r.verdict).toBe('INCOMPLETE');
+  });
+});
+
+describe('a passing box with a much paler mark apart from its dark text', () => {
+  /** Black bars on white, with one narrow mark of `pale` in a gap between two. */
+  const bars = (pale) => {
+    const width = 200, height = 40;
+    const data = new Uint8ClampedArray(width * height * 4).fill(255);
+    const paint = (x, ink) => {
+      for (let y = 12; y < 28; y++) data.fill(ink, (y * width + x) * 4, (y * width + x) * 4 + 3);
+    };
+    for (let x = 10; x < 190; x += 12) for (let k = 0; k < 3; k++) paint(x + k, 0);
+    for (let k = 6; k < 9; k++) paint(94 + k, pale);
+    return analyseImage({ width, height, data }, [{ text: 'Illi', score: 1, bbox: { x: 8, y: 10, w: 184, h: 20 } }], 1);
+  };
+
+  it('is marked', () => {
+    expect(bars(0xe0).colourPairs[0]).toMatchObject({ pass: true, uncertain: true });
+  });
+  it('is not marked when there is no such mark', () => {
+    expect(bars(255).colourPairs[0].uncertain).toBeFalsy();
   });
 });
 

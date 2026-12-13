@@ -162,7 +162,7 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
 - `schema.js` has zero runtime code — only JSDoc `@typedef` blocks.
 - `contrast.js` contains pure math. `analyseImage` lives in `analyse.js`, not `contrast.js`.
 - Blurred or JPEG text has no solid colour, so `contrast.js` may read it from its stroke centres (`strokeCore`). The guards there (including `paleMarkApart`, which catches a very pale word beside dark text) exist so that grey or pale text still fails: do not loosen one without re-running `contrast.blurred.test.js` and the other ink tests.
-- A reading from stroke centres (`estimated`), or a small blurred or thin one (`soft`), sets `ColourPair.uncertain`. Screen and both reports mark it with a warning triangle and words; it never changes a verdict.
+- A reading from stroke centres (`estimated`), a small blurred or thin one (`soft`), or a small passing box with a much paler mark apart from its dark text, sets `ColourPair.uncertain`. Screen, both reports and spoken messages mark it; it never changes a verdict. A low-confidence box that passes only by the estimate is listed as unchecked, not dropped.
 
 ### adapters/
 - Each file exports `getOcr()` and `runOcrOnUrl(url: string): Promise<OcrWord[]>`.

@@ -14,7 +14,7 @@ import {
   sizeFlippedNote, passNote, groupAllPass,
   aaaFailBits, batchAnnouncement, NO_TEXT,
   DEPENDS_ON_SIZE, summaryCount, INCOMPLETE, noTextNote, failedHeading,
-  uncheckedHeading
+  uncheckedHeading, ESTIMATE_DEPENDS, PASS_ESTIMATE
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -153,6 +153,7 @@ export function batchSummary(reports, failed) {
     advFails:   advanced.filter((s) => s === 'FAIL').length,
     advReview:  advanced.filter((s) => s === 'WARN' || s === 'HARSH').length,
     review:     lead ? 0 : withText.filter((r) => !r.flag && r.colourPairs.some((p) => p.overall === 'WARN')).length,
+    estimated:  withText.some((r) => dependsOnEstimate(r.colourPairs, lead ?? 'advanced', on)),
     failed
   });
 }
@@ -221,6 +222,25 @@ export function advancedLine(report) {
 }
 
 const ADVANCED_IDS = ['apca', 'cvd', 'vestibular', 'cognitive'];
+
+/**
+ * The result lines spoken after a size or scale change: WCAG and Advanced, so
+ * neither is left out, then the estimate note when a pass relies on one.
+ *
+ * @param {import('../core/schema.js').ReportData} report
+ */
+export function summaryLines(report) {
+  const on    = reportChecks(report);
+  const pairs = report.colourPairs;
+  const level = on.includes('wcag-aa') ? 'pass' : on.includes('wcag-aaa') ? 'passAaa' : null;
+  const passes = (p) => (level ? p[level] : advancedStatus(p, on) !== 'FAIL');
+  const bits  = [[wcagLine(report), advancedLine(report)].filter(Boolean).join('. ') || overallLine(report)];
+  if (pairs.some((p) => p.uncertain && passes(p))) {
+    bits.push((pairs.every(passes) ? ESTIMATE_DEPENDS : PASS_ESTIMATE).slice(0, -1));
+  }
+  if (report.unchecked?.length) bits.push(uncheckedHeading(report.unchecked.length));
+  return bits.join('. ');
+}
 
 export { cvdStatus };
 

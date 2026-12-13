@@ -25,10 +25,9 @@ import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
   DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
   STEPS_BUSY, APP_NAME, stepTitle, RESULTS_SIZE_NOTE,
-  PDF_BUSY_LABEL, PDF_STARTED, PDF_READY, pdfFailed,
-  uncheckedHeading
+  PDF_BUSY_LABEL, PDF_STARTED, PDF_READY, pdfFailed
 }                                     from './export/strings.js';
-import { wcagLine, advancedLine, overallLine, reportChecks, dependsOnSize } from './export/checks.js';
+import { summaryLines, reportChecks, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
 import { downloadPdf }                from './export/pdf.js';
 import { whileBusy }                  from './ui/busy-button.js';
@@ -367,7 +366,7 @@ function changeScreenshotScale(entry, screenshotScale) {
   state.checked = signature(allEntries(), state.batchChecks);
   refreshSummary();
   redrawSteps();
-  say(densityChanged(entry.filename, screenshotScale, updateSummary(entry.report)));
+  say(densityChanged(entry.filename, screenshotScale, summaryLines(entry.report)));
 }
 
 // Judges one colour pair as large or small text by the user's choice; session only.
@@ -379,14 +378,7 @@ function changePairSize(entry, pair, choice) {
   refreshSummary();
   const on      = entry.report.checks;
   const depends = ['wcag-aa', 'wcag-aaa', 'advanced'].some((group) => dependsOnSize([pair], group, on));
-  say(sizeChanged(pair, updateSummary(entry.report), depends));
-}
-
-// Both result lines, so a change is never announced with the Advanced checks left out.
-function updateSummary(report) {
-  const lines = [wcagLine(report), advancedLine(report)].filter(Boolean).join('. ') || overallLine(report);
-  const missed = report.unchecked?.length;
-  return missed ? `${lines}. ${uncheckedHeading(missed)}` : lines;
+  say(sizeChanged(pair, summaryLines(entry.report), depends));
 }
 
 function htmlCanvasFrom(maybeOffscreen) {

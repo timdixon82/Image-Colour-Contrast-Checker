@@ -877,9 +877,10 @@ function strokeCore(imageData, x, y, w, h, { bgRgb, fgRgb }) {
 /**
  * Is there a mark in the box, too pale to be ink for the stroke centres, that no
  * dark stroke accounts for? That is a very pale letter or word beside the dark
- * text, which would otherwise be ignored and pass with it.
+ * text, which would otherwise be ignored and pass with it. `noise` is how far
+ * the background itself strays, in grey levels.
  */
-function paleMarkApart(imageData, x, y, w, h, bgRgb, noise) {
+export function paleMarkApart(imageData, x, y, w, h, bgRgb, noise = 0) {
   const { data, width, height } = imageData;
   const x1 = Math.max(0, x), y1 = Math.max(0, y);
   const wide = Math.min(width, x + w) - x1, tall = Math.min(height, y + h) - y1;

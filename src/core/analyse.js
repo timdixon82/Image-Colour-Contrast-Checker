@@ -11,7 +11,7 @@ import {
   worstStripContrast,
   thresholdsFor,
   glyphHeight,
-  colourDistance
+  colourDistance, paleMarkApart
 } from './contrast.js';
 import { uprightRegion } from './upright.js';
 import { splitWordsAtGaps } from './split-boxes.js';
@@ -351,13 +351,14 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
   });
 
   // A box too unsure to be judged as text (it may be an icon) is let go only
-  // when its colours would pass as small text at the strictest level run.
+  // when its colours would pass as small text at the strictest level run, and
+  // that pass is not read from the stroke estimate.
   const needed = thresholdsFor(0)[on.includes('wcag-aaa') ? 'requiredAaa' : 'required'];
   for (const w of all) {
     if (!w.bbox || filterOcrDetections([w]).length) continue;
     const bbox = boxOf(w.bbox);
     const reading = readingOf(bbox);
-    if (!(reading?.contrast >= needed)) cannotCheck((w.text || '').trim(), bbox, reading);
+    if (!(reading?.contrast >= needed) || reading.estimated) cannotCheck((w.text || '').trim(), bbox, reading);
   }
 
   const findings = [];
@@ -374,6 +375,7 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
     // Rounded down: WCAG does not let 2.995 count as 3. The 1e-6 absorbs float
     // error, so 21 does not become 20.99.
     const cr = Math.floor(result.contrast * 100 + 1e-6) / 100;
+    const small = required === thresholdsFor(0).required && h / scale < SMALL_LINE;
     findings.push({
       text: w.text,
       contrast: cr,
@@ -383,9 +385,10 @@ export function analyseImage(imageData, ocrDetections, scale = 1, checks = CHECK
       required, requiredAaa,
       pass:     cr >= required,
       passAaa:  cr >= requiredAaa,
-      // Blur only counts against small text; an estimate always counts.
-      uncertain: !!(result.estimated
-        || (result.soft && required === thresholdsFor(0).required && h / scale < SMALL_LINE))
+      // An estimate always counts. Against small text so do blur, and a pass
+      // beside a much paler mark that may be text the reading left out.
+      uncertain: !!(result.estimated || (small
+        && (result.soft || (cr >= required && paleMarkApart(pixels, x, y, wide, h, result.bgRgb)))))
     });
   }
 
