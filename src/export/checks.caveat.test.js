@@ -1,6 +1,6 @@
 /**
  * A sentence or group line that says pass carries the screen's text size
- * warnings when the pass rests on a size; the row crop keeps long lines legible.
+ * warnings when the pass rests on a size.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -8,7 +8,6 @@ import { analyseImage, setPairSize } from '../core/analyse.js';
 import { resultDetail, wcagLine, advancedLine } from './checks.js';
 import { buildMarkdown } from './markdown.js';
 import { DEPENDS_ON_SIZE, SIZE_DETECTED, sizeChanged } from './strings.js';
-import { lineStart } from '../render/canvas.js';
 
 // Grey bars on white: 136 is 3.5:1, a pass only as large text. 0 passes all.
 function report(grey, height = 14, checks) {
@@ -50,12 +49,5 @@ describe('pass claims and text size', () => {
     for (const r of [report(0), report(0, 40)]) {
       expect(`${resultDetail(r)} ${wcagLine(r)} ${advancedLine(r)}`).not.toMatch(/text size|Text size/);
     }
-  });
-});
-
-describe('lineStart', () => {
-  it('keeps the start of a long line and leaves a short one alone', () => {
-    expect(lineStart({ x: 5, y: 1, w: 900, h: 30 })).toEqual({ x: 5, y: 1, w: 120, h: 30 });
-    expect(lineStart({ x: 5, y: 1, w: 60, h: 30 }).w).toBe(60);
   });
 });

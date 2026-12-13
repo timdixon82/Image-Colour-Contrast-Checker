@@ -6,7 +6,7 @@
  * @module ui/report-view
  */
 
-import { makeClip, makePreview, makeSwatch, makeCbSim, lineStart } from '../render/canvas.js';
+import { makeClip, makePreview, makeSwatch, makeCbSim } from '../render/canvas.js';
 import {
   THRESHOLDS_FOOTER, CVD_TYPES,
   vestibularCheckerUrl, VESTIBULAR_CHECKER_BRAND_LABEL, webaimCheckerUrl, WEBAIM_LABEL,
@@ -169,7 +169,9 @@ export function pairRow(entry, p, index, onSizeChange, afterSize) {
   override.id = `override-${id}`;
   wordsBox.append(make('h4', '', words), override);
 
-  const crop = picture(makeClip(sourceCanvas, p.bboxes.slice(0, 1).map(lineStart), 4, false).dataUrl, '', 'crop');
+  // The margin grows with the text: a read box can sit tight on, or inside, the letters.
+  const margin = Math.ceil(p.bboxes[0].h / 4);
+  const crop = picture(makeClip(sourceCanvas, p.bboxes.slice(0, 1), margin, false).dataUrl, '', 'crop');
 
   const sizeBox = make('div', 'pair-size');
   const label   = make('label', '', SIZE_LABEL);

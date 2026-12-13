@@ -185,7 +185,7 @@ export const VESTIBULAR_CHECKER_BRAND_LABEL = 'VADchecker';
 export const CHECK_OPTIONS = [
   { id: 'wcag-aa',    label: 'WCAG AA',       phrase: 'WCAG AA',       hint: 'Contrast of 4.5 to 1, or 3 to 1 for large text.' },
   { id: 'wcag-aaa',   label: 'WCAG AAA',      phrase: 'WCAG AAA',      hint: 'Stricter: 7 to 1, or 4.5 to 1 for large text.' },
-  { id: 'apca',       label: 'APCA',          phrase: 'APCA',          hint: 'A newer measure of how readable text looks.' },
+  { id: 'apca',       label: 'APCA',          phrase: 'APCA',          hint: 'A newer measure of how readable text looks. Not a WCAG requirement.' },
   { id: 'cvd',        label: 'Colour vision', phrase: 'colour vision', hint: 'Contrast for people with colour blindness.' },
   { id: 'vestibular', label: 'Vestibular',    phrase: 'vestibular',    hint: 'Strong colours that may cause dizziness or shimmer.' },
   { id: 'cognitive',  label: 'Cognitive',     phrase: 'cognitive',     hint: 'Strain for people with reading or attention difficulties.' }

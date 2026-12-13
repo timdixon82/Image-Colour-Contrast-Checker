@@ -169,7 +169,11 @@ function showAlert(message) {
 // ── Steps ─────────────────────────────────────────────────────────────────────
 const stepHistory = createStepHistory(window.history);
 
-const say = (message) => { appStatusEl.textContent = message; };
+// `quiet` is for screen readers only: the message is announced but not drawn.
+const say = (message, quiet = false) => {
+  appStatusEl.classList.toggle('sr-only', quiet);
+  appStatusEl.textContent = message;
+};
 
 /** What the step buttons and the results depend on. */
 const view = () => ({
@@ -309,7 +313,8 @@ async function checkImages() {
     state.checked = signature(entries, checks);
     show(3);
   }
-  say(end.message);
+  // On the results step the summary cards already show this.
+  say(end.message, end.show);
 }
 
 const pixels = ({ sourceCanvas }) =>
@@ -416,15 +421,14 @@ downloadPdfBtn.addEventListener('click', async () => {
   if (downloadPdfBtn.getAttribute('aria-disabled') === 'true') return;
   const entries = entriesForExport();
   if (!entries.length) return;
-  const appStatus = document.getElementById('app-status');
   downloadPdfBtn.setAttribute('aria-disabled', 'true');
   downloadPdfBtn.style.pointerEvents = 'none';
-  if (appStatus) appStatus.textContent = 'Generating PDF report…';
+  say('Generating PDF report…');
   try {
     await downloadPdf(entries, state.batchTimestamp, `contrast-audit-${stamp()}.pdf`, failedForExport());
-    if (appStatus) appStatus.textContent = 'PDF report ready — downloading.';
+    say('PDF report ready — downloading.');
   } catch (e) {
-    if (appStatus) appStatus.textContent = '';
+    say('');
     alert(`Could not generate PDF: ${e.message}`);
   } finally {
     downloadPdfBtn.removeAttribute('aria-disabled');
