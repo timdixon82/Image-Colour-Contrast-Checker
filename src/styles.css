@@ -274,6 +274,9 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   transition: top 120ms;
 }
 
+/* Without this, the a:hover colour makes the text unreadable on the button fill. */
+.skip-link:hover { color: var(--accent-text); }
+
 .skip-link:focus {
   top: 0;
   outline: 3px solid var(--accent);
