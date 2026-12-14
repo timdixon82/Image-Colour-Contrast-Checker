@@ -13,7 +13,7 @@ Three primary colours. Use nothing outside this set for structural UI elements.
 | Name   | Hex       | Usage                                      |
 |--------|-----------|--------------------------------------------|
 | Navy   | `#061528` | Primary background, always-on header       |
-| Orange | `#FF7C00` | Accent colour, CTAs, active states         |
+| Orange | `#D8A97D` | Accent colour, CTAs, active states         |
 | White  | `#ffffff` | Primary text on dark backgrounds           |
 | Sky Blue | `#63D2FF` | Muted/secondary text in dark mode        |
 
@@ -22,7 +22,7 @@ Three primary colours. Use nothing outside this set for structural UI elements.
 | Foreground | On Navy    | Ratio   |
 |------------|------------|---------|
 | White      | `#061528`  | 18.33:1 |
-| Orange     | `#061528`  | 7.10:1  |
+| Orange     | `#061528`  | 8.63:1  |
 | Sky Blue   | `#061528`  | 10.64:1 |
 
 ---
@@ -36,7 +36,7 @@ never hardcode colours in component rules.
 :root {
   /* ── Brand constants ── */
   --navy:   #061528;
-  --orange: #FF7C00;
+  --orange: #D8A97D;
   --blue:   #63D2FF;
 
   /* ── Light mode (default) ── */
@@ -68,10 +68,10 @@ never hardcode colours in component rules.
     --fg:           #ffffff;
     --fg-muted:     #63D2FF;   /* Sky Blue 10.64:1 AAA */
     --border:       #1a3050;
-    --accent:       #FF7C00;   /* Orange   7.10:1  AAA */
-    --accent-hover: #ff8f1a;
+    --accent:       #D8A97D;   /* Orange   8.63:1  AAA */
+    --accent-hover: #E5C19F;
     --accent-text:  #061528;   /* Navy on orange AAA   */
-    --accent-subtle: rgba(255, 124, 0, 0.14);
+    --accent-subtle: rgba(216, 169, 125, 0.14);
     --code-bg:      #1a3050;
     --neutral-bg:   #1a3050;
     --pass:         #4ade80;   /* Bright green 8.8:1 AAA */
@@ -89,10 +89,10 @@ never hardcode colours in component rules.
   --fg:           #ffffff;
   --fg-muted:     #63D2FF;
   --border:       #1a3050;
-  --accent:       #FF7C00;
-  --accent-hover: #ff8f1a;
+  --accent:       #D8A97D;
+  --accent-hover: #E5C19F;
   --accent-text:  #061528;
-  --accent-subtle: rgba(255, 124, 0, 0.14);
+  --accent-subtle: rgba(216, 169, 125, 0.14);
   --code-bg:      #1a3050;
   --neutral-bg:   #1a3050;
   --pass:         #4ade80;
@@ -217,7 +217,7 @@ inherits light/dark page tokens. An orange accent line runs along its bottom edg
   position: absolute;
   bottom: 0; left: 0; right: 0;
   height: 3px;
-  background: linear-gradient(90deg, #FF7C00, #ff8f1a 60%, transparent);
+  background: linear-gradient(90deg, #D8A97D, #E5C19F 60%, transparent);
   pointer-events: none;
 }
 
@@ -242,7 +242,7 @@ inherits light/dark page tokens. An orange accent line runs along its bottom edg
   letter-spacing: -0.3px;
 }
 
-.header-accent { color: #FF7C00; } /* 7.10:1 on navy AAA */
+.header-accent { color: #D8A97D; } /* 8.63:1 on navy AAA */
 
 .app-header .tagline {
   color: #63D2FF;        /* 10.64:1 on navy AAA */
@@ -503,9 +503,9 @@ sign-off. Every colour pair below has been verified.
 | Muted on card      | `#63D2FF`   | `#0d2040`   | 8.7:1   |
 | Pass `--pass`      | `#4ade80`   | `#0d2040`   | 8.8:1   |
 | Fail `--fail`      | `#fca5a5`   | `#0d2040`   | 8.1:1   |
-| Accent btn text    | `#061528`   | `#FF7C00`   | 7.1:1   |
+| Accent btn text    | `#061528`   | `#D8A97D`   | 8.6:1   |
 | Header title       | `#ffffff`   | `#061528`   | 18.3:1  |
-| Header accent      | `#FF7C00`   | `#061528`   | 7.1:1   |
+| Header accent      | `#D8A97D`   | `#061528`   | 8.6:1   |
 | Header tagline     | `#63D2FF`   | `#061528`   | 10.6:1  |
 
 ---
@@ -549,7 +549,7 @@ Every interactive element must be fully operable with a keyboard alone.
 
 The 3 px outline with 3 px offset creates a visible gap between the element
 and the ring, making it clearly distinguishable without relying on colour alone.
-The accent colour is `#061528` (navy) in light mode and `#FF7C00` (orange) in
+The accent colour is `#061528` (navy) in light mode and `#D8A97D` (orange) in
 dark mode — both meet 3:1 contrast against their respective page backgrounds.
 
 ### Minimum touch / click target size — WCAG 2.5.8

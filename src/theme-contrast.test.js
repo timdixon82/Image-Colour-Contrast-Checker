@@ -169,12 +169,9 @@ describe('light themes keep brand navy out of control fills', () => {
 });
 
 describe.each(THEMES)('%s theme: VADChecker, surfaces stay under 60%% HSL saturation (Vestibular SAFE)', (theme) => {
-  // Dark's button fills are brand orange (79% / 73%): the documented brand accent
-  // fill exception. Every other surface and button fill, in every theme, is held.
-  const BRAND_ACCENT_FILLS = theme === 'dark' ? ['--button-bg', '--button-bg-hover'] : [];
   const SURFACES = ['--bg', '--bg-card', '--neutral-bg', '--code-bg', '--warn-bg', '--pass-bg', '--fail-bg', '--button-bg', '--button-bg-hover'];
 
-  it.each(SURFACES.filter((k) => !BRAND_ACCENT_FILLS.includes(k)))('%s', (tok) => {
+  it.each(SURFACES)('%s', (tok) => {
     expect(hslSaturation(tokens(theme)[tok]), `${theme} ${tok}`).toBeLessThan(60);
   });
 });

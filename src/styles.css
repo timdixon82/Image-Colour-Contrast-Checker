@@ -28,7 +28,7 @@
 :root {
   /* ── Brand archive tokens (for logo, wordmark, large accents only) ───── */
   --brand-navy:   #0C3B64;
-  --brand-orange: #EB9C52;
+  --brand-orange: #D8A97D;
   --brand-sky:    #52C7EB;
 
   /* ── Theme 1 · Light (default) ──────────────────────────────────────── */
@@ -44,8 +44,8 @@
   --accent-subtle: rgb(12 59 100 / 0.08);
   --button-bg:     #234A73; /* filled controls: softer than brand navy so white text reads SAFE in VADChecker (9.14:1 rest, 11.63:1 hover) */
   --button-bg-hover: #1B3A5C;
-  --warm:          #EB9C52;
-  --warm-hover:    #E88E38;
+  --warm:          #D8A97D;
+  --warm-hover:    #D3A070;
   --warm-text:     #1A1A1A;
   --pass:          #125929;
   --pass-bg:       #D9F0E1;
@@ -123,8 +123,8 @@
   --accent-subtle: rgb(12 59 100 / 0.08);
   --button-bg:     #234A73; /* filled controls: softer than brand navy so white text reads SAFE in VADChecker (9.14:1 rest, 11.63:1 hover) */
   --button-bg-hover: #1B3A5C;
-  --warm:          #EB9C52;
-  --warm-hover:    #E88E38;
+  --warm:          #D8A97D;
+  --warm-hover:    #D3A070;
   --warm-text:     #1A1A1A;
   --pass:          #125929;
   --pass-bg:       #D9F0E1;
@@ -144,13 +144,13 @@
   --fg:            #E2E7EC;
   --fg-muted:      #A3C3DA; /* app override: 7.18:1 on --neutral-bg (#15314F); 8.53:1 on --bg-card (#11233E) — both AAA */
   --border:        #1C3A5C;
-  --accent:        #EB9C52;
-  --accent-hover:  #ECBB83;
-  --accent-small:  #F8C48F; /* small text: 8.39:1 on --neutral-bg, 7.56:1 on the queue-stage tint */
-  --accent-text:   #061528;
-  --accent-subtle: rgb(235 156 82 / 0.16);
-  --button-bg:     #EB9C52;
-  --button-bg-hover: #ECBB83;
+  --accent:        #D8A97D;
+  --accent-hover:  #E5C19F;
+  --accent-small:  #E8C6A5; /* small text on --neutral-bg and the queue-stage tint */
+  --accent-text:   #0F1620;
+  --accent-subtle: rgb(216 169 125 / 0.16);
+  --button-bg:     #D8A97D;
+  --button-bg-hover: #E5C19F;
   --warm:          #52C7EB;
   --warm-hover:    #6AC5E7;
   --warm-text:     #061528;

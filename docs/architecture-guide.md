@@ -265,7 +265,7 @@ Tim Dixon Design System v1.0 (May 2026). All tokens live in `src/styles.css`.
 
 **Brand colours (used in logo, wordmark, and large accents):**
 - Brand navy  `#0C3B64` — primary accent in light themes (logo, wordmark, text, accents). Filled controls with light text in the Light theme use `--button-bg` `#234A73` (hover `#1B3A5C`) instead, because white on pure navy reads HARSH in VADChecker; white on `#234A73` is 9.14:1 and on the hover 11.63:1
-- Brand orange `#EB9C52` — primary accent in dark themes (WARN-level, large elements only)
+- Brand orange `#D8A97D` — primary accent in dark themes. This is a softer tan orange. Do not bring back the brighter oranges: `src/brand-orange.test.js` fails if they return.
 - Brand sky    `#52C7EB` — secondary accent in dark themes
 
 **Four required themes** — set via `<html data-theme="…">`, managed by the inline `tdTheme` bootstrap in `<head>`:
@@ -273,7 +273,7 @@ Tim Dixon Design System v1.0 (May 2026). All tokens live in `src/styles.css`.
 | Theme | `data-theme` value | Character |
 |---|---|---|
 | Light | `light` | Vivid brand, light surfaces — WCAG AAA, vestibular WARN on accents |
-| Dark | `dark` | Vivid brand, deep navy surfaces — WCAG AAA, vestibular WARN on accents |
+| Dark | `dark` | Softer orange, deep navy surfaces — WCAG AAA |
 | Muted Light | `muted-light` | Desaturated brand, light — all five checkers SAFE/PASS |
 | Muted Dark | `muted-dark` | Desaturated brand, dark — all five checkers SAFE/PASS |
 
@@ -297,11 +297,11 @@ Key colour contrast values — all ≥ 7:1 (WCAG 2.2 AAA) across all four themes
 | `--pass` | `#125929` | `#8FD3A2` | `#1E5631` | `#A7D9B5` |
 | `--fail` | `#8C2020` | `#F1ABAB` | `#822727` | `#ECBEBE` |
 | `--warn` | `#544012` | `#DDB94D` | `#4E3C18` | `#DFC787` |
-| `--accent-small` | `#0C3B64` | `#F8C48F` | `#234A73` | `#F5E4CE` |
-| `--button-bg` (primary button, skip link fill) | `#234A73` | `#EB9C52` | `#234A73` | `#E3C196` |
-| `--button-bg-hover` | `#1B3A5C` | `#ECBB83` | `#1B3A5C` | `#E8D3BA` |
+| `--accent-small` | `#0C3B64` | `#E8C6A5` | `#234A73` | `#F5E4CE` |
+| `--button-bg` (primary button, skip link fill) | `#234A73` | `#D8A97D` | `#234A73` | `#E3C196` |
+| `--button-bg-hover` | `#1B3A5C` | `#E5C19F` | `#1B3A5C` | `#E8D3BA` |
 
-Surfaces: Dark `--bg` `#0A1525`, `--bg-card` `#11233E`, `--neutral-bg` `#15314F`, `--warn-bg` `#3A2C10`. Light `--warn-bg` `#F0E8C8`. Every surface and button fill in all four themes is kept under 60% HSL saturation (apart from Dark's brand-orange button fills) so VADChecker's Vestibular Strain check reads SAFE; `src/theme-contrast.test.js` guards this and the 7:1 ratios.
+Surfaces: Dark `--bg` `#0A1525`, `--bg-card` `#11233E`, `--neutral-bg` `#15314F`, `--warn-bg` `#3A2C10`. Light `--warn-bg` `#F0E8C8`. Every surface and button fill in all four themes is kept under 60% HSL saturation so VADChecker's Vestibular Strain check reads SAFE; `src/theme-contrast.test.js` guards this and the 7:1 ratios.
 
 `--accent-small` is for small accent text (info icon, queue stage). In the dark themes `--accent` is brand orange or sand, for large elements and for text on `--bg` and `--bg-card` only (not 7:1 on `--neutral-bg`), so small accent text on tinted or neutral surfaces uses `--accent-small`.
 
