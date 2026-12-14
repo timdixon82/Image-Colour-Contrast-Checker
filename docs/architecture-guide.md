@@ -297,7 +297,7 @@ Key colour contrast values — all ≥ 7:1 (WCAG 2.2 AAA) across all four themes
 | `--pass` | `#125929` | `#8FD3A2` | `#1E5631` | `#A7D9B5` |
 | `--fail` | `#8C2020` | `#F1ABAB` | `#822727` | `#ECBEBE` |
 | `--warn` | `#544012` | `#DDB94D` | `#4E3C18` | `#DFC787` |
-| `--accent-small` | `#0C3B64` | `#E8C6A5` | `#234A73` | `#F5E4CE` |
+| `--accent-small` | `#0C3B64` | `#E8C6A5` | `#234A73` | `#F2E4D2` |
 | `--button-bg` (primary button, skip link fill) | `#234A73` | `#D8A97D` | `#234A73` | `#E3C196` |
 | `--button-bg-hover` | `#1B3A5C` | `#E5C19F` | `#1B3A5C` | `#E8D3BA` |
 

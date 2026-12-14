@@ -176,6 +176,12 @@ describe.each(THEMES)('%s theme: VADChecker, surfaces stay under 60%% HSL satura
   });
 });
 
+describe.each(['muted-light', 'muted-dark'])('%s theme: accent colours pass the vestibular check', (theme) => {
+  it.each(['--accent', '--accent-hover', '--accent-small'])('%s is under 60%% HSL saturation', (tok) => {
+    expect(hslSaturation(tokens(theme)[tok]), `${theme} ${tok}`).toBeLessThan(60);
+  });
+});
+
 describe('VADChecker: light text', () => {
   it('light --fg is not so bright against white that APCA flags it (Lc over 105)', () => {
     // #1A1A1A on white is Lc 109 (HARSH); #2A2A2A is Lc 104.

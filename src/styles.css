@@ -203,7 +203,7 @@
   --border:        #2C3F54;
   --accent:        #E3C196;
   --accent-hover:  #E8D3BA;
-  --accent-small:  #F5E4CE; /* small text: 9.34:1 on --neutral-bg, 7.47:1 on the queue-stage tint */
+  --accent-small:  #F2E4D2; /* small text on --neutral-bg and the queue-stage tint; under 60% saturation */
   --accent-text:   #142536;
   --accent-subtle: rgb(227 193 150 / 0.16);
   --button-bg:     #E3C196;
