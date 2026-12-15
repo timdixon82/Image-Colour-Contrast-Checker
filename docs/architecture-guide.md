@@ -19,7 +19,6 @@ src/
     apca.js        APCA contrast math (vendored verbatim from apca-w3 0.1.9)
     perceptual.js  APCA verdict, vestibular saturation, cognitive verdict
     analyse.js     Analysis pipeline: ImageData + OcrWord[] → ReportData
-    image.js       Image decode and resize
     screenshot-scale.js  Best guess at image pixels per screen pixel
     split-boxes.js Splits an OCR box at a wide ink-free gap (two items in one box)
     upright.js     Turns a tall box on its side so vertical text is measured level
@@ -30,6 +29,7 @@ src/
 
   render/          Browser canvas utilities — pure drawing, no strings
     canvas.js      makeClip, makePreview, makeThumb, makeSwatch, makeCbSim, sourceDataUrl
+    image.js       Image decode, resize and canvas copying
 
   export/          Report generators — accept AnalysedEntry[], produce files
     strings.js     All user-facing copy: footers, disclaimers, URLs
@@ -48,6 +48,8 @@ src/
     glossary.js    "What checks can be performed?": open in place, deep links
     icons.js       Line icons, the round icon button, and open or close in place
     batch-end.js   Which step shows, step 1 file list, failed images, focus on the step heading
+    busy-button.js A button that shows it is working while a task runs
+    footer.js      The page footer: version and links
 
   preloader.js     Model download progress (app-level, not shareable)
   main.js          Orchestration only — wires modules together, no logic
@@ -108,7 +110,8 @@ CbSimAsset      { key, label, note, dataUrl }
                 — one whole-image colour-blindness simulation
 
 AnalysedEntry   { id, filename, report, screenshotScale, scaleSource,
-                  previewDataUrl, pairAssets[], uncheckedAssets[], cbSimAssets[] }
+                  previewDataUrl, pairAssets[], uncheckedAssets[], cbSimAssets[],
+                  pairOrder[] }
                 — everything the export modules need; no DOM or app state
 ```
 
@@ -118,8 +121,8 @@ AnalysedEntry   { id, filename, report, screenshotScale, scaleSource,
 
 ```
 File/Blob
-  └─ core/image.js         decodeAndResize()        → { bitmap, scale }   (step 1)
-  └─ core/image.js         bitmapToImageData()      → { canvas, imageData }
+  └─ render/image.js       decodeAndResize()        → { bitmap, scale }   (step 1)
+  └─ render/image.js       bitmapToImageData()      → { canvas, imageData }
 
 ImageBitmap URL
   └─ adapters/paddle-ocr.js  runOcrOnUrl()          → OcrWord[]
@@ -173,14 +176,15 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
 - **No detected box leaves the verdict silently.** The library returns nothing for a box it read with low confidence, so `detect-lines.js` keeps it with no text. `analyseImage()` lists in `report.unchecked` any box with no colour reading, and any box it will not judge as text whose colours would not pass as small text. While that list is not empty the verdict and badges read Incomplete, never Pass, and the screen and both exports name each item.
 - To add a new OCR engine, create `src/adapters/my-engine.js` with those two exports. Change the import in `main.js`. Nothing else changes.
 
-### render/canvas.js
-- Every function returns `{ canvas: HTMLCanvasElement, dataUrl: string }`.
+### render/
+- Every function in `canvas.js` returns `{ canvas: HTMLCanvasElement, dataUrl: string }`.
+- `image.js` decodes and resizes images. It lives here because it needs browser canvases, which `core/` may not use.
 - No strings. No footers. No brand copy. Pure drawing only.
 
 ### export/strings.js
 - **This is the single source of truth for all user-facing copy.**
-- `THRESHOLDS_FOOTER`, `DISCLAIMER_TEXT`, `SITE_URL`, `APP_NAME`, `CVD_TYPES`
-  and `checkInfoUrl()` are defined here.
+- `THRESHOLDS_FOOTER`, `SITE_URL`, `APP_NAME`, `CVD_TYPES`, the check labels,
+  the footer and download messages and `checkInfoUrl()` are defined here.
 - Edit here once; PDF and Markdown are always in sync because both import from this file.
 - Do not hardcode any of these strings in `pdf.js`, `markdown.js`, or `report-view.js`.
 
@@ -204,7 +208,9 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
 ### export/ (pdf.js, markdown.js)
 - Both accept `AnalysedEntry[]` as defined in `schema.js`, plus the list of
   images that could not be checked (`{ filename, error }`).
-- They must not import from `ui/`, `adapters/`, or `core/image.js`.
+- They must not import from `ui/`, `adapters/`, or `render/image.js`.
+- File names, error messages and OCR words pass through `esc()` in Markdown,
+  including its links, pictures and code marks.
 - Reports follow the screen: logo and app name, "Image Colour Contrast Audit",
   scope and pass lines, Summary (the verdict cards as a table), failed images,
   the text size note, Results for each image, What the checks mean. Each image
@@ -227,7 +233,8 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
 
 ### ui/report-view.js
 - Imports from `render/canvas.js`, `export/strings.js`, `export/checks.js`,
-  `ui/settings.js` and `ui/icons.js` only (within the project).
+  `core/split-boxes.js`, `ui/settings.js` and `ui/icons.js` only (within the
+  project).
 - `renderImageCard()` has a side-effect: it populates `entry.previewDataUrl`, `entry.pairAssets` and `entry.cbSimAssets` on the entry object it is passed. This is intentional: the export modules can run after rendering without re-drawing anything.
 - `renderSummary()` draws the three verdict cards from `summaryCards()` in
   `export/checks.js`. A Pass reads "Incomplete" while an image could not be
