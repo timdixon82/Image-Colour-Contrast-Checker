@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.23 (2026-12-15)
+
+### Changes
+
+* adopt the Tim Dixon Design System, ds-version 2026-12-14a, in all four themes, with much stronger borders
+* use the design system orange #EB9C52 in place of the softer tan
+* keep orange and sky off small text in the Light and Dark themes
+* move the theme bootstrap to theme.js, the first script on both pages
+* use the Muted Light colours in the PDF report, and the brand navy and orange in the logo and favicon
+
 ## [0.7.0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.6.0...v0.7.0) (2026-10-26)
 
 

@@ -261,27 +261,29 @@ One page, one step shown at a time. Above them are the "What checks can be perfo
 
 ## Branding
 
-Tim Dixon Design System v1.0 (May 2026). All tokens live in `src/styles.css`.
+Tim Dixon Design System, ds-version 2026-12-14a. All tokens live in `src/styles.css`; the canonical values are merged there, so there is no second token file. Colours that are fixed on purpose are listed in [design system colour exceptions](exceptions/design-system-colours.md).
 
-**Brand colours (used in logo, wordmark, and large accents):**
-- Brand navy  `#0C3B64` — primary accent in light themes (logo, wordmark, text, accents). Filled controls with light text in the Light theme use `--button-bg` `#234A73` (hover `#1B3A5C`) instead, because white on pure navy reads HARSH in VADChecker; white on `#234A73` is 9.14:1 and on the hover 11.63:1
-- Brand orange `#EB9C52` — primary accent in dark themes (WARN-level, large elements only)
-- Brand sky    `#52C7EB` — secondary accent in dark themes
+**Brand colours (logo, wordmark and large accents):**
+- Brand navy `#0C3B64`: primary accent and filled controls in the Light theme, with light grey text (`--accent-text` `#DDDDDD`), and the logo tile
+- Brand orange `#EB9C52`: primary accent in the Dark theme. Do not bring back the retired oranges or the softer tan: `src/brand-orange.test.js` fails if they return.
+- Brand sky `#52C7EB`: secondary accent in the Dark theme
 
-**Four required themes** — set via `<html data-theme="…">`, managed by the inline `tdTheme` bootstrap in `<head>`:
+In Light and Dark, orange and sky are for large elements, fills and edges only, never small text. Small accent text and links use `--accent-small`.
+
+**Four required themes** — set via `<html data-theme="…">`, set by `public/theme.js`, the first script in `<head>` on both pages:
 
 | Theme | `data-theme` value | Character |
 |---|---|---|
 | Light | `light` | Vivid brand, light surfaces — WCAG AAA, vestibular WARN on accents |
-| Dark | `dark` | Vivid brand, deep navy surfaces — WCAG AAA, vestibular WARN on accents |
-| Muted Light | `muted-light` | Desaturated brand, light — all five checkers SAFE/PASS |
-| Muted Dark | `muted-dark` | Desaturated brand, dark — all five checkers SAFE/PASS |
+| Dark | `dark` | Brand orange and sky, deep navy surfaces — WCAG AAA |
+| Muted Light | `muted-light` | Desaturated brand, light — text pairs SAFE and PASS |
+| Muted Dark | `muted-dark` | Desaturated brand, dark — text pairs SAFE and PASS |
 
 Every surface, component, and export must support all four themes. Never hardcode hex values — use the semantic tokens (`--bg`, `--fg`, `--accent`, `--warm`, `--pass`, `--fail`, `--warn`, etc.) defined in `src/styles.css`.
 
-**Header** — theme-adaptive (`var(--bg-card)`); "Contrast Checker" wordmark uses `var(--accent)` in light themes, `var(--warm)` in dark themes. Bottom accent line: `linear-gradient(90deg, var(--warm), var(--accent) 70%, transparent)`.
+**Header** — theme-adaptive (`var(--bg-card)`); "Contrast Checker" wordmark uses `var(--accent)` in light themes, `var(--warm)` in dark themes (all large text). Bottom accent line: `linear-gradient(90deg, var(--warm), var(--accent) 70%, transparent)`.
 
-**Theme persistence** — `localStorage["td-theme"]` (the check selection uses its own key, `iccc-checks`); default follows OS `prefers-color-scheme`. The `tdTheme` API (set via inline script before CSS loads) exposes `.set()`, `.get()`, `.toggleMode()`, `.toggleFamily()`.
+**Theme persistence** — `localStorage["td-theme"]` (the check selection uses its own key, `iccc-checks`); default follows OS `prefers-color-scheme`. The `tdTheme` API (set by `theme.js` before CSS loads) exposes `.set()`, `.get()`, `.toggleMode()`, `.toggleFamily()`.
 
 ## Accessibility targets
 
@@ -291,19 +293,19 @@ Key colour contrast values — all ≥ 7:1 (WCAG 2.2 AAA) across all four themes
 
 | Token | Light | Dark | Muted Light | Muted Dark |
 |---|---|---|---|---|
-| `--fg` | `#2A2A2A` | `#E2E7EC` | `#2B3138` | `#E2E7EC` |
-| `--fg-muted` | `#46505E` | `#A3C3DA` | `#444B55` | `#AACFDE` |
-| `--neutral` | `#46505E` | `#A9C0D6` | `#454E58` | `#C2CCD6` |
+| `--fg` | `#272727` | `#E2E7EC` | `#3D444B` | `#D6DCE3` |
+| `--fg-muted` | `#46505E` | `#9BBCD4` | `#454D56` | `#98C7D7` |
+| `--neutral` | `#46505E` | `#9FB6CC` | `#454D56` | `#C2CCD6` |
 | `--pass` | `#125929` | `#8FD3A2` | `#1E5631` | `#A7D9B5` |
-| `--fail` | `#8C2020` | `#F1ABAB` | `#822727` | `#ECBEBE` |
-| `--warn` | `#544012` | `#DDB94D` | `#4E3C18` | `#DFC787` |
-| `--accent-small` | `#0C3B64` | `#F8C48F` | `#234A73` | `#F5E4CE` |
-| `--button-bg` (primary button, skip link fill) | `#234A73` | `#EB9C52` | `#234A73` | `#E3C196` |
-| `--button-bg-hover` | `#1B3A5C` | `#ECBB83` | `#1B3A5C` | `#E8D3BA` |
+| `--fail` | `#8B2020` | `#F0A6A6` | `#812727` | `#E8AFAF` |
+| `--warn` | `#544012` | `#DDB84B` | `#56441F` | `#DFC686` |
+| `--accent-small` | `#0C3B64` | `#E3C196` | `#234A73` | `#E3C196` |
+| `--button-bg` (primary button, skip link fill) | `#0C3B64` | `#EB9C52` | `#234A73` | `#E3C196` |
+| `--button-bg-hover` | `#0A3052` | `#EAB583` | `#1F4268` | `#E8D3BA` |
 
-Surfaces: Dark `--bg` `#0A1525`, `--bg-card` `#11233E`, `--neutral-bg` `#15314F`, `--warn-bg` `#3A2C10`. Light `--warn-bg` `#F0E8C8`. Every surface and button fill in all four themes is kept under 60% HSL saturation (apart from Dark's brand-orange button fills) so VADChecker's Vestibular Strain check reads SAFE; `src/theme-contrast.test.js` guards this and the 7:1 ratios.
+Surfaces: Dark `--bg` `#081526`, `--bg-card` `#0E243F`, `--neutral-bg` `#050C16`, `--warn-bg` `#3A2C0C`. Light `--warn-bg` `#F6E8C8`. Backgrounds stay under 80% HSL saturation in Light and Dark, and under 60% in the Muted themes; `src/theme-contrast.test.js` guards this, the 7:1 text ratios and the 3:1 border ratios.
 
-`--accent-small` is for small accent text (info icon, queue stage). In the dark themes `--accent` is brand orange or sand, for large elements and for text on `--bg` and `--bg-card` only (not 7:1 on `--neutral-bg`), so small accent text on tinted or neutral surfaces uses `--accent-small`.
+`--accent-small` is for small accent text and links. In Dark, `--accent` is brand orange, for large elements, fills and edges only.
 
 Status pills use **solid** `--pass-bg` / `--fail-bg` / `--warn-bg` backgrounds so contrast is independent of what is behind them.
 

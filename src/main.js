@@ -479,7 +479,7 @@ if (footerEl) {
 }
 
 // ── Theme picker ──────────────────────────────────────────────────────────────
-// window.tdTheme is set synchronously by the inline bootstrap script in
+// window.tdTheme is set synchronously by the public/theme.js script in
 // index.html before this module runs. It manages persistence and data-theme.
 const themeSelect = document.getElementById('theme-select');
 

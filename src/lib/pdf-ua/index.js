@@ -432,7 +432,7 @@ const SWATCH_W = 12;
  * @typedef {Object} AddTableOptions
  * @property {TableCell[][]} rows
  * @property {TableColumnStyle[]} [columnStyles]
- * @property {string}  [borderColor='#cccccc']
+ * @property {string}  [borderColor='#797D83']
  * @property {number}  [borderWidth=0.5]
  * @property {number}  [padding=4]
  * @property {boolean} [flow=false]  Let rows run on from the current page, and draw
@@ -473,8 +473,8 @@ function repeatRow(doc, row, colWidths, y, height, padding) {
   artifact(doc, (d) => {
     row.forEach((cell, i) => {
       if (cell.backgroundColor) d.save().rect(x, y, colWidths[i], height).fill(cell.backgroundColor).restore();
-      d.save().lineWidth(0.5).rect(x, y, colWidths[i], height).stroke('#cccccc').restore();
-      d.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#000000')
+      d.save().lineWidth(0.5).rect(x, y, colWidths[i], height).stroke('#797D83').restore();
+      d.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#3D444B')
         .text(cell.content || ' ', x + padding, y + padding, {
           width: colWidths[i] - 2 * padding, align: cell.align || 'left', link: null, underline: false, oblique: false, continued: false,
         });
@@ -586,7 +586,7 @@ export function tableLayout(doc, { rows = [], columnStyles = [], padding = 4 } =
 export function addTable(doc, options) {
   const {
     rows = [],
-    borderColor = '#cccccc',
+    borderColor = '#797D83',
     borderWidth = 0.5,
     padding = 4,
     flow = false,
@@ -722,7 +722,7 @@ export function addTable(doc, options) {
           cell.swatches.forEach((fill, i) => {
             d.save().rect(x, textY + i * line + 0.5, 8, line).fill(fill).restore();
           });
-          d.save().lineWidth(0.5).rect(x, textY + 0.5, 8, n * line).stroke('#46505E').restore();
+          d.save().lineWidth(0.5).rect(x, textY + 0.5, 8, n * line).stroke('#797D83').restore();
         });
       }
 
@@ -733,7 +733,7 @@ export function addTable(doc, options) {
         cellStruct.add(() => {
           doc.font(cell.font || 'Regular');
           doc.fontSize(cell.fontSize || 9);
-          doc.fillColor(cell.color || '#000000');
+          doc.fillColor(cell.color || '#3D444B');
           doc.text(content || ' ', textX, textY, {
             width: textW,
             align: cell.align || 'left',
@@ -756,7 +756,7 @@ export function addTable(doc, options) {
             linkEl.add(() => {
               doc.font(span.font || cell.font || 'Regular');
               doc.fontSize(span.fontSize || cell.fontSize || 9);
-              doc.fillColor(span.color || cell.color || '#000000');
+              doc.fillColor(span.color || cell.color || '#3D444B');
               _withLinkContents(doc, span.text, () => {
                 if (capturedFirst) {
                   doc.text(span.text, textX, textY, {
@@ -782,7 +782,7 @@ export function addTable(doc, options) {
             cellStruct.add(() => {
               doc.font(span.font || cell.font || 'Regular');
               doc.fontSize(span.fontSize || cell.fontSize || 9);
-              doc.fillColor(span.color || cell.color || '#000000');
+              doc.fillColor(span.color || cell.color || '#3D444B');
               if (capturedFirst) {
                 doc.text(span.text || ' ', textX, textY, {
                   width: textW, continued,
@@ -801,7 +801,7 @@ export function addTable(doc, options) {
       } else {
         // Empty content fallback
         cellStruct.add(() => {
-          doc.font('Regular').fontSize(9).fillColor('#000000');
+          doc.font('Regular').fontSize(9).fillColor('#3D444B');
           doc.text(' ', textX, textY, {
             width: textW, link: null, underline: false, oblique: false, continued: false,
           });
@@ -817,7 +817,7 @@ export function addTable(doc, options) {
         const figure = doc.struct('Figure', { alt: cell.warning.alt });
         cellStruct.add(figure);
         figure.add(() => {
-          doc.save().lineWidth(0.8).strokeColor(cell.color || '#000000').fillColor(cell.color || '#000000')
+          doc.save().lineWidth(0.8).strokeColor(cell.color || '#3D444B').fillColor(cell.color || '#3D444B')
             .moveTo(x + WARN_SIZE / 2, y).lineTo(x + WARN_SIZE, y + WARN_SIZE).lineTo(x, y + WARN_SIZE).closePath().stroke()
             .rect(x + WARN_SIZE / 2 - 0.5, y + 2.6, 1, 2.8).fill()
             .rect(x + WARN_SIZE / 2 - 0.5, y + 6, 1, 1).fill()
@@ -825,7 +825,7 @@ export function addTable(doc, options) {
         });
         figure.end();
         cellStruct.add(() => {
-          doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#000000');
+          doc.font(cell.font || 'Regular').fontSize(cell.fontSize || 9).fillColor(cell.color || '#3D444B');
           doc.text(cell.warning.text, cellX + padding + (stacked ? 0 : WARN_W), y + (stacked ? WARN_SIZE + 2 : 0), {
             width: width - (stacked ? 0 : WARN_W), align: stacked ? 'center' : 'left', link: null, underline: false, oblique: false, continued: false,
           });

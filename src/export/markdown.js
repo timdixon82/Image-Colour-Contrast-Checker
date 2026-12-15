@@ -44,8 +44,8 @@ const table = (columns, rows, centred = 0) => [
 /** A warning triangle, then the words that go with it. */
 const warned = (words) => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">'
-    + '<path d="M12 2L1 22h22z" fill="#FFD666" stroke="#1F252D" stroke-width="2"/>'
-    + '<path d="M11 9h2v7h-2zM11 18h2v2h-2z" fill="#1F252D"/></svg>';
+    + '<path d="M12 2L1 22h22z" fill="#DDB84B" stroke="#272727" stroke-width="2"/>'
+    + '<path d="M11 9h2v7h-2zM11 18h2v2h-2z" fill="#272727"/></svg>';
   return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${WARNING_ALT}" width="16" height="16"> ${words}`;
 };
 
@@ -70,7 +70,7 @@ const checkerLink = (tool, href, p) =>
 const swatch = (fg, bg) => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="36">'
     + `<rect width="14" height="18" fill="${fg}"/><rect y="18" width="14" height="18" fill="${bg}"/>`
-    + '<rect x="0.5" y="0.5" width="13" height="35" fill="none" stroke="#46505E"/></svg>';
+    + '<rect x="0.5" y="0.5" width="13" height="35" fill="none" stroke="#797D83"/></svg>';
   return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="" width="14" height="36" align="left">`;
 };
 

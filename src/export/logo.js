@@ -8,8 +8,8 @@
 export const LOGO_SIZE = 32;
 
 export const LOGO_RECTS = [
-  { x: 0,  y: 0, w: 32, h: 32, r: 6, fill: '#061528' },
-  { x: 4,  y: 7, w: 10, h: 18, r: 2, fill: '#FF7C00' },
+  { x: 0,  y: 0, w: 32, h: 32, r: 6, fill: '#0C3B64' },
+  { x: 4,  y: 7, w: 10, h: 18, r: 2, fill: '#EB9C52' },
   { x: 18, y: 7, w: 10, h: 18, r: 2, fill: '#FFFFFF' }
 ];
 

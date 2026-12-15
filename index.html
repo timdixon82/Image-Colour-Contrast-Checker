@@ -4,57 +4,14 @@
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://iccc.goatcounter.com; img-src 'self' blob: data:; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none';">
     <meta name="referrer" content="strict-origin-when-cross-origin">
+    <!-- Design system theme bootstrap (public/theme.js, served unchanged). Must
+         stay the first script, before any stylesheet, so the page never draws in
+         the wrong theme. -->
+    <script src="theme.js"></script>
     <!-- Privacy-friendly analytics (GoatCounter), self-hosted so it loads
          under cross-origin isolation. Runs first; counts one page view via
          sendBeacon. -->
     <script data-goatcounter="https://iccc.goatcounter.com/count" src="count.js"></script>
-    <!--
-      Tim Dixon Design System theme bootstrap. Sets data-theme on <html>
-      synchronously, before any stylesheet, to prevent a flash of the wrong
-      palette. Supports all four themes: light, dark, muted-light, muted-dark.
-      Persistence key: localStorage["td-theme"]. Exposes window.tdTheme API.
-      Verbatim from theme.js in the design system handoff.
-    -->
-    <script>
-      (function () {
-        var THEMES = ['light', 'dark', 'muted-light', 'muted-dark'];
-        var root = document.documentElement;
-        function resolve() {
-          var saved = localStorage.getItem('td-theme');
-          if (THEMES.indexOf(saved) !== -1) return saved;
-          return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-        function apply(name) {
-          if (THEMES.indexOf(name) === -1) name = 'light';
-          root.dataset.theme = name;
-          return name;
-        }
-        apply(resolve());
-        window.tdTheme = {
-          themes: THEMES,
-          get: function () { return root.dataset.theme || 'light'; },
-          set: function (name) {
-            var applied = apply(name);
-            localStorage.setItem('td-theme', applied);
-            return applied;
-          },
-          toggleMode: function () {
-            var cur = this.get();
-            var next = cur.indexOf('light') !== -1
-              ? cur.replace('light', 'dark')
-              : cur.replace('dark', 'light');
-            return this.set(next);
-          },
-          toggleFamily: function () {
-            var cur = this.get();
-            var next = cur.indexOf('muted') !== -1
-              ? cur.replace('muted-', '')
-              : 'muted-' + cur;
-            return this.set(next);
-          }
-        };
-      }());
-    </script>
     <script src="sw.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
