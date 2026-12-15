@@ -22,42 +22,43 @@
 }
 
 /* ── b. :root defaults (Light theme fallback) ────────────────────────────────
-   Verbatim from colors_and_type.css. App-specific --warn / --warn-bg added.
-   Tim-verified values; all AAA across all four themes (checker-confirmed).   */
-
+   Tim Dixon Design System tokens.
+   ds-version: 2026-12-14a
+   Canonical values are merged here; there is no second token file.
+   Project-only tokens: --accent-small, --button-bg, --button-bg-hover,
+   --button-height. src/theme-contrast.test.js guards the ratios.          */
 :root {
-  /* ── Brand archive tokens (for logo, wordmark, large accents only) ───── */
+  /* ── Brand constants (logo, wordmark, large accents only) ───────────── */
   --brand-navy:   #0C3B64;
-  --brand-orange: #D8A97D;
+  --brand-orange: #EB9C52;
   --brand-sky:    #52C7EB;
 
   /* ── Theme 1 · Light (default) ──────────────────────────────────────── */
   --bg:            #F4F6F8;
   --bg-card:       #FFFFFF;
-  --fg:            #2A2A2A;
+  --fg:            #272727;
   --fg-muted:      #46505E;
-  --border:        #D1D5DB;
+  --border:        #61809A;
   --accent:        #0C3B64;
   --accent-hover:  #0A3052;
   --accent-small:  #0C3B64;
-  --accent-text:   #FFFFFF;
+  --accent-text:   #DDDDDD;
   --accent-subtle: rgb(12 59 100 / 0.08);
-  --button-bg:     #234A73; /* filled controls: softer than brand navy so white text reads SAFE in VADChecker (9.14:1 rest, 11.63:1 hover) */
-  --button-bg-hover: #1B3A5C;
-  --warm:          #D8A97D;
-  --warm-hover:    #D3A070;
+  --button-bg:     #0C3B64;
+  --button-bg-hover: #0A3052;
+  --warm:          #EB9C52;
+  --warm-hover:    #E89038;
   --warm-text:     #1A1A1A;
   --pass:          #125929;
   --pass-bg:       #D9F0E1;
-  --fail:          #8C2020;
+  --fail:          #8B2020;
   --fail-bg:       #F6DEDE;
   --neutral:       #46505E;
   --neutral-bg:    #ECEEF1;
   --code-bg:       #ECEEF1;
 
-  /* ── App-specific warn tokens (not in DS; Tim-verified AAA) ─────────── */
-  --warn:          #544012;   /* 8.06:1 on warn-bg, 8.53:1 on neutral-bg, 9.15:1 on bg */
-  --warn-bg:       #F0E8C8;
+  --warn:          #544012;
+  --warn-bg:       #F6E8C8;
 
   /* ── Structural ─────────────────────────────────────────────────────── */
   --shadow:        0 1px 3px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.05);
@@ -103,94 +104,94 @@
   --button-height: 2.75rem;
 }
 
-/* ── c. Four theme scopes ─────────────────────────────────────────────────────
-   Verbatim from colors_and_type.css. --warn / --warn-bg added per Tim's
-   verified values (all WCAG 2.2 AAA; checker-confirmed 2026-06-08).
-   No --shadow override for dark themes: elevation uses --bg-card surface
-   contrast + 1px --border (per Tim log 2026-06-08 Q2 answer).               */
+/* ── c. Four theme scopes ─────────────────────────────────────────────────
+   Values from the design system (ds-version 2026-12-14a). In Light and Dark
+   the saturated accents are for large elements, fills and edges only.
+   Elevation in the dark themes: --bg-card surface, --border and --shadow. */
 
 /* ── Theme 1 (explicit) · Light ─────────────────────────────────────────── */
 [data-theme="light"] {
   --bg:            #F4F6F8;
   --bg-card:       #FFFFFF;
-  --fg:            #2A2A2A;
+  --fg:            #272727;
   --fg-muted:      #46505E;
-  --border:        #D1D5DB;
+  --border:        #61809A;
   --accent:        #0C3B64;
   --accent-hover:  #0A3052;
   --accent-small:  #0C3B64;
-  --accent-text:   #FFFFFF;
+  --accent-text:   #DDDDDD;
   --accent-subtle: rgb(12 59 100 / 0.08);
-  --button-bg:     #234A73; /* filled controls: softer than brand navy so white text reads SAFE in VADChecker (9.14:1 rest, 11.63:1 hover) */
-  --button-bg-hover: #1B3A5C;
-  --warm:          #D8A97D;
-  --warm-hover:    #D3A070;
+  --button-bg:     #0C3B64;
+  --button-bg-hover: #0A3052;
+  --warm:          #EB9C52;
+  --warm-hover:    #E89038;
   --warm-text:     #1A1A1A;
   --pass:          #125929;
   --pass-bg:       #D9F0E1;
-  --fail:          #8C2020;
+  --fail:          #8B2020;
   --fail-bg:       #F6DEDE;
   --neutral:       #46505E;
   --neutral-bg:    #ECEEF1;
   --code-bg:       #ECEEF1;
   --warn:          #544012;
-  --warn-bg:       #F0E8C8;
+  --warn-bg:       #F6E8C8;
 }
 
 /* ── Theme 2 · Dark ─────────────────────────────────────────────────────── */
 [data-theme="dark"] {
-  --bg:            #0A1525;
-  --bg-card:       #11233E;
+  --bg:            #081526;
+  --bg-card:       #0E243F;
   --fg:            #E2E7EC;
-  --fg-muted:      #A3C3DA; /* app override: 7.18:1 on --neutral-bg (#15314F); 8.53:1 on --bg-card (#11233E) — both AAA */
-  --border:        #1C3A5C;
-  --accent:        #D8A97D;
-  --accent-hover:  #E5C19F;
-  --accent-small:  #E8C6A5; /* small text on --neutral-bg and the queue-stage tint */
-  --accent-text:   #0F1620;
-  --accent-subtle: rgb(216 169 125 / 0.16);
-  --button-bg:     #D8A97D;
-  --button-bg-hover: #E5C19F;
+  --fg-muted:      #9BBCD4;
+  --border:        #678298;
+  --accent:        #EB9C52;
+  --accent-hover:  #EAB583;
+  --accent-small:  #E3C196;
+  --accent-text:   #061528;
+  --accent-subtle: rgb(235 156 82 / 0.16);
+  --button-bg:     #EB9C52;
+  --button-bg-hover: #EAB583;
   --warm:          #52C7EB;
   --warm-hover:    #6AC5E7;
   --warm-text:     #061528;
   --sky:           #52C7EB;
-  --code-bg:       #15314F;
-  --neutral-bg:    #15314F;
-  --neutral:       #A9C0D6;
+  --code-bg:       #050C16;
+  --neutral-bg:    #050C16;
+  --neutral:       #9FB6CC;
   --pass:          #8FD3A2;
   --pass-bg:       #10331F;
-  --fail:          #F1ABAB;
+  --fail:          #F0A6A6;
   --fail-bg:       #3A1A1A;
-  --warn:          #DDB94D;
-  --warn-bg:       #3A2C10;
+  --warn:          #DDB84B;
+  --warn-bg:       #3A2C0C;
+  --shadow:        0 1px 3px rgb(0 0 0 / 0.22), 0 4px 12px rgb(0 0 0 / 0.18);
 }
 
 /* ── Theme 3 · Muted Light ──────────────────────────────────────────────── */
 [data-theme="muted-light"] {
   --bg:            #EDF0F3;
-  --bg-card:       #FFFFFF;
-  --fg:            #2B3138;
-  --fg-muted:      #444B55; /* app override: 7.30:1 on --neutral-bg (#E7EAED); 8.81:1 on --bg-card (#FFFFFF) — both AAA */
-  --border:        #D2D8DE;
+  --bg-card:       #F3F5F8;
+  --fg:            #3D444B;
+  --fg-muted:      #454D56;
+  --border:        #797D83;
   --accent:        #234A73;
-  --accent-hover:  #1B3A5C;
+  --accent-hover:  #1F4268;
   --accent-small:  #234A73;
-  --accent-text:   #FFFFFF;
+  --accent-text:   #EDF0F3;
   --accent-subtle: rgb(35 74 115 / 0.08);
   --button-bg:     #234A73;
-  --button-bg-hover: #1B3A5C;
+  --button-bg-hover: #1F4268;
   --warm:          #703D1F;
   --warm-hover:    #5E331A;
-  --warm-text:     #FFFFFF;
+  --warm-text:     #EDF0F3;
   --pass:          #1E5631;
   --pass-bg:       #DDEEE2;
-  --fail:          #822727;
+  --fail:          #812727;
   --fail-bg:       #F0DCDC;
-  --neutral:       #454E58;
+  --neutral:       #454D56;
   --neutral-bg:    #E7EAED;
   --code-bg:       #E7EAED;
-  --warn:          #4E3C18;
+  --warn:          #56441F;
   --warn-bg:       #EDE6D2;
 }
 
@@ -198,28 +199,29 @@
 [data-theme="muted-dark"] {
   --bg:            #142536;
   --bg-card:       #1E3147;
-  --fg:            #E2E7EC;
-  --fg-muted:      #AACFDE; /* app override: DS #98C7D7 fails 7:1 on --neutral-bg (#283A4E), 6.36:1 */
-  --border:        #2C3F54;
+  --fg:            #D6DCE3;
+  --fg-muted:      #98C7D7;
+  --border:        #66899A;
   --accent:        #E3C196;
   --accent-hover:  #E8D3BA;
-  --accent-small:  #F2E4D2; /* small text on --neutral-bg and the queue-stage tint; under 60% saturation */
+  --accent-small:  #E8D3BA; /* app value: calmer than --accent and still cognitive SAFE */
   --accent-text:   #142536;
-  --accent-subtle: rgb(227 193 150 / 0.16);
+  --accent-subtle: rgb(227 193 150 / 0.12);
   --button-bg:     #E3C196;
   --button-bg-hover: #E8D3BA;
-  --warm:          #8EBDE1;
+  --warm:          #97C2E3;
   --warm-hover:    #A6CBE8;
   --warm-text:     #142536;
-  --code-bg:       #27384C;
-  --neutral-bg:    #283A4E;
+  --code-bg:       #112030;
+  --neutral-bg:    #112030;
   --neutral:       #C2CCD6;
   --pass:          #A7D9B5;
   --pass-bg:       #1C3528;
-  --fail:          #ECBEBE;
+  --fail:          #E8AFAF;
   --fail-bg:       #3A2020;
-  --warn:          #DFC787;   /* 8.47:1 on warn-bg, 7.98:1 on --bg-card, 7.01:1 on --neutral-bg (tightest) */
+  --warn:          #DFC686;
   --warn-bg:       #332B12;
+  --shadow:        0 1px 3px rgb(0 0 0 / 0.22), 0 4px 12px rgb(0 0 0 / 0.18);
 }
 
 /* ── d. Base element styles ──────────────────────────────────────────────── */
@@ -246,8 +248,11 @@ body {
   padding: var(--space-5) var(--space-5) var(--space-10);
 }
 
-a         { color: var(--accent); }
+/* Small text takes --accent-small: in Dark, --accent is orange, which is for
+   large elements, fills and edges only. */
+a         { color: var(--accent-small); }
 a:hover   { color: var(--accent-hover); text-decoration: underline; }
+:where([data-theme="dark"]) a:hover { color: var(--fg); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -352,7 +357,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   height: 2.5rem;
 }
 
-/* Dark themes: the logo tile (#061528) is nearly the same as --bg-card, so
+/* Dark themes: the logo tile (brand navy) is close to --bg-card, so
    outline it. outline adds no box size (no layout shift); radius matches the
    tile's rx 6 of 32 at 2.5rem. --fg-muted is >= 3:1 on --bg-card and the tile. */
 [data-theme="dark"]       .app-header-logo,
@@ -373,9 +378,8 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .header-accent { color: var(--accent); }
 
 /* Dark themes: wordmark flips to --warm (approved in design system spec) */
-[data-theme="dark"]       .header-accent { color: var(--warm); }
-/* muted-dark: --warm (#8EBDE1) fails 7:1 on --bg-card (#1E3147), 6.63:1 — use --accent (7.78:1) instead */
-[data-theme="muted-dark"] .header-accent { color: var(--accent); }
+[data-theme="dark"]       .header-accent,
+[data-theme="muted-dark"] .header-accent { color: var(--warm); }
 
 .app-header .tagline,
 .preloader-header .tagline {
@@ -578,7 +582,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   font: inherit;
   background: none;
   border: 0;
-  color: var(--accent);
+  color: var(--accent-small);
   text-decoration: underline;
   min-height: var(--hit);
   min-width: var(--hit);
@@ -1009,7 +1013,7 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   margin-top: 32px;
 }
 .app-footer a { color: var(--fg-muted); }
-.app-footer a:hover { color: var(--accent); }
+.app-footer a:hover { color: var(--accent-small); }
 .app-footer .sep { margin: 0 6px; opacity: 0.5; }
 
 /* ── Responsive ──────────────────────────────────────────────────────────── */

@@ -34,7 +34,7 @@ function over(fg, a, bg) {
   return '#' + F.map((v, i) => Math.round(v * a + B[i] * (1 - a)).toString(16).padStart(2, '0')).join('');
 }
 
-const SUBTLE_ALPHA = { light: 0.08, dark: 0.16, 'muted-light': 0.08, 'muted-dark': 0.16 };
+const SUBTLE_ALPHA = { light: 0.08, dark: 0.16, 'muted-light': 0.08, 'muted-dark': 0.12 };
 
 describe.each(THEMES)('%s theme: small accent text reaches AAA on its real surfaces', (theme) => {
   const t = tokens(theme);
@@ -92,9 +92,9 @@ describe.each(THEMES)('%s theme: text tokens stay AAA on every surface', (theme)
   });
 });
 
-// --accent is brand orange or sand in the dark themes: 5.94:1 (Dark) and
-// 6.83:1 (Muted Dark) on --neutral-bg. So no rule that paints --neutral-bg may
-// set its own text to --accent; it must use --accent-small (>= 7:1 above).
+// --accent is brand orange in Dark, which is for large elements only. So no rule
+// that paints --neutral-bg may set its own text to --accent; it must use
+// --accent-small.
 describe('small text on --neutral-bg never uses --accent', () => {
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sel: sel.trim(), body }));
   const offenders = rules
@@ -153,26 +153,40 @@ describe.each(THEMES)('%s theme: filled controls (primary button, skip link) are
   });
 });
 
-describe('light themes keep brand navy out of control fills', () => {
-  it('Light uses the softer button fill, not brand navy, so VADChecker reads SAFE', () => {
-    const t = tokens('light');
-    expect(t['--button-bg']).toBe('#234A73');
-    expect(t['--button-bg-hover']).toBe('#1B3A5C');
-    expect(t['--accent']).toBe('#0C3B64'); // text and accent use is unchanged
+describe.each(THEMES)('%s theme: borders and design system values', (theme) => {
+  const t = tokens(theme);
+
+  it('--border is at least 3:1 on every surface', () => {
+    for (const s of ['--bg', '--bg-card', '--neutral-bg']) {
+      expect(ratio(t['--border'], t[s]), s).toBeGreaterThanOrEqual(3);
+    }
   });
 
-  it('the primary button and skip link fills use the button tokens', () => {
-    expect(css).toMatch(/\.skip-link\s*\{[^}]*background:\s*var\(--button-bg\)/);
-    expect(css).toMatch(/\.button-primary\s*\{[^}]*background:\s*var\(--button-bg\)/);
-    expect(css).toMatch(/\.button-primary:hover\s*\{[^}]*background:\s*var\(--button-bg-hover\)/);
+  it('filled controls take the accent colours', () => {
+    expect(t['--button-bg']).toBe(t['--accent']);
+    expect(t['--button-bg-hover']).toBe(t['--accent-hover']);
   });
 });
 
-describe.each(THEMES)('%s theme: VADChecker, surfaces stay under 60%% HSL saturation (Vestibular SAFE)', (theme) => {
+describe('orange and sky stay off small text', () => {
+  it('links, link buttons and footer hover use --accent-small', () => {
+    expect(css).toMatch(/\na\s+\{ color: var\(--accent-small\); \}/);
+    expect(css).toMatch(/\.link-button\s*\{[^}]*color:\s*var\(--accent-small\)/);
+    expect(css).toMatch(/\.app-footer a:hover\s*\{ color: var\(--accent-small\); \}/);
+  });
+
+  it('a hovered link in Dark is not orange', () => {
+    expect(css).toMatch(/:where\(\[data-theme="dark"\]\) a:hover\s*\{ color: var\(--fg\); \}/);
+  });
+});
+
+// The design system limits: under 80 per cent in Light and Dark, under 60 in Muted.
+describe.each(THEMES)('%s theme: surfaces stay under the HSL saturation limit', (theme) => {
   const SURFACES = ['--bg', '--bg-card', '--neutral-bg', '--code-bg', '--warn-bg', '--pass-bg', '--fail-bg', '--button-bg', '--button-bg-hover'];
+  const limit = theme.startsWith('muted') ? 60 : 80;
 
   it.each(SURFACES)('%s', (tok) => {
-    expect(hslSaturation(tokens(theme)[tok]), `${theme} ${tok}`).toBeLessThan(60);
+    expect(hslSaturation(tokens(theme)[tok]), `${theme} ${tok}`).toBeLessThan(limit);
   });
 });
 
@@ -211,7 +225,7 @@ describe('Architecture guide colour table matches src/styles.css', () => {
 
 describe.each(THEMES)('%s theme: header logo ring', (theme) => {
   const t = tokens(theme);
-  const TILE = '#061528'; // public/favicon.svg tile fill
+  const TILE = '#0C3B64'; // public/favicon.svg tile fill
   it('--fg-muted ring reaches 3:1 against --bg-card', () => {
     expect(ratio(t['--fg-muted'], t['--bg-card'])).toBeGreaterThanOrEqual(3);
   });
