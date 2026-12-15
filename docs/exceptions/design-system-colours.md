@@ -4,7 +4,7 @@ Colours in this project that are not theme tokens, or that differ from the desig
 
 ## Project-only token values
 
-- `--accent-small`, small accent text and links. Light `#0C3B64` and Muted Light `#234A73` are the accent. Dark uses `#E3C196` (sand) in place of the orange accent, so that small text is not orange. Muted Dark uses `#E8D3BA`: calmer than the accent and still cognitive SAFE.
+- `--accent-small`, small accent text and links. Light `#0C3B64` and Muted Light `#234A73` are the accent. Dark uses `#E3C196` (sand) in place of the orange accent, so that small text is not orange. Muted Dark uses `#E3C196`, its accent; text on the accent tint there uses `--fg`, because the accent is 6.01 to 1 on it.
 - `--button-bg` and `--button-bg-hover` now equal `--accent` and `--accent-hover` in every theme.
 
 ## Fixed colours in graphics and files

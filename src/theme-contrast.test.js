@@ -49,9 +49,11 @@ describe.each(THEMES)('%s theme: small accent text reaches AAA on its real surfa
     }
   });
 
-  it('queue stage text (--accent-small on tinted card) is at least 7:1', () => {
+  it('text on the tinted card is at least 7:1', () => {
     const tint = over(t['--accent'], SUBTLE_ALPHA[theme], t['--bg-card']);
-    expect(ratio(t['--accent-small'], tint)).toBeGreaterThanOrEqual(7);
+    // Muted Dark uses --fg on the tint (design system rule; see styles.css).
+    const text = theme === 'muted-dark' ? '--fg' : '--accent-small';
+    expect(ratio(t[text], tint)).toBeGreaterThanOrEqual(7);
   });
 });
 

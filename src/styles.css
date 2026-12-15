@@ -204,7 +204,7 @@
   --border:        #66899A;
   --accent:        #E3C196;
   --accent-hover:  #E8D3BA;
-  --accent-small:  #E8D3BA; /* app value: calmer than --accent and still cognitive SAFE */
+  --accent-small:  #E3C196; /* the design system accent */
   --accent-text:   #142536;
   --accent-subtle: rgb(227 193 150 / 0.12);
   --button-bg:     #E3C196;
@@ -714,6 +714,14 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
 .queue-row[data-stage="analysing"] .queue-stage {
   background: var(--accent-subtle); color: var(--accent-small);
 }
+
+/* Design system rule: the accent is under 7:1 on its own tint in Muted Dark,
+   so text on the tint takes --fg there. */
+[data-theme="muted-dark"] .queue-row[data-stage="decoding"] .queue-stage,
+[data-theme="muted-dark"] .queue-row[data-stage="ocr"]      .queue-stage,
+[data-theme="muted-dark"] .queue-row[data-stage="analysing"] .queue-stage,
+[data-theme="muted-dark"] .picture-button:hover,
+[data-theme="muted-dark"] .picture-button[aria-expanded="true"] { color: var(--fg); }
 
 /* ── Results ─────────────────────────────────────────────────────────────── */
 
