@@ -1,5 +1,93 @@
 # Changelog
 
+## [0.20.0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.7.0...v0.20.0) (2026-12-15)
+
+
+### Features
+
+* add a screenshot scale choice with a best guess (0.9.0) ([3be037f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/3be037f3c73ca924815fe8a84eb17d8d690aa4da))
+* add row order, row mark and size-reliance rules for the results screen ([e76eefa](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/e76eefa4deb18c43797d9f8510780429641d67d3))
+* adopt design system 2026-12-14a (0.19.23) ([a88abe2](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/a88abe2839549a568fa75fed2c66b9676b77b1c9))
+* adopt design system 2026-12-14a colours and theme script (0.19.23) ([76d9777](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/76d977775f0d15ad19845d737e606dc2e516d3d1))
+* choose which checks to run (0.12.0) ([b4b59eb](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/b4b59eb327540e254cebf222c8696139c6320075))
+* choose which checks to run, with a scope statement in every report (0.12.0) ([9c7b88f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/9c7b88f0672563b554162ba78b070ba64ec60c6c))
+* compact centred design with verdict cards and one row per colour pair (0.18.0) ([cedf618](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/cedf618a93c8f0046b37b6477476675fbafcac38))
+* image scale read from the file, larger thumbnails, side-by-side check text (0.17.0) ([e933958](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/e933958a978983911ce3ff429a43d1f7c9b6fae4))
+* make the PDF and Markdown reports match the results screen (0.15.0) ([d6412dc](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/d6412dc9c5376e403255db182f9a0cd374575405))
+* mark colour pairs measured with less certainty (0.19.18) ([2128d01](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/2128d016f6ae3d809c892afb8823c15b880e1268))
+* open the whole line or picture by selecting it (0.19.12) ([d6a3fc8](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/d6a3fc874634071b546a3070e035f1db52f72a0c))
+* redesign the checker: results, steps and matching reports (0.17.1) ([6016e79](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/6016e7937856d0193ed6d87f2c1fe425b1819b4a))
+* redesign the results screen tables, text size control and layout ([ad1426b](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/ad1426b234f8bf841c8f905fa5af47ed2ad5326f))
+* set text size per colour pair (0.11.0) ([ad0916e](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/ad0916e9d9ab902c046c9e047d827e013defcf9c))
+* set text size per colour pair, large or small (0.11.0) ([f63afed](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/f63afede57a7026b5764a23803a5afd89adcbcd1))
+* split a detected box at a clearly wide ink-free gap (0.10.0) ([50c68a4](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/50c68a41828ece18885dbb72b0796b8eab757bdf))
+* split a detected box at a clearly wide ink-free gap (0.10.0) ([44c9984](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/44c99846864c326ed153b1aec348d9dec88b9dd0))
+* split the page into choose, settings and results steps (0.14.0) ([07d150c](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/07d150c1b8cd687ee0805f59d7b9ee7ea49be394))
+* step buttons, hidden stale results, in-place check explanations (0.16.0) ([6f43d6d](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/6f43d6da14dfd0389880c83823a738365b4a3d72))
+
+
+### Bug Fixes
+
+* a pass names only the checks that passed and flags the rest for review; singular grammar; no dynamic RegExp in tests (0.12.4) ([8a837f5](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/8a837f59ffcae4a1e3b49c5a28f2db727acf380c))
+* announce Advanced results beside the WCAG verdict and name no passed check in a failure sentence ([626d6da](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/626d6da4703861270e6b32563fd141201802be1a))
+* any failing check that is on fails the pair; partial-run badges say checks run only (0.12.1) ([9c1c546](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/9c1c54688f967943c56fce382381f3ed83cfd75b))
+* checks button spans the full width with its label on the left (0.19.9) ([31a8326](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/31a8326090157e435843dd0c37c748c8320f51e2))
+* **deps:** move stylelint and stylelint-config-standard to 18.1.0 and 41.1.0 together ([bf0ad69](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/bf0ad69897973671bda546b312a14ec389ab7c6a))
+* **deps:** resolve protobufjs, glob and minimatch security alerts ([7131297](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/7131297e12f3142133b01b3187293992bfa3c397))
+* **deps:** resolve protobufjs, glob and minimatch security alerts ([f429db3](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/f429db3571cdb246c04a3c97d3ee0fc17025ceef))
+* **deps:** stylelint 18.1.0 with stylelint-config-standard 41.1.0 ([eb3e6c6](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/eb3e6c6fcb80c34beb931a0a95932e14f01138f1))
+* empty heading that failed CI, and seven review items on the step design (0.17.1) ([43ce251](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/43ce251b1656ef472fccb02a3034a293f66ccc17))
+* give every step the width of the step bar and left-align the checks button (0.19.7) ([9d64003](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/9d64003a41c73f4ffba26e18d0caaffb2bba7b89))
+* give picture buttons one width and drop the three dots (0.19.17) ([5104c2e](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/5104c2e51bdf88e86798bae95d10b7b35b110932))
+* guess 3x for large paper shaped images with no density (0.15.2) ([54a3c81](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/54a3c815f924979b237a6da996f50e7fcb0b6172))
+* hide the empty failed-images box after reset (0.12.7) ([95ec3fa](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/95ec3faaa14c9767993425de1d39fba9875adce2))
+* join the step buttons into one full-width bar and hide step headings on screen (0.19.5) ([cf5e131](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/cf5e131d6a2712bfd61de3fd7043f6ad6fb1e8a5))
+* judge large text from glyph height and report the true ink colour (0.8.0) ([256ad84](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/256ad84790741c584696129f5a41181a85c0fa21))
+* judge large text from letter height and report the true ink colour (0.8.0) ([f883eb0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/f883eb02f9ad47d4e8a7419f2c419bf2ab539c4f))
+* judge text size in original image pixels (0.8.1) ([050bc84](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/050bc8498101a1c835870ccee38657d0fdbeb75d))
+* keep each pair's picture, summary and details together and show long lines legibly (0.19.14) ([cc5ebb0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/cc5ebb0f2a6db256357dc3beecd0681a4c18f217))
+* keep skip link text readable on hover ([1587881](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/1587881a0f5b30f3ce95cb3e3a49cfe4f0bb6a23))
+* line up result columns, match the reports to the screen and name unchecked areas (0.19.11) ([7df8390](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/7df8390ef675f712a8e075cc82aa8c0cdc77fa9d))
+* manual text size changes only the WCAG thresholds (0.11.1) ([6d8640e](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/6d8640ee793ae6d89c2423ab76336239b105a708))
+* manual text size recalculates every size-dependent result (0.11.2) ([accebae](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/accebae3c5b43de58064ec47358734abeeace500))
+* measure text colour accurately (0.7.2) ([0b4f81f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/0b4f81fa3d863987a80373d46eec9fa9aeea14b3))
+* move checks help and colour-blindness views up, say what a pass covers (0.19.4) ([66c7d60](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/66c7d607e9510853b7238fd1f952c842f49bfd44))
+* name the checks behind every pass on a reduced run; drop the partial wording (0.12.3) ([ec83d1f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/ec83d1fed68fc07838ef44c1d67fc77cecacb2a3))
+* never drop a detected text box from the verdict (0.19.3) ([66fb940](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/66fb940f17d33f1c158beadce59190035baffc80))
+* never state a pass without the estimate note, and mark more uncertain passes (0.19.19) ([33f2cfa](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/33f2cfa1463f73b905d839bff59b6117da3d8478))
+* partial-run badges and result sentence never overclaim a pass (0.12.2) ([547a242](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/547a242c0527bf2d97e592f03c21b4843f29240b))
+* pass black labels beside card edges and stop very pale words passing beside dark text (0.19.16) ([ee5c176](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/ee5c17691cdf6b9b48a9dac93396a099cb71efb5))
+* privacy page contact link goes to the contact page (0.19.21) ([6486177](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/6486177beb4de419921e7cf362e944aba506b8b2))
+* privacy page contact link goes to the contact page (0.19.21) ([8ccc055](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/8ccc055b5835b6100a958e7a822d4f8230556c95))
+* privacy page theme buttons meet AAA contrast (0.19.20) ([fd233c0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/fd233c0d3ecbc21d86ab1f8b6d86d44ea22d572a))
+* put the About button under the check name so its explanation opens on screen (0.17.2) ([3ac668a](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/3ac668a70d27d9ecb22820f6282f35608a492b8a))
+* read blurred labels from their stroke centres and read vertical text (0.19.15) ([d7c66d0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/d7c66d008a6e07cff7c785a0dac49df9ab3afb70))
+* read text ink from its strongest pixels (0.7.2) ([77a3886](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/77a3886cb4cada3e9eb7b5620f6b81983f3f4e7d))
+* read the solid ink colour, never lower than before ([52b68eb](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/52b68ebd84a42c5a15eefc31436f5ca01817f0a4))
+* readable row crops and say why a card is incomplete (0.18.2) ([aa07d62](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/aa07d628ddf8e590e7d9b7e9571226a192c8568a))
+* remove chosen files, show the drop message, and carry text size warnings (0.15.1) ([bcf77de](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/bcf77deb139915903729c27aa226dc28185bb6e7))
+* replace the bright oranges with a softer tan orange (0.19.22) ([7e19104](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/7e19104b2664bf74c37de2471e58a61435efc096))
+* restore the pictures of text in the Markdown report (0.19.13) ([b83eaa3](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/b83eaa3616a3c96a2111139bde2484db93c47c1d))
+* say which checks were included and show results only for those (0.19.8) ([fee6737](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/fee6737e6b1f1595c7fcf31a9c58c26661f822ba))
+* show failed images, keep focus, announce the verdict and say Fail for AAA failures (0.12.5) ([aa1adb9](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/aa1adb930e88fdade7443695d02ac31c492a511f))
+* show PDF progress on its button and a focus marker on the current step (0.19.6) ([3322da6](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/3322da68cd3498086de38fb346962024f4a17029))
+* show separate WCAG AA, AAA and Advanced results in PDF and Markdown (0.12.6) ([c6bf78d](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/c6bf78dbed0db3f3eaa092c34accce66dacb0970))
+* soften the Muted Dark small accent colour so it passes the vestibular check ([90a1809](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/90a1809d659a8c1c5198c6161450960fe6a7fc44))
+* split boxes where the background changes; read small dark text at its true colour (0.19.0) ([8af56b7](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/8af56b7c683db0ff035d7cfef2f14fb9d166a85b))
+* stop dark lines and background splits hiding failing text (0.19.1) ([955095a](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/955095a9ff7e0a72dd148e006e4e8c72752734fe))
+* stop the text reader joining separate areas into one colour pair (0.19.2) ([202318a](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/202318a3da189aebf3b5cab9455d04e584fdaee5))
+* style the privacy page theme buttons to AAA contrast (0.19.20) ([8e5882e](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/8e5882e70c4f5328a10d5f3ef99dd4570350df8c))
+* summary cards fill the width when fewer than three are shown (0.19.10) ([afe2fa2](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/afe2fa2cbba2524ac6fe558dced2461cee582810))
+* use design system colours for Muted Dark small accent text ([682418f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/682418f580a1b73b2e93773b6b6023ead8022233))
+* use the solid ink colour for display only ([ab7e5b6](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/ab7e5b68792c99891f42179b80a2ad28b8e1a726))
+* use the solid ink reading only where no verdict changes ([05b8bd4](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/05b8bd45e3e833151577970610f9e54bd2e531ab))
+* whole text in row crops, quiet end-of-batch message, APCA not a WCAG rule (0.18.1) ([4687d17](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/4687d172517ebea700574492cc886b466f19a8f8))
+
+
+### Miscellaneous Chores
+
+* set version to 0.20.0 for the next release ([8aa20c3](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/8aa20c3e731561e2900ef74712d1a7a2e1c828df))
+
 ## 0.19.23 (2026-12-15)
 
 ### Changes
