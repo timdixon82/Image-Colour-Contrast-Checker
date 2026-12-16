@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.20.0...v0.20.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* release 0.20.0 follow-ups (0.20.1) ([32b5372](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/32b53729f0eb0779d9b092082d6069987f41785b))
+
 ## [0.20.0](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.7.0...v0.20.0) (2026-12-15)
 
 
