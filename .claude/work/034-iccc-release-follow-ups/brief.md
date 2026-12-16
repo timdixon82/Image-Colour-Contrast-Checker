@@ -27,6 +27,14 @@ Findings in `.claude/work/033-iccc-design-system-adoption/`: `jacob-conformance-
 9. Check whether the node polyfills need the crypto modules (6 low advisories); remove if unused.
 10. Update or remove the stale `VERSION` file (check `release-please-config.json`, which lists it) and correct `docs/release-process.md`.
 
+## Outcomes
+
+- Items 1 to 7 and 10: done.
+- Item 8: partly. `unsafe-inline` is gone from the script rules. `unsafe-eval` stays: without it text reading fails, because `opencv.js` builds functions from strings. `style-src` was not changed.
+- Item 9: checked, nothing removed. The build config already leaves the crypto modules out, and the built files hold no `elliptic` code. The 6 low advisories come from packages that `vite-plugin-node-polyfills` always installs; clearing them means replacing that plugin.
+- CodeQL does not run on pull requests, so the two alerts close only after the merge.
+- Production build checked locally in Playwright Chromium, WebKit and Firefox: text read, both reports downloaded, theme saved.
+
 ## Routing plan
 
 Sean builds. Jed reviews. Sonja opens the pull request and holds the merge gate.
