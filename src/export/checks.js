@@ -14,7 +14,9 @@ import {
   sizeFlippedNote, passNote, groupAllPass,
   aaaFailBits, batchAnnouncement, NO_TEXT,
   DEPENDS_ON_SIZE, summaryCount, INCOMPLETE, noTextNote, failedHeading,
-  uncheckedHeading, ESTIMATE_DEPENDS, PASS_ESTIMATE
+  uncheckedHeading, ESTIMATE_DEPENDS, PASS_ESTIMATE,
+  CHECK_GROUP_LABELS, RESULT_GROUP_LABELS, checkLabel, ratioValue, ratioNeeded,
+  apcaValue, saturationValue, cvdDetail
 } from './strings.js';
 
 /** The check ids a report ran. A report without the field ran all six. */
@@ -284,17 +286,15 @@ export function statusWord(status) {
  * each check returned by pairChecks().
  */
 export const CHECK_GROUPS = [
-  { id: 'wcag',     label: 'WCAG compliance' },
-  { id: 'advanced', label: 'Advanced checks' }
+  { id: 'wcag',     label: CHECK_GROUP_LABELS.wcag },
+  { id: 'advanced', label: CHECK_GROUP_LABELS.advanced }
 ];
 
 /** The result groups that were run: WCAG AA, WCAG AAA and the Advanced checks. */
 export function resultGroups(on) {
-  return [
-    { id: 'wcag-aa',  label: 'WCAG AA',         short: 'AA' },
-    { id: 'wcag-aaa', label: 'WCAG AAA',        short: 'AAA' },
-    { id: 'advanced', label: 'Advanced checks', short: 'Advanced' }
-  ].filter((g) => (g.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(g.id)));
+  return Object.entries(RESULT_GROUP_LABELS)
+    .map(([id, words]) => ({ id, ...words }))
+    .filter((g) => (g.id === 'advanced' ? ADVANCED_IDS.some((id) => on.includes(id)) : on.includes(g.id)));
 }
 
 const withStatus = (status, on) =>
@@ -368,34 +368,32 @@ export const badgeWord = (b) => statusWord(b.status) + (b.scope && b.status === 
 export function pairChecks(p, on = CHECK_IDS) {
   return [
     {
-      id: 'wcag-aa', group: 'wcag', label: 'WCAG AA',
-      value: `${p.contrast.toFixed(2)}:1`, status: p.pass ? 'PASS' : 'FAIL',
-      detail: `needs ${p.required}:1 for this text size` + (p.sizeFlipAa ? sizeFlippedNote('AA') : '')
+      id: 'wcag-aa', group: 'wcag', label: checkLabel('wcag-aa'),
+      value: ratioValue(p.contrast), status: p.pass ? 'PASS' : 'FAIL',
+      detail: ratioNeeded(p.required) + (p.sizeFlipAa ? sizeFlippedNote('AA') : '')
     },
     {
-      id: 'wcag-aaa', group: 'wcag', label: 'WCAG AAA',
-      value: `${p.contrast.toFixed(2)}:1`, status: p.passAaa ? 'PASS' : 'FAIL',
-      detail: `needs ${p.requiredAaa}:1 for this text size` + (p.sizeFlipAaa ? sizeFlippedNote('AAA') : '')
+      id: 'wcag-aaa', group: 'wcag', label: checkLabel('wcag-aaa'),
+      value: ratioValue(p.contrast), status: p.passAaa ? 'PASS' : 'FAIL',
+      detail: ratioNeeded(p.requiredAaa) + (p.sizeFlipAaa ? sizeFlippedNote('AAA') : '')
     },
     {
-      id: 'apca', group: 'advanced', label: 'APCA',
-      value: `Lc ${p.apca.lc}`, status: p.apca.status, detail: p.apca.message
+      id: 'apca', group: 'advanced', label: checkLabel('apca'),
+      value: apcaValue(p.apca.lc), status: p.apca.status, detail: p.apca.message
     },
     {
-      id: 'cvd', group: 'advanced', label: 'Colour vision',
+      id: 'cvd', group: 'advanced', label: checkLabel('cvd'),
       value: '', status: cvdStatus(p),
-      detail: `Deuteranopia ${p.cvd.deuteranopia.contrast.toFixed(2)}:1 · `
-            + `Protanopia ${p.cvd.protanopia.contrast.toFixed(2)}:1 · `
-            + `Tritanopia ${p.cvd.tritanopia.contrast.toFixed(2)}:1`
+      detail: cvdDetail(p.cvd)
             + (p.sizeFlipCvd ? sizeFlippedNote('AA') : '')
     },
     {
-      id: 'vestibular', group: 'advanced', label: 'Vestibular',
-      value: `${p.vestibular.maxSat}% saturation`, status: p.vestibular.status,
+      id: 'vestibular', group: 'advanced', label: checkLabel('vestibular'),
+      value: saturationValue(p.vestibular.maxSat), status: p.vestibular.status,
       detail: p.vestibular.message
     },
     {
-      id: 'cognitive', group: 'advanced', label: 'Cognitive',
+      id: 'cognitive', group: 'advanced', label: checkLabel('cognitive'),
       value: '', status: p.cognitive.status, detail: p.cognitive.message + (p.sizeFlipCognitive ? sizeFlippedNote('AA') : '')
     }
   ].filter((c) => on.includes(c.id));

@@ -28,8 +28,16 @@ describe('theme.js', () => {
   });
 
   it.each(['index.html', 'privacy.html'])('%s loads it first, before any stylesheet', (page) => {
-    const html = read(page).replace(/<!--[\s\S]*?-->/g, '');
-    expect(html.match(/<script\b[^>]*>/)[0]).toBe('<script src="theme.js">');
+    // Leave out comments by splitting on their marks: this reads our own two
+    // pages, and pattern matching on HTML is flagged by code scanning.
+    const html = read(page).toLowerCase().split('<!--')
+      .map((part, i) => (i ? part.slice(part.indexOf('-->') + 3) : part)).join('');
+    const firstScript = html.split('<').find((part) => part.startsWith('script'));
+    expect(firstScript).toMatch(/^script src="theme\.js">/);
     expect(html.indexOf('theme.js')).toBeLessThan(html.indexOf('stylesheet'));
+  });
+
+  it.each(['index.html', 'privacy.html'])('%s does not allow inline scripts', (page) => {
+    expect(read(page).match(/script-src [^;]*/)[0]).not.toContain("'unsafe-inline'");
   });
 });

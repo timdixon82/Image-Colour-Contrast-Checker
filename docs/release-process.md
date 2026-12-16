@@ -15,30 +15,21 @@ ICCC follows the team's standard branching model:
 Before a pull request can merge:
 
 1. The build must succeed: `npm ci` then `npm run build` must complete without error.
-2. All linting must pass (once linters are added; see `todo.md`).
-3. All automated tests must pass (once tests are added; see `todo.md`).
+2. All linting must pass (`npm run lint`).
+3. All automated tests must pass (`npm run test`).
 4. At least one review from the team (Sonja's sign-off is required; Carol's sign-off is required for any change that touches HTML, CSS, or user-facing copy).
 
 ## Versioning
 
 Releases follow Semantic Versioning 2.0.0 (SemVer). The current version is the `version` field in `package.json`. Every commit that changes observable behaviour must bump `package.json` version and commit `package-lock.json` in the same change.
 
-Once release-please is added (a setup-build item in `todo.md`), the version bump moves into the release pull request that release-please opens automatically from Conventional Commits. At that point the manual bump process is superseded. See ADR 005.
+The `version` field in `package.json` is the only version record. release-please also updates it, with `CHANGELOG.md`, in the release pull request it opens from Conventional Commits. See ADR 005.
 
 ## Current state of the release pipeline
 
-The deployment pipeline is in place and working:
-
-- `.github/workflows/deploy.yml` builds with Vite and deploys `dist/` to GitHub Pages on every push to `main`.
-
-The following are not yet in place. They are tracked in `todo.md`:
-
-- A lint job in the CI workflow.
-- A test job in the CI workflow.
-- A release-please workflow and configuration file.
-- A CodeQL static analysis workflow.
-
-Until these are added, the merge gate is manual: Sonja confirms the build succeeds and Carol confirms no accessibility regression before any pull request merges.
+- On a pull request: `ci.yml` (build and test), `lint.yml`, `accessibility.yml`, `playwright.yml` and `security.yml`.
+- On a push to `main`: `deploy.yml` publishes to GitHub Pages, `release.yml` runs release-please, and `security.yml` runs again.
+- `codeql.yml` runs on a push to `main` and weekly, not on pull requests. A code scanning alert closes only after the fix reaches `main`.
 
 ## Deployment
 

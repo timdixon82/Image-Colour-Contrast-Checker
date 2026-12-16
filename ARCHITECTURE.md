@@ -35,12 +35,12 @@ Live tool: [image-colour-contrast-checker.timdixon.net](https://image-colour-con
     │   ├── colour-vision.js Colour-vision-deficiency simulation (Machado 2009)
     │   ├── apca.js         APCA contrast math (vendored verbatim from apca-w3)
     │   ├── perceptual.js   APCA, vestibular saturation, cognitive verdict
-    │   ├── analyse.js      Analysis pipeline: ImageData + OcrWord[] → ReportData
-    │   └── image.js        Image decode + resize
+    │   └── analyse.js      Analysis pipeline: ImageData + OcrWord[] → ReportData
     ├── adapters/           Swappable OCR engine integrations
     │   └── paddle-ocr.js   PaddleOCR PP-OCRv4 via @gutenye/ocr-browser + ONNX Runtime Web
     ├── render/             Browser canvas drawing utilities
-    │   └── canvas.js       Swatch / clip / preview / thumbnail / CVD-sim canvases
+    │   ├── canvas.js       Swatch / clip / preview / thumbnail / CVD-sim canvases
+    │   └── image.js        Image decode, resize and canvas copying
     ├── export/             Report generators
     │   ├── strings.js      Single source of truth for user-facing copy
     │   ├── checks.js       Shapes a ColourPair into the six display checks
@@ -101,7 +101,7 @@ from app internals.
 User drops / selects image files
         │
         ▼
-src/core/image.js — decodeAndResize()
+src/render/image.js — decodeAndResize()
   createImageBitmap() with colorSpaceConversion:'none'
   Downscale onto a bounded canvas (long edge 800–1400 px)
   bitmapToImageData() → { canvas, imageData }
@@ -258,9 +258,9 @@ distance < 25, keeping the worst contrast and up to 6 example words), then
 `annotatePairs()` attaches the CVD, APCA, vestibular and cognitive results
 plus the rolled-up `overall` verdict to each pair, and produces `ReportData`.
 
-### `src/core/image.js`
+### `src/render/image.js`
 
-Exported: `targetSize`, `decodeAndResize`, `bitmapToImageData`
+Exported: `targetSize`, `decodeAndResize`, `bitmapToImageData`, `htmlCanvasFrom`
 
 Normalises any `Blob`/`File` to a long-edge range of 800–1400 px before OCR and
 analysis. `decodeAndResize()` decodes once, then downscales by drawing onto a

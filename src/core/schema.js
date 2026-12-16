@@ -148,6 +148,8 @@
  * @property {string}       filename
  * @property {ReportData}   report
  * @property {1|2|3}        screenshotScale  Image pixels per screen pixel used for text size
+ * @property {string}       [scaleSource]   Where that scale came from, in the screen's words
+ * @property {ColourPair[]} [pairOrder]     Row order, fixed per analysis so a size change moves no row
  * @property {string}       previewDataUrl  PNG data URL of the resized preview
  * @property {PairAsset[]}  pairAssets
  * @property {string[]}     [uncheckedAssets]  PNG data URL of each unchecked area, in order

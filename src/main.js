@@ -17,7 +17,8 @@ import {
 } from './ui/report-view.js';
 import { batchEnd, showStep, renderChosen } from './ui/batch-end.js';
 import { renderSettings }             from './ui/settings.js';
-import { decodeAndResize, bitmapToImageData } from './core/image.js';
+import { renderFooter }               from './ui/footer.js';
+import { decodeAndResize, bitmapToImageData, htmlCanvasFrom } from './render/image.js';
 // render/canvas.js is used via report-view.js; no direct imports needed here.
 import { analyseImage, setPairSize, sizeKey } from './core/analyse.js';
 import { guessScreenshotScale, statedScale }       from './core/screenshot-scale.js';
@@ -25,7 +26,8 @@ import {
   densityChanged, densitySetAll, sizeChanged, notImages, queueStatus,
   DENSITY_HELP, DROP_WHILE_BUSY, DROP_ON_RESULTS, fileRemoved, filesAdded,
   STEPS_BUSY, APP_NAME, stepTitle, RESULTS_SIZE_NOTE,
-  PDF_BUSY_LABEL, PDF_STARTED, PDF_READY, pdfFailed
+  PDF_BUSY_LABEL, PDF_STARTED, PDF_READY, pdfFailed,
+  modelDownloading, MODEL_DOWNLOAD_STARTING, OCR_PREPARING
 }                                     from './export/strings.js';
 import { summaryLines, reportChecks, dependsOnSize } from './export/checks.js';
 import { buildMarkdown, downloadMarkdown } from './export/markdown.js';
@@ -381,15 +383,6 @@ function changePairSize(entry, pair, choice) {
   say(sizeChanged(pair, summaryLines(entry.report), depends));
 }
 
-function htmlCanvasFrom(maybeOffscreen) {
-  if (maybeOffscreen instanceof HTMLCanvasElement) return maybeOffscreen;
-  const canvas = document.createElement('canvas');
-  canvas.width  = maybeOffscreen.width;
-  canvas.height = maybeOffscreen.height;
-  canvas.getContext('2d', { colorSpace: 'srgb' }).drawImage(maybeOffscreen, 0, 0);
-  return canvas;
-}
-
 function canvasToBlob(canvas) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((b) => b ? resolve(b) : reject(new Error('canvas.toBlob returned null')), 'image/png');
@@ -458,25 +451,7 @@ function stamp() {
   return new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
 }
 
-// ── Footer ────────────────────────────────────────────────────────────────────
-const footerEl  = document.getElementById('app-footer');
-const repoBase  = 'https://github.com/timdixon82/Image-Colour-Contrast-Checker';
-const sep = () => { const s = document.createElement('span'); s.className = 'sep'; s.setAttribute('aria-hidden', 'true'); s.textContent = '·'; return s; };
-// sendReferrer drops `noreferrer` (keeping `noopener`) so the destination
-// sees this site as the referrer — used for the timdixon.net links.
-const lnk = (href, text, sendReferrer) => Object.assign(document.createElement('a'), { href, target: '_blank', rel: sendReferrer ? 'noopener' : 'noopener noreferrer', textContent: text });
-const lnkSelf = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text });
-if (footerEl) {
-  footerEl.append(
-    `v${version}`,
-    sep(), lnk(repoBase, 'Open source on GitHub'),
-    sep(), lnk(`${repoBase}/blob/main/LICENSE`, 'MIT Licence'),
-    sep(), lnk(`${repoBase}#dependencies-and-licensing`, 'Third-party licences'),
-    sep(), lnkSelf('./privacy.html', 'Privacy'), /* same-site: no new tab (finding 10) */
-    sep(), lnk('https://www.timdixon.net/contact/', 'Contact / feedback', true),
-    sep(), lnk('https://timdixon.net', '© Tim Dixon', true)
-  );
-}
+renderFooter(document.getElementById('app-footer'), version);
 
 // ── Theme picker ──────────────────────────────────────────────────────────────
 // window.tdTheme is set synchronously by the public/theme.js script in
@@ -509,13 +484,13 @@ preloadModels(({ pct, label, fileIndex, fileCount, done }) => {
   dlPct.textContent = Math.round(pct) + '%';
   if (!done) {
     dlStatus.textContent = label
-      ? `Downloading ${label} (${fileIndex + 1} of ${fileCount})`
-      : 'Starting download…';
+      ? modelDownloading(label, fileIndex, fileCount)
+      : MODEL_DOWNLOAD_STARTING;
   } else {
     // Files are cached — warm the OCR engine, then enable the dropzone. The
     // dropzone stays in its loading state through warm-up so there is a
     // single, in-place transition once everything is ready.
-    dlStatus.textContent = 'Preparing the OCR engine…';
+    dlStatus.textContent = OCR_PREPARING;
     warmOcr().finally(activateDropzone);
   }
 });

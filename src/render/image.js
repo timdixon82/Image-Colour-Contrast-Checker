@@ -5,7 +5,7 @@
  * analysis. Staying inside this window keeps OCR accuracy high while
  * bounding memory use.
  *
- * @module core/image
+ * @module render/image
  */
 
 const MIN_LONG_EDGE = 800;
@@ -82,4 +82,19 @@ export function bitmapToImageData(bitmap) {
   ctx.drawImage(bitmap, 0, 0);
   const imageData = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
   return { canvas, ctx, imageData };
+}
+
+/**
+ * The same pixels on a page canvas, which can be kept and drawn from later.
+ *
+ * @param {OffscreenCanvas|HTMLCanvasElement} source
+ * @returns {HTMLCanvasElement}
+ */
+export function htmlCanvasFrom(source) {
+  if (source instanceof HTMLCanvasElement) return source;
+  const canvas = document.createElement('canvas');
+  canvas.width  = source.width;
+  canvas.height = source.height;
+  canvas.getContext('2d', { colorSpace: 'srgb' }).drawImage(source, 0, 0);
+  return canvas;
 }

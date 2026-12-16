@@ -23,6 +23,24 @@ describe('Markdown report', () => {
   });
 });
 
+describe('Markdown report with untrusted text', () => {
+  const hostile = '![x](https://example.invalid/p.png) `c` \\[y]';
+  const md = buildMarkdown(
+    [{ ...entry(false), filename: hostile }], 'now', [{ filename: hostile, error: hostile }]
+  );
+
+  it('leaves no link, picture or code syntax from a file name or message', () => {
+    expect(md).not.toContain('](https://example.invalid');
+    expect(md).not.toContain('`');
+    expect(md).toContain('### !&#91;x&#93;&#40;https://example.invalid/p.png&#41; &#96;c&#96; &#92;&#91;y&#93;');
+  });
+
+  it('escapes picture alt text once', () => {
+    const withPreview = buildMarkdown([{ ...entry(false), filename: '[a].png', previewDataUrl: 'data:p' }], 'now');
+    expect(withPreview).toContain('![Preview of &#91;a&#93;.png](data:p)');
+  });
+});
+
 describe('Markdown report pictures of text', () => {
   const pair = {
     fgHex: '#888888', bgHex: '#FFFFFF', contrast: 3.54, pass: false, passAaa: false,
@@ -42,7 +60,7 @@ describe('Markdown report pictures of text', () => {
   }], 'now');
 
   it('puts each pair in one block: line picture, its row with headings, then its checks', () => {
-    expect(md).toContain('##### [a]. Text #888888 on #FFFFFF, small text\n\n![The whole line: \\[a\\]](data:line)\n\n![](data:rest)\n\n| Text | Text size | Colours | AA | AAA | Advanced |');
+    expect(md).toContain('##### &#91;a&#93;. Text #888888 on #FFFFFF, small text\n\n![The whole line: &#91;a&#93;](data:line)\n\n![](data:rest)\n\n| Text | Text size | Colours | AA | AAA | Advanced |');
     expect(md.indexOf('| Check | Value |')).toBeGreaterThan(md.indexOf('| Text | Text size |'));
     expect(md).not.toContain('data:start');
   });

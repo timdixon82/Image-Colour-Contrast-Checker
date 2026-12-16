@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { analyseImage } from './analyse.js';
-import { targetSize } from './image.js';
+import { targetSize } from '../render/image.js';
 
 // An originalWidth x 200 image holding three #888888 bars (3.54:1 on white:
 // passes large text only) of the given height, as analysis sees it after resize.
