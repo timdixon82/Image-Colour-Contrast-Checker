@@ -35,4 +35,8 @@ describe('theme.js', () => {
     expect(html.slice(html.indexOf('<script'))).toMatch(/^<script src="theme\.js">/);
     expect(html.indexOf('theme.js')).toBeLessThan(html.indexOf('stylesheet'));
   });
+
+  it.each(['index.html', 'privacy.html'])('%s does not allow inline scripts', (page) => {
+    expect(read(page).match(/script-src [^;]*/)[0]).not.toContain("'unsafe-inline'");
+  });
 });
