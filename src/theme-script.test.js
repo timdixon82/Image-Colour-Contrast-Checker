@@ -32,7 +32,8 @@ describe('theme.js', () => {
     // pages, and pattern matching on HTML is flagged by code scanning.
     const html = read(page).toLowerCase().split('<!--')
       .map((part, i) => (i ? part.slice(part.indexOf('-->') + 3) : part)).join('');
-    expect(html.slice(html.indexOf('<script'))).toMatch(/^<script src="theme\.js">/);
+    const firstScript = html.split('<').find((part) => part.startsWith('script'));
+    expect(firstScript).toMatch(/^script src="theme\.js">/);
     expect(html.indexOf('theme.js')).toBeLessThan(html.indexOf('stylesheet'));
   });
 
