@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.20.2](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.20.1...v0.20.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep primary buttons readable on hover in forced colours ([ff61458](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/ff614580fb20b94619a4f59a428d442a295fcf30))
+* support higher contrast and forced colours modes ([b5239cd](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/b5239cd682163160094de0eabfa7fed9bfb9b626))
+* support higher contrast and forced colours modes ([dc8f09f](https://github.com/timdixon82/Image-Colour-Contrast-Checker/commit/dc8f09fcc2aeee9396573bd59cb8c7a805c50b31))
+
 ## [0.20.1](https://github.com/timdixon82/Image-Colour-Contrast-Checker/compare/v0.20.0...v0.20.1) (2026-12-16)
 
 
