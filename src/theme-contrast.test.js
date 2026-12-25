@@ -70,7 +70,6 @@ const hslSaturation = (hex) => {
 describe.each(THEMES)('%s theme: text tokens stay AAA on every surface', (theme) => {
   const t = tokens(theme);
   const surfaces = ['--bg', '--bg-card', '--neutral-bg'];
-  // --neutral is the text colour of .verdict-no_text, so it is held to AAA on every surface.
   const texts = ['--fg', '--fg-muted', '--neutral', '--pass', '--fail', '--warn'];
 
   it.each(texts)('%s is at least 7:1 on every surface', (tok) => {
@@ -236,4 +235,41 @@ describe.each(THEMES)('%s theme: header logo ring', (theme) => {
       expect(ratio(t['--fg-muted'], TILE)).toBeGreaterThanOrEqual(3);
     });
   }
+});
+
+describe.each(THEMES)('%s theme: control borders are at least 3:1 (WCAG 1.4.11)', (theme) => {
+  const t = tokens(theme);
+
+  it('--fg-muted, the button and dropdown border, on every surface', () => {
+    for (const s of ['--bg', '--bg-card', '--neutral-bg']) {
+      expect(ratio(t['--fg-muted'], t[s]), s).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe('higher contrast and forced colours', () => {
+  it.each(['.button', '.theme-select'])('%s draws its border in --fg-muted', (selector) => {
+    const rule = css.slice(css.indexOf(`\n${selector} {`));
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/border:\s*1px solid var\(--fg-muted\)/);
+  });
+
+  it.each(['prefers-contrast: more', 'forced-colors: active'])('@media (%s) covers focus, buttons and pills', (query) => {
+    const start = css.indexOf(`@media (${query})`);
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(start, css.indexOf('\n}', start));
+    for (const s of [':focus-visible', '.icon-button', '.link-button', '.pill', '.queue-stage']) {
+      expect(block, s).toContain(s);
+    }
+  });
+});
+
+describe('design system mockup warning tokens match src/styles.css', () => {
+  const mockup = readFileSync(new URL('../docs/design-system/mockups/014-four-themes.html', import.meta.url), 'utf8');
+
+  it.each(THEMES)('%s', (theme) => {
+    const block = mockup.match(new RegExp(`\\n\\[data-theme="${theme}"\\] \\{([^}]*)\\}`))[1];
+    for (const tok of ['--warn', '--warn-bg']) {
+      expect(block.match(new RegExp(`${tok}:\\s*(#\\w{6})`))[1], tok).toBe(tokens(theme)[tok]);
+    }
+  });
 });
