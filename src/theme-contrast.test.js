@@ -5,17 +5,17 @@ import { hexToRgb, luminance, wcagContrast } from './core/contrast.js';
 const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
 const THEMES = ['light', 'dark', 'muted-light', 'muted-dark'];
 
-function tokens(theme) {
+function tokens(theme, source = css) {
   const marker = `[data-theme="${theme}"]`;
-  const start = css.indexOf(marker);
+  const start = source.indexOf(marker);
   if (start === -1) throw new Error(`Theme block not found: ${marker}`);
-  const open = css.indexOf('{', start + marker.length);
-  if (open === -1 || css.slice(start + marker.length, open).trim() !== '') {
+  const open = source.indexOf('{', start + marker.length);
+  if (open === -1 || source.slice(start + marker.length, open).trim() !== '') {
     throw new Error(`Theme block has no opening brace: ${marker}`);
   }
-  const close = css.indexOf('}', open);
+  const close = source.indexOf('}', open);
   if (close === -1) throw new Error(`Theme block is not closed: ${marker}`);
-  const body = css.slice(open + 1, close);
+  const body = source.slice(open + 1, close);
   const out = {};
   for (const [, k, v] of body.matchAll(/(--[\w-]+):\s*(#[0-9A-Fa-f]{6})\b/g)) out[k] = v;
   return out;
@@ -70,7 +70,6 @@ const hslSaturation = (hex) => {
 describe.each(THEMES)('%s theme: text tokens stay AAA on every surface', (theme) => {
   const t = tokens(theme);
   const surfaces = ['--bg', '--bg-card', '--neutral-bg'];
-  // --neutral is the text colour of .verdict-no_text, so it is held to AAA on every surface.
   const texts = ['--fg', '--fg-muted', '--neutral', '--pass', '--fail', '--warn'];
 
   it.each(texts)('%s is at least 7:1 on every surface', (tok) => {
@@ -236,4 +235,54 @@ describe.each(THEMES)('%s theme: header logo ring', (theme) => {
       expect(ratio(t['--fg-muted'], TILE)).toBeGreaterThanOrEqual(3);
     });
   }
+});
+
+describe.each(THEMES)('%s theme: control borders are at least 3:1 (WCAG 1.4.11)', (theme) => {
+  const t = tokens(theme);
+
+  it('--fg-muted, the button and dropdown border, on every surface', () => {
+    for (const s of ['--bg', '--bg-card', '--neutral-bg']) {
+      expect(ratio(t['--fg-muted'], t[s]), s).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe('higher contrast and forced colours', () => {
+  it.each(['.button', '.theme-select'])('%s draws its border in --fg-muted', (selector) => {
+    const rule = css.slice(css.indexOf(`\n${selector} {`));
+    expect(rule.slice(0, rule.indexOf('}'))).toMatch(/border:\s*1px solid var\(--fg-muted\)/);
+  });
+
+  it.each(['prefers-contrast: more', 'forced-colors: active'])('@media (%s) covers focus, buttons and pills', (query) => {
+    const start = css.indexOf(`@media (${query})`);
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(start, css.indexOf('\n}', start));
+    for (const s of [':focus-visible', '.icon-button', '.link-button', '.pill', '.queue-stage']) {
+      expect(block, s).toContain(s);
+    }
+  });
+});
+
+describe('forced colours primary buttons', () => {
+  const start = css.indexOf('@media (forced-colors: active)');
+  const block = css.slice(start, css.indexOf('\n}', start));
+
+  it('keeps the highlight fill on hover', () => {
+    expect(block).toMatch(/\.button-primary:hover,[^{}]*\{[^}]*background:\s*highlight;[^}]*color:\s*highlighttext;/);
+  });
+
+  it('draws a busy primary button as unavailable', () => {
+    expect(block).toMatch(/\.button-primary\[aria-disabled="true"\]\s*\{[^}]*color:\s*graytext;/);
+  });
+});
+
+describe('design system mockup warning tokens match src/styles.css', () => {
+  const mockup = readFileSync(new URL('../docs/design-system/mockups/014-four-themes.html', import.meta.url), 'utf8');
+
+  it.each(THEMES)('%s', (theme) => {
+    for (const tok of ['--warn', '--warn-bg']) {
+      expect(tokens(theme)[tok], tok).toBeDefined();
+      expect(tokens(theme, mockup)[tok], tok).toBe(tokens(theme)[tok]);
+    }
+  });
 });

@@ -1089,3 +1089,45 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
     border: 0;
   }
 }
+
+/* ── Higher contrast and forced colours ──────────────────────────────────────
+   Last in the file, so these win over the component rules above. */
+
+@media (prefers-contrast: more) {
+  /* Every theme: card and divider edges take the muted text colour (7:1). */
+  :root, [data-theme] { --border: var(--fg-muted); }
+
+  :focus-visible { outline-width: 4px !important; }
+  .button, .theme-select, .picture-button { border-width: 2px; }
+  .icon-button, .link-button, .skip-link { border: 2px solid currentcolor; }
+  .pill, .queue-stage { border: 2px solid currentcolor; }
+}
+
+/* The system replaces the colours. These rules draw the edges and states that
+   would otherwise be lost with the backgrounds. */
+@media (forced-colors: active) {
+  :focus-visible { outline-color: highlight !important; }
+  .icon-button, .link-button, .skip-link { border: 1px solid buttontext; }
+  .pill, .queue-stage { border: 1px solid canvastext; }
+
+  .button-primary,
+  .button-primary:hover,
+  .theme-btn[aria-pressed="true"],
+  .steps .button[aria-current="step"] {
+    forced-color-adjust: none;
+    background: highlight;
+    border-color: highlight;
+    color: highlighttext;
+  }
+
+  /* Busy buttons must not look ready to press. */
+  .button-primary[aria-disabled="true"] {
+    opacity: 1;
+    background: buttonface;
+    border: 1px dashed graytext;
+    color: graytext;
+  }
+
+  .dz-bar-track, .preloader-bar-track { border: 1px solid canvastext; }
+  .dz-bar-fill, .preloader-bar-fill { forced-color-adjust: none; background: highlight; }
+}
