@@ -5,17 +5,17 @@ import { hexToRgb, luminance, wcagContrast } from './core/contrast.js';
 const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
 const THEMES = ['light', 'dark', 'muted-light', 'muted-dark'];
 
-function tokens(theme) {
+function tokens(theme, source = css) {
   const marker = `[data-theme="${theme}"]`;
-  const start = css.indexOf(marker);
+  const start = source.indexOf(marker);
   if (start === -1) throw new Error(`Theme block not found: ${marker}`);
-  const open = css.indexOf('{', start + marker.length);
-  if (open === -1 || css.slice(start + marker.length, open).trim() !== '') {
+  const open = source.indexOf('{', start + marker.length);
+  if (open === -1 || source.slice(start + marker.length, open).trim() !== '') {
     throw new Error(`Theme block has no opening brace: ${marker}`);
   }
-  const close = css.indexOf('}', open);
+  const close = source.indexOf('}', open);
   if (close === -1) throw new Error(`Theme block is not closed: ${marker}`);
-  const body = css.slice(open + 1, close);
+  const body = source.slice(open + 1, close);
   const out = {};
   for (const [, k, v] of body.matchAll(/(--[\w-]+):\s*(#[0-9A-Fa-f]{6})\b/g)) out[k] = v;
   return out;
@@ -263,13 +263,26 @@ describe('higher contrast and forced colours', () => {
   });
 });
 
+describe('forced colours primary buttons', () => {
+  const start = css.indexOf('@media (forced-colors: active)');
+  const block = css.slice(start, css.indexOf('\n}', start));
+
+  it('keeps the highlight fill on hover', () => {
+    expect(block).toMatch(/\.button-primary:hover,[^{}]*\{[^}]*background:\s*highlight;[^}]*color:\s*highlighttext;/);
+  });
+
+  it('draws a busy primary button as unavailable', () => {
+    expect(block).toMatch(/\.button-primary\[aria-disabled="true"\]\s*\{[^}]*color:\s*graytext;/);
+  });
+});
+
 describe('design system mockup warning tokens match src/styles.css', () => {
   const mockup = readFileSync(new URL('../docs/design-system/mockups/014-four-themes.html', import.meta.url), 'utf8');
 
   it.each(THEMES)('%s', (theme) => {
-    const block = mockup.match(new RegExp(`\\n\\[data-theme="${theme}"\\] \\{([^}]*)\\}`))[1];
     for (const tok of ['--warn', '--warn-bg']) {
-      expect(block.match(new RegExp(`${tok}:\\s*(#\\w{6})`))[1], tok).toBe(tokens(theme)[tok]);
+      expect(tokens(theme)[tok], tok).toBeDefined();
+      expect(tokens(theme, mockup)[tok], tok).toBe(tokens(theme)[tok]);
     }
   });
 });

@@ -1111,12 +1111,21 @@ a:hover   { color: var(--accent-hover); text-decoration: underline; }
   .pill, .queue-stage { border: 1px solid canvastext; }
 
   .button-primary,
+  .button-primary:hover,
   .theme-btn[aria-pressed="true"],
   .steps .button[aria-current="step"] {
     forced-color-adjust: none;
     background: highlight;
     border-color: highlight;
     color: highlighttext;
+  }
+
+  /* Busy buttons must not look ready to press. */
+  .button-primary[aria-disabled="true"] {
+    opacity: 1;
+    background: buttonface;
+    border: 1px dashed graytext;
+    color: graytext;
   }
 
   .dz-bar-track, .preloader-bar-track { border: 1px solid canvastext; }
